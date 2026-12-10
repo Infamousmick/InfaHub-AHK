@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AHK Command Hub</title>
+  <link rel="icon" type="image/png" sizes="256x256" href="/icon-hub.png" />
+  <link rel="shortcut icon" href="/favicon.ico" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/shared.css" />
+  <link rel="stylesheet" href="/hub.css" />
+</head>
+<body>
+  <div class="hub-root">
+    <!-- UNIFIED TOP NAVBAR (Switch instantaneo senza aprire nuove finestre!) -->
+    <nav class="hub-navbar">
+      <div class="hub-brand">
+        <img src="/icon-hub.png" alt="Hub" />
+        <div>
+          <div class="hub-brand-name">AHK Command Hub</div>
+          <div class="hub-brand-ver" data-i18n="brand.sub">Suite Modulare AHK v2</div>
+        </div>
+      </div>
+
+      <div class="hub-tabs" id="hubTabs">
+        <button class="hub-tab" data-app="onegui">⚡ <span data-i18n="tab.onegui">OneGUI</span> <span class="hub-tab-count" id="tabCntOneGui">0</span></button>
+        <button class="hub-tab active" data-app="tasks">✅ <span data-i18n="tab.tasks">Tasks</span> <span class="hub-tab-count" id="tabCntTasks">0</span></button>
+        <button class="hub-tab" data-app="watchlist">📺 <span data-i18n="tab.watchlist">Watchlist</span> <span class="hub-tab-count" id="tabCntWatch">0</span></button>
+        <button class="hub-tab" data-app="focus">⏱️ <span data-i18n="tab.focus">Focus</span> <span class="hub-tab-count" id="tabCntFocus">0m</span></button>
+        <button class="hub-tab" data-app="media">🎧 <span data-i18n="tab.media">Media</span> <span class="hub-tab-count" id="tabCntMedia">0</span></button>
+        <button class="hub-tab" data-app="dev">🖥️ <span data-i18n="tab.dev">Dev & Servizi</span> <span class="hub-tab-count" id="tabCntDev">0</span></button>
+        <button class="hub-tab" data-app="shell">💻 <span data-i18n="tab.shell">Shell & SSH</span> <span class="hub-tab-count" id="tabCntShell">0</span></button>
+        <button class="hub-tab" data-app="pc">🔋 <span data-i18n="tab.pc">PC & Batteria</span> <span class="hub-tab-count" id="tabCntPc">--%</span></button>
+        <button class="hub-tab" data-app="settings">⚙️ <span data-i18n="tab.settings">Config</span></button>
+      </div>
+
+      <div class="hub-nav-right">
+        <button class="live-timer-pill" id="liveTimerPill" title="Focus Timer">
+          <span class="live-dot"></span>
+          <span id="liveTimerText">25:00</span>
+        </button>
+        <button class="lang-pill-btn" id="btnQuickLang" title="Switch Language (IT / EN)">🇮🇹 IT</button>
+      </div>
+    </nav>
+
+    <div class="hub-views">
+
+      <!-- ===================================================================
+           VIEW 0: THE ONE GUI WEB EDITION (Ctrl+Win+Alt+A)
+           =================================================================== -->
+      <section class="hub-view" id="viewOneGui">
+        <div class="og-shell">
+          <!-- Left Sidebar: Smart Views + Folder/File Tree -->
+          <aside class="og-sidebar">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:2px 4px;">
+              <span style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.7px; color:var(--muted);" data-i18n="og.nav">Navigazione</span>
+              <select class="select" id="ogTreeSort" style="padding:3px 6px; font-size:11.5px; width:146px;">
+                <option value="1">Nome (A-Z)</option>
+                <option value="2">Nome (Z-A)</option>
+                <option value="3">N° Comandi (↓)</option>
+                <option value="4">N° Comandi (↑)</option>
+                <option value="5">Utilizzi totali (↓)</option>
+                <option value="6">Ultima modifica (↓)</option>
+              </select>
+            </div>
+            <div class="nav-list" id="ogSmartNav"></div>
+            <div style="height:1px; background:var(--border); margin:2px 4px;"></div>
+            <div id="ogFolderTree"></div>
+          </aside>
+
+          <!-- Right Main Column -->
+          <div class="og-main">
+            <header class="og-topbar">
+              <div>
+                <div class="view-heading">⚡ The One GUI <span class="pill pill-accent" id="ogActiveNodePill">Tutti</span></div>
+                <div style="font-size:12px; color:var(--muted); margin-top:2px;" id="ogSubtitle">Caricamento comandi della suite...</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                <button class="btn btn-sm" id="btnOgConflicts">✅ 0 Conflitti</button>
+                <button class="btn btn-sm" id="btnOgReload" title="Ricarica Main.ahk (F5)">🔄 Ricarica</button>
+                <button class="btn btn-ghost btn-sm" id="btnOgDocs" title="Documentazione AutoHotkey v2">📖 Docs</button>
+                <button class="btn btn-ghost btn-sm" id="btnOgClassic" title="Apri la vecchia finestra nativa AHK (fallback)">🪟</button>
+              </div>
+            </header>
+
+            <!-- Command-Palette Search + Physical Key Capture -->
+            <div class="og-search-wrap">
+              <div class="og-search-box">
+                <span style="font-size:15px; opacity:0.7;">🔍</span>
+                <input type="text" class="og-search-input" id="ogSearch" name="q_onegui_filter" autocomplete="off" data-lpignore="true"
+                       data-i18n-ph="og.searchPh" placeholder="Cerca comando, descrizione, file, key:Ctrl+Alt+... oppure hs:parola..." />
+                <button class="btn btn-sm" id="btnOgCapture" title="Cattura una combinazione fisica via AHK (anche tasto Win e Rotellina) — Ctrl+K" data-i18n="og.capture">⌨️ Cattura</button>
+                <button class="btn btn-ghost btn-sm" id="btnOgClearSearch" title="Pulisci ricerca" style="padding:4px 8px;">✕</button>
+              </div>
+            </div>
+
+            <!-- Sort & Group Controls -->
+            <div class="og-toolbar">
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                <button class="btn btn-primary btn-sm" id="btnOgLaunchSel" title="Lancia il comando selezionato sulla finestra precedente (Invio)" data-i18n="og.launch">🚀 Lancia</button>
+                <button class="btn btn-sm" id="btnOgEditSel" title="Apri in VS Code alla riga esatta (Ctrl+E)" data-i18n="og.editCode">💻 Edit Code</button>
+                <button class="btn btn-sm" id="btnOgDescSel" title="Modifica la descrizione del comando selezionato" data-i18n="og.editDesc">✏️ Info</button>
+                <button class="btn btn-sm" id="btnOgRebindSel" title="Cambia la scorciatoia direttamente nel file .ahk" data-i18n="og.rebind">⌨️ Cambia Tasti</button>
+              </div>
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                <select class="select" id="ogCmdSort" style="padding:4px 8px; font-size:12px; width:152px;">
+                  <option value="1">Ordina: Descrizione</option>
+                  <option value="2">Ordina: Hotkey / Tasti</option>
+                  <option value="3">Ordina: Utilizzi</option>
+                  <option value="4">Ordina: Riga nel file</option>
+                  <option value="5">Ordina: Contesto</option>
+                  <option value="6">Ordina: File / Modulo</option>
+                  <option value="7">Ordina: Tipo (HK / HS)</option>
+                  <option value="8">Ordina: Gruppo</option>
+                </select>
+                <button class="btn btn-sm" id="btnOgSortDir">↑ Asc</button>
+                <button class="btn btn-sm" id="btnOgGroupToggle">📂 Gruppi ON</button>
+              </div>
+            </div>
+
+            <!-- Commands List -->
+            <div class="og-list-scroll" id="ogListContainer"></div>
+
+            <!-- Footer Keyboard Cheat-Sheet + Counter -->
+            <div class="og-footer">
+              <div data-i18n-html="og.footerHints"><code>↑/↓</code> Naviga • <code>Enter</code> Lancia • <code>Ctrl+E</code> Edit Code • <code>Ctrl+K</code> Cattura Tasti • <code>Ctrl+F</code> Cerca</div>
+              <strong id="ogFooterCount" style="color:var(--text-2);">0 comandi</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           VIEW 1: TASKS & WATCHLIST (Productivity)
+           =================================================================== -->
+      <section class="hub-view active" id="viewProd">
+        <div class="prod-shell">
+          <aside class="sidebar">
+            <div>
+              <div class="nav-section-title" data-i18n="prod.smartViews">Viste Smart</div>
+              <div class="nav-list" id="smartNav"></div>
+            </div>
+            <div>
+              <div class="nav-section-title">
+                <span data-i18n="prod.myLists">Le mie Liste</span>
+                <button class="btn btn-ghost btn-sm" id="btnAddList" style="padding:2px 6px;">＋</button>
+              </div>
+              <div class="nav-list" id="listsNav"></div>
+            </div>
+          </aside>
+
+          <div class="main-col">
+            <header class="sub-topbar">
+              <div class="view-heading" id="viewHeading">📥 Tutti i Task</div>
+              <div class="sub-topbar-right">
+                <input type="text" class="input" id="prodSearch" name="q_prod_filter" autocomplete="off" data-lpignore="true" style="width:210px;" data-i18n-ph="prod.searchPh" placeholder="🔍 Cerca task, tag, video..." />
+                <div class="segmented" id="layoutSwitch">
+                  <button data-layout="list" class="active" data-i18n="prod.layoutList">☰ Lista</button>
+                  <button data-layout="kanban" data-i18n="prod.layoutKanban">⫴ Kanban</button>
+                  <button data-layout="calendar" data-i18n="prod.layoutCal">📅 Calendario</button>
+                </div>
+                <select class="select" id="prodSort" style="width:138px;">
+                  <option value="smart">Ordine Smart</option>
+                  <option value="due">Scadenza</option>
+                  <option value="priority">Priorità</option>
+                  <option value="title">Alfabetico</option>
+                </select>
+                <button class="btn btn-sm" id="btnExportObs" title="Esporta in Obsidian (00 - Inbox)">📥 Obsidian</button>
+              </div>
+            </header>
+
+            <div class="quick-bar" id="quickBar"></div>
+
+            <div class="progress-strip" id="progressStrip">
+              <div style="display:flex; align-items:center; gap:12px; flex:1;">
+                <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+                <span id="progressText">0 / 0 completati</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+                  <input type="checkbox" id="chkHideDone" /> Nascondi completati
+                </label>
+                <button class="btn btn-ghost btn-sm" id="btnCleanDone">🧹 Pulisci completati</button>
+              </div>
+            </div>
+
+            <div class="scroll-content" id="prodContent"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           VIEW 2: FOCUS TIMER & TRACKER (Ctrl+Shift+T)
+           =================================================================== -->
+      <section class="hub-view" id="viewFocus">
+        <div class="focus-shell">
+          <div class="focus-grid">
+            <!-- Left: Interactive Timer (Focus + Auto-Break + Skip + Sounds) -->
+            <div class="focus-timer-card" id="focusTimerCard">
+              <div style="display:flex; align-items:center; justify-content:space-between; width:100%; gap:6px; flex-wrap:wrap;">
+                <span style="font-size:11.5px; font-weight:700; letter-spacing:0.7px; color:var(--muted);">⏱️ FOCUS TIMER</span>
+                <div style="display:flex; align-items:center; gap:5px;">
+                  <div class="segmented" id="focusEngineSwitch">
+                    <button data-fengine="countdown" class="active">⏳ Timer</button>
+                    <button data-fengine="stopwatch">⏱ Cronometro</button>
+                  </div>
+                  <button class="btn btn-ghost btn-icon" id="btnFocusSoundToggle" title="Attiva / Disattiva suoni Focus">🔊</button>
+                  <button class="btn btn-ghost btn-icon" id="btnFocusSettings" title="Impostazioni Pomodoro, Riposo e Suoni">⚙️</button>
+                </div>
+              </div>
+
+              <!-- Phase + Cycle Progress Bar -->
+              <div class="focus-phase-bar" id="focusPhaseBar">
+                <span class="pill pill-accent" id="focusPhasePill">🍅 FASE FOCUS</span>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span style="font-size:11.5px; color:var(--muted);" id="focusCycleText">Ciclo 0/4</span>
+                  <div class="cycle-dots" id="focusCycleDots"></div>
+                </div>
+              </div>
+
+              <div class="ring-wrap">
+                <svg class="ring-svg" viewBox="0 0 210 210">
+                  <circle class="ring-bg" cx="105" cy="105" r="92"></circle>
+                  <circle class="ring-fg" id="focusRing" cx="105" cy="105" r="92" stroke-dasharray="578.05" stroke-dashoffset="0"></circle>
+                </svg>
+                <div class="ring-center">
+                  <div class="ring-clock" id="focusClock">25:00</div>
+                  <div class="ring-mode" id="focusModeLbl">Pomodoro</div>
+                </div>
+              </div>
+
+              <div class="focus-presets" id="focusPresets">
+                <button class="btn btn-sm" data-fsec="1500" data-fname="Pomodoro" data-fphase="focus">🍅 25m</button>
+                <button class="btn btn-sm" data-fsec="3000" data-fname="Deep Work" data-fphase="focus">🧠 50m</button>
+                <button class="btn btn-sm" data-fsec="300" data-fname="Pausa Breve" data-fphase="break">☕ 5m</button>
+                <button class="btn btn-sm" data-fsec="900" data-fname="Pausa Lunga" data-fphase="break">🌿 15m</button>
+                <button class="btn btn-sm" data-fsec="90" data-fname="Recupero Palestra" data-fphase="break">🏋️ 90s</button>
+                <button class="btn btn-ghost btn-sm" id="btnFocusCustom">⚙️ Custom</button>
+              </div>
+
+              <div style="width:100%; display:flex; flex-direction:column; gap:8px; margin-top:4px;">
+                <div class="field-row">
+                  <div class="field" style="margin:0;">
+                    <label>Categoria</label>
+                    <select class="select" id="focusCat">
+                      <option value="Dev">💻 Dev</option>
+                      <option value="Studio">📚 Studio</option>
+                      <option value="Portfolio">🚀 Portfolio</option>
+                      <option value="Allenamento">🏋️ Allenamento</option>
+                      <option value="Pausa">☕ Pausa</option>
+                      <option value="Altro">⚡ Altro</option>
+                    </select>
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label>Collega a Task</label>
+                    <select class="select" id="focusTaskLink">
+                      <option value="">(Nessun task collegato)</option>
+                    </select>
+                  </div>
+                </div>
+                <input type="text" class="input" id="focusNote" placeholder="Nota sessione opzionale (es. Fix API Auth)..." />
+              </div>
+
+              <div class="focus-controls">
+                <button class="btn btn-primary" id="btnFocusStart" style="min-width:118px;">▶ Avvia</button>
+                <button class="btn" id="btnFocusSkip" title="Salta alla fase successiva (Riposo o nuovo Focus)">⏭️ Riposo</button>
+                <button class="btn" id="btnFocusFinish" title="Ferma e salva subito la sessione nel log">⏹ Salva</button>
+                <button class="btn btn-ghost" id="btnFocusReset" title="Azzera il timer corrente">↺ Reset</button>
+              </div>
+            </div>
+
+            <!-- Right: Focus Tracker & Analytics (Real-Time) -->
+            <div class="focus-right">
+              <div class="stats-grid" style="margin-bottom:0;">
+                <div class="stat-card">
+                  <div class="stat-lbl">Oggi (Obiettivo <span id="lblDailyGoal">120</span>m)</div>
+                  <div class="stat-num" style="color:var(--green)">
+                    <span id="statFocusToday">0m</span><span class="focus-live-delta" id="statFocusLiveDelta"></span>
+                  </div>
+                  <div class="progress-track" style="max-width:none; margin-top:8px;">
+                    <div class="progress-fill" id="focusGoalBar" style="width:0%"></div>
+                  </div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-lbl">Ultimi 7 Giorni</div>
+                  <div class="stat-num" style="color:var(--accent)" id="statFocusWeek">0m</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-lbl">Streak Giorni</div>
+                  <div class="stat-num" style="color:var(--amber)" id="statFocusStreak">0 🔥</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-lbl">Sessioni Oggi</div>
+                  <div class="stat-num" style="color:var(--purple)" id="statFocusCount">0</div>
+                </div>
+              </div>
+
+              <div class="chart-card">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                  <strong>📊 Andamento Ultimi 7 Giorni (minuti)</strong>
+                  <div style="display:flex; gap:6px; align-items:center;">
+                    <button class="btn btn-ghost btn-sm" id="btnEditGoal">⚙️ Opzioni Focus</button>
+                    <button class="btn btn-sm" id="btnFocusExpJournal" title="Appende il log di oggi al tuo Daily Journal di Obsidian">📓 Daily Journal</button>
+                    <button class="btn btn-sm" id="btnFocusExpInbox" title="Esporta storico in 00 - Inbox\Focus_Tracker_Log.md">📥 Inbox</button>
+                  </div>
+                </div>
+                <div class="bar-chart" id="focusBarChart"></div>
+              </div>
+
+              <div class="chart-card">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+                  <strong>🕒 Cronologia Sessioni (Live)</strong>
+                  <select class="select" id="focusHistFilter" style="width:135px;">
+                    <option value="all">Tutte</option>
+                    <option value="today">Solo oggi</option>
+                    <option value="Dev">💻 Dev</option>
+                    <option value="Studio">📚 Studio</option>
+                    <option value="Portfolio">🚀 Portfolio</option>
+                    <option value="Allenamento">🏋️ Allenamento</option>
+                  </select>
+                </div>
+                <div id="focusHistoryList" style="max-height:260px; overflow-y:auto;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           VIEW 3: MEDIA & STREAMING HUB (Alt+Shift+M / Win+Alt+Z)
+           =================================================================== -->
+      <section class="hub-view" id="viewMedia">
+        <div class="media-shell">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div>
+              <div class="view-heading" data-i18n="media.title">🎧 Media & Streaming Hub</div>
+              <div style="font-size:12px; color:var(--muted);" data-i18n="media.subtitle">Piattaforme Audio & Video • Server Media personale • Cattura Playlist (Win+Alt+Z)</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-sm" id="btnManagePlatforms" data-i18n="media.managePlatforms">🎛️ Piattaforme</button>
+              <button class="btn btn-sm" id="btnSmartCapture" data-i18n="media.smartCapture">✨ Cattura da Appunti</button>
+              <button class="btn btn-primary btn-sm" id="btnAddPlaylist" data-i18n="media.addPlaylist">＋ Nuova Playlist / Link</button>
+            </div>
+          </div>
+
+          <!-- QUICK LAUNCH STREAMING DOCK (AUDIO & VIDEO PLATFORMS) -->
+          <div class="stream-dock" id="streamDock">
+            <div class="stream-dock-head">
+              <span style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:var(--muted);" data-i18n="media.quickDock">🚀 Accesso Rapido Streaming (Audio & Video)</span>
+              <button class="btn btn-ghost btn-sm" id="btnManagePlatformsInline" style="padding:2px 8px; font-size:11.5px;" data-i18n="media.managePlatforms">🎛️ Piattaforme</button>
+            </div>
+            <div class="stream-dock-groups" id="streamDockGroups"></div>
+          </div>
+
+          <!-- HERO ROW -->
+          <div class="hero-grid" id="mediaHeroGrid">
+            <!-- NOW PLAYING LIVE -->
+            <div class="hero-card">
+              <div class="card-kicker">
+                <span data-i18n="media.nowPlaying">🎵 In Riproduzione (Windows Media)</span>
+                <span class="pill" id="npAppBadge">...</span>
+              </div>
+              <div>
+                <div class="np-title" id="npTitle">Nessun media attivo</div>
+                <div class="np-artist" id="npArtist">Avvia una playlist qui sotto o una piattaforma streaming</div>
+              </div>
+              <div class="timeline-row">
+                <span id="npPos">00:00</span>
+                <div class="timeline-track"><div class="timeline-fill" id="npFill"></div></div>
+                <span id="npDur">00:00</span>
+              </div>
+              <div class="transport-row">
+                <div class="transport-btns">
+                  <button class="btn btn-icon" id="btnPrev" title="Previous (Ctrl+Alt+Left)">⏮</button>
+                  <button class="btn btn-sm" id="btnSeekBack" title="-10s (Alt+Shift+J)">⏪ 10s</button>
+                  <button class="play-main-btn" id="btnPlayPause" title="Play / Pause (Ctrl+Alt+Space)">▶</button>
+                  <button class="btn btn-sm" id="btnSeekFwd" title="+10s (Alt+Shift+L)">10s ⏩</button>
+                  <button class="btn btn-icon" id="btnNext" title="Next (Ctrl+Alt+Right)">⏭</button>
+                </div>
+                <div class="vol-box">
+                  <button class="btn btn-ghost btn-icon" id="btnMute" title="Mute (Ctrl+Alt+0)">🔊</button>
+                  <input type="range" min="0" max="100" value="50" class="vol-slider" id="volSlider" />
+                  <span id="volPct" style="font-size:12px; min-width:34px; text-align:right; color:var(--text-2);">50%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- PERSONAL MEDIA SERVER (JELLYFIN / PLEX / EMBY — DUAL LAN / VPN) -->
+            <div class="hero-card jf-card" id="jfHeroCard">
+              <div class="card-kicker">
+                <span id="jfCardTitle">🎬 Server Media Personale (LAN / VPN)</span>
+                <div class="segmented" id="jfModeSwitch">
+                  <button data-jfmode="auto" class="active">⚡ Auto</button>
+                  <button data-jfmode="lan">🏠 LAN</button>
+                  <button data-jfmode="tailscale">🌐 VPN</button>
+                </div>
+              </div>
+
+              <div class="jf-status-row">
+                <div class="net-badge" id="badgeLan"><span class="dot"></span> LAN: ...</div>
+                <div class="net-badge" id="badgeTs"><span class="dot"></span> VPN: ...</div>
+              </div>
+
+              <div style="font-size:12px; color:var(--text-2);" id="jfActiveRouteText">Configura LAN / VPN in ⚙️ Config</div>
+
+              <div class="jf-actions">
+                <button class="btn btn-primary btn-sm" id="btnOpenJfMusic" data-i18n="media.openMusic">🎵 Musica</button>
+                <button class="btn btn-sm" id="btnOpenJfPlaylists" data-i18n="media.openPlaylists">📂 Playlists</button>
+                <button class="btn btn-sm" id="btnOpenJellyfin" data-i18n="media.openHome">🎬 Home</button>
+                <button class="btn btn-sm" id="btnSyncJellyfin" data-i18n="media.sync">📥 Sync</button>
+                <button class="btn btn-sm" id="btnToggleTailscale" title="Toggle Tailscale VPN">🛡️</button>
+                <button class="btn btn-ghost btn-sm" id="btnPingJf" title="Refresh status">🔄</button>
+                <button class="btn btn-ghost btn-sm" id="btnConfigJf">⚙️ Config</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- FILTER BAR -->
+          <div class="filter-bar">
+            <div class="filter-left">
+              <div class="segmented" id="platFilter">
+                <button data-plat="all" class="active" data-i18n="media.filterAll">Tutte</button>
+                <button data-plat="fav" data-i18n="media.filterFav">⭐ Preferite</button>
+                <button data-plat="kind:audio" data-i18n="media.filterAudio">🎵 Audio</button>
+                <button data-plat="kind:video" data-i18n="media.filterVideo">🎬 Video</button>
+              </div>
+              <select class="select" id="mediaPlatSelect" style="width:150px; padding:5px 8px; font-size:12px;">
+                <option value="all">Tutte le piattaforme</option>
+              </select>
+            </div>
+            <div class="filter-right">
+              <input type="text" class="input" id="mediaSearch" name="q_media_filter" autocomplete="off" data-lpignore="true" style="width:210px;" data-i18n-ph="media.searchPh" placeholder="🔍 Cerca playlist, piattaforma, mood..." />
+              <select class="select" id="mediaSort" style="width:165px;">
+                <option value="fav">⭐ Preferite prima</option>
+                <option value="plays">🔥 Più aperte</option>
+                <option value="name">🔤 Nome (A-Z)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="playlist-grid" id="playlistGrid"></div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           VIEW 4: MULTI-DEVICE, SERVICES & CLOUD BACKUP MONITOR (Alt+Shift+D)
+           =================================================================== -->
+      <section class="hub-view" id="viewDev">
+        <div class="dev-shell">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div>
+              <div class="view-heading" data-i18n="dev.title">🖥️ Dispositivi, Servizi & Backup</div>
+              <div style="font-size:12px; color:var(--muted);" data-i18n="dev.subtitle">Monitora dispositivi (Android, Linux, Windows, Router) • Porte Dev Locali • Backup Locale & Cloud (rclone)</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="btnAddDeviceTop" data-i18n="dev.addDevice">＋ Aggiungi Dispositivo</button>
+              <button class="btn btn-sm" id="btnDevRefreshAll" data-i18n="dev.refreshAll">🔄 Aggiorna Tutto</button>
+              <button class="btn btn-sm" id="btnBackupNowTop" data-i18n="dev.backupNow">💾 Backup Ora</button>
+            </div>
+          </div>
+
+          <!-- DYNAMIC MULTI-DEVICE STACK (0, 1, or N user-configured devices!) -->
+          <div class="devices-stack" id="devDevicesStack"></div>
+
+          <div class="dev-top-grid">
+            <!-- LOCAL DEV PORTS -->
+            <div class="dev-panel">
+              <div class="dev-panel-head">
+                <div class="dev-panel-title" data-i18n="dev.localPorts">⚡ Porte Locali in Ascolto</div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <label style="display:flex; align-items:center; gap:5px; font-size:12px; cursor:pointer; color:var(--text-2);">
+                    <input type="checkbox" id="chkDevPortsOnly" checked /> <span data-i18n="dev.onlyDev">Solo Dev</span>
+                  </label>
+                  <button class="btn btn-ghost btn-sm" id="btnRefreshPorts">🔄</button>
+                  <button class="btn btn-danger btn-sm" id="btnKillOtherNode" title="Kill all node.exe except this Hub">💣 Kill node.exe</button>
+                </div>
+              </div>
+              <div id="devPortsList" style="max-height:300px; overflow-y:auto;"></div>
+            </div>
+
+            <!-- STANDALONE / LOCAL SERVICES -->
+            <div class="dev-panel">
+              <div class="dev-panel-head">
+                <div class="dev-panel-title" data-i18n="dev.otherServices">🌐 Altri Servizi & Local Dev</div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <select class="select" id="selSortOther" style="width:146px; padding:4px 8px; font-size:12px;">
+                    <option value="manual">✋ Manual</option>
+                    <option value="online">🟢 Online first</option>
+                    <option value="name">🔤 Name (A-Z)</option>
+                    <option value="latency">⚡ Latency (ms)</option>
+                  </select>
+                  <button class="btn btn-primary btn-sm" id="btnAddService" data-i18n="dev.addService">＋ Servizio</button>
+                </div>
+              </div>
+              <div class="svc-grid" id="devOtherServicesGrid"></div>
+            </div>
+          </div>
+
+          <!-- UNIVERSAL BACKUP & CLOUD SYNC (RCLONE — USER CREDENTIALS ONLY) -->
+          <div class="dev-panel">
+            <div class="dev-panel-head">
+              <div class="dev-panel-title" data-i18n="dev.backupTitle">💾 Backup Suite & Cloud Sync (rclone)</div>
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                <span class="pill" id="lblDriveStatus">☁️ Cloud: ...</span>
+                <span class="pill" id="lblLastBackup">...</span>
+                <button class="btn btn-ghost btn-sm" id="btnBackupGuide" data-i18n="dev.backupGuide">📖 Guida Cloud / rclone</button>
+                <button class="btn btn-primary btn-sm" id="btnBackupNow" data-i18n="dev.backupNow">💾 Backup Ora</button>
+                <button class="btn btn-sm" id="btnSyncDriveNow">☁️ Sync</button>
+                <button class="btn btn-sm" id="btnOpenBackupDir">📂</button>
+                <button class="btn btn-sm" id="btnOpenBackupDrive" title="Open Cloud Folder">🌐</button>
+              </div>
+            </div>
+
+            <div class="backup-grid">
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; background:var(--surface-2); padding:10px 12px; border-radius:10px; border:1px solid var(--border);">
+                  <div>
+                    <div style="font-weight:600; font-size:13px;" data-i18n="dev.autoBackup">Backup Automatico Periodico</div>
+                    <div style="font-size:11.5px; color:var(--muted);" data-i18n="dev.autoBackupSub">Crea uno .zip della suite e sincronizza opzionalmente su Cloud via rclone</div>
+                  </div>
+                  <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
+                    <input type="checkbox" id="chkBackupEnabled" checked /> <span data-i18n="dev.active">Attivo</span>
+                  </label>
+                </div>
+
+                <div class="field-row">
+                  <div class="field" style="margin:0;">
+                    <label data-i18n="dev.frequency">Frequenza</label>
+                    <select class="select" id="selBackupInterval">
+                      <option value="12">12h</option>
+                      <option value="24" selected>24h (Daily)</option>
+                      <option value="72">3 days</option>
+                      <option value="168">7 days (Weekly)</option>
+                    </select>
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label data-i18n="dev.rotation">Rotazione (mantieni ultimi N)</label>
+                    <input type="number" min="1" max="100" class="input" id="inpBackupKeep" value="10" />
+                  </div>
+                </div>
+
+                <div class="field" style="margin:0;">
+                  <label data-i18n="dev.localDir">Cartella Locale Backup</label>
+                  <input type="text" class="input" id="inpBackupDir" autocomplete="off" />
+                </div>
+
+                <div class="field-row" style="align-items:end;">
+                  <div class="field" style="margin:0;">
+                    <label data-i18n="dev.cloudRemote">☁️ Remote Cloud (rclone — es. gdrive:Backup/AHK-Suite)</label>
+                    <input type="text" class="input" id="inpBackupRemote" autocomplete="off" placeholder="gdrive:Backup/AHK-Suite" />
+                  </div>
+                  <div style="display:flex; align-items:center; justify-content:space-between; height:34px; padding:0 8px; background:var(--surface-2); border-radius:8px; border:1px solid var(--border);">
+                    <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
+                      <input type="checkbox" id="chkBackupDrive" /> <span data-i18n="dev.autoSync">Auto-Sync Cloud</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <button class="btn btn-sm" id="btnTestRcloneRemote" data-i18n="dev.testRemote">🧪 Test Remote</button>
+                  <button class="btn btn-sm" id="btnRunRcloneConfig" data-i18n="dev.rcloneConfig">⚙️ rclone config</button>
+                  <span style="font-size:11.5px; color:var(--muted);" id="lblRcloneDetected"></span>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                  <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer; color:var(--text-2);">
+                    <input type="checkbox" id="chkBackupPrivate" checked /> <span data-i18n="dev.includePrivate">Includi private\Personal.ahk</span>
+                  </label>
+                  <button class="btn btn-primary btn-sm" id="btnSaveBackupCfg" data-i18n="dev.saveBackupCfg">💾 Salva Impostazioni</button>
+                </div>
+              </div>
+
+              <div>
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                  <span style="font-size:12px; font-weight:600; color:var(--text-2);" data-i18n="dev.archives">📦 Archivi Backup (Locale & Cloud)</span>
+                  <button class="btn btn-ghost btn-sm" id="btnRefreshBackups" style="padding:2px 7px;">🔄</button>
+                </div>
+                <div id="backupFilesList" style="max-height:265px; overflow-y:auto;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           VIEW 5: SHELL ($PROFILE) & SSH (~/.ssh/config) MANAGER (Alt+Shift+S)
+           =================================================================== -->
+      <section class="hub-view" id="viewShell">
+        <div class="shell-view">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div>
+              <div class="view-heading" data-i18n="shell.title">💻 PowerShell Scripts & SSH Devices</div>
+              <div style="font-size:12px; color:var(--muted);">Gestisci e avvia funzioni di <code>$PROFILE</code> • Host <code>~/.ssh/config</code> • Libreria Comandi (Alt+Shift+S)</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div class="segmented" id="shellSubSwitch">
+                <button data-shsub="ps" class="active">⚡ PowerShell $PROFILE</button>
+                <button data-shsub="ssh">🔑 SSH Config</button>
+                <button data-shsub="presets">✨ Comandi Consigliati</button>
+              </div>
+              <button class="btn btn-sm" id="btnShellRefresh">🔄 Ricarica</button>
+            </div>
+          </div>
+
+          <!-- SUBVIEW A: POWERSHELL $PROFILE -->
+          <div id="shellPanePs" style="display:flex; flex-direction:column; gap:14px;">
+            <div class="dev-panel">
+              <div class="dev-panel-head">
+                <div class="dev-panel-title">⚡ Funzioni & Script di Sistema ($PROFILE)</div>
+                <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                  <select class="select" id="selPsEdition" style="width:190px; padding:5px 8px; font-size:12px;"></select>
+                  <div class="segmented" id="psModeSwitch">
+                    <button data-psmode="cards" class="active">🧩 Schede</button>
+                    <button data-psmode="raw">📝 File Completo</button>
+                  </div>
+                  <button class="btn btn-primary btn-sm" id="btnAddPsFunc">＋ Nuova Funzione</button>
+                </div>
+              </div>
+
+              <div class="shell-path-bar">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span style="color:var(--muted);">Percorso file:</span>
+                  <span class="shell-path-code" id="lblPsProfilePath">Rilevamento...</span>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button class="btn btn-ghost btn-sm" id="btnCopyPsPath" title="Copia percorso $PROFILE">📋 Copia Path</button>
+                  <button class="btn btn-sm" id="btnOpenPsCode" title="Apri $PROFILE in VS Code">🧩 VS Code</button>
+                  <button class="btn btn-sm" id="btnOpenPsNotepad" title="Apri $PROFILE in Notepad">📝 Notepad</button>
+                </div>
+              </div>
+
+              <div class="shell-info-banner">
+                <strong style="color:var(--text);" data-i18n="shell.sectionGuideTitle">💡 Come funzionano le sezioni nel tuo $PROFILE</strong>
+                <div data-i18n-html="shell.sectionGuideBody">Le funzioni del tuo file <code>$PROFILE</code> vengono raggruppate automaticamente leggendo i commenti che iniziano con <code>## Nome Sezione</code> (es. <code>## Git</code>, <code>## Servers</code>, <code>## Dev</code>). <b>È totalmente opzionale:</b> se il tuo profilo non usa commenti <code>##</code>, tutte le funzioni compariranno normalmente sotto <code>Generale</code>.</div>
+              </div>
+
+              <div class="shell-warn-banner" id="psDoubleIexBanner">
+                <span>⚠️ Rilevato un doppio <code>| Invoke-Expression | Invoke-Expression</code> nella riga di Oh My Posh (può rallentare l'avvio del terminale).</span>
+                <button class="btn btn-sm" id="btnFixDoubleIex">✨ Correggi in 1 click</button>
+              </div>
+
+              <!-- Cards View -->
+              <div id="psCardsWrap">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+                  <input type="text" class="input" id="psSearch" autocomplete="off" style="width:260px;" data-i18n-ph="shell.searchPh" placeholder="🔍 Cerca funzione..." />
+                  <span style="font-size:11.5px; color:var(--muted);">💾 Ogni salvataggio crea automaticamente una copia di sicurezza <code>.bak</code></span>
+                </div>
+                <div id="psFunctionsContainer"></div>
+              </div>
+
+              <!-- Raw Editor View -->
+              <div id="psRawWrap" style="display:none; flex-direction:column; gap:10px;">
+                <textarea class="code-editor" id="psRawEditor" spellcheck="false"></textarea>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                  <span style="font-size:11.5px; color:var(--muted);">Modifica libera dell'intero file <code>$PROFILE</code> (incluse init Oh My Posh e variabili)</span>
+                  <button class="btn btn-primary btn-sm" id="btnSavePsRaw">💾 Salva $PROFILE</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBVIEW B: SSH CONFIG (~/.ssh/config) -->
+          <div id="shellPaneSsh" style="display:none; flex-direction:column; gap:14px;">
+            <div class="dev-panel">
+              <div class="dev-panel-head">
+                <div class="dev-panel-title">🔑 Dispositivi SSH (<code>~/.ssh/config</code>)</div>
+                <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                  <div class="segmented" id="sshModeSwitch">
+                    <button data-sshmode="cards" class="active">🧩 Host</button>
+                    <button data-sshmode="raw">📝 File Completo</button>
+                  </div>
+                  <button class="btn btn-primary btn-sm" id="btnAddSshHost">＋ Nuovo Host</button>
+                </div>
+              </div>
+
+              <div class="shell-path-bar">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span style="color:var(--muted);">Percorso file:</span>
+                  <span class="shell-path-code" id="lblSshConfigPath">~/.ssh/config</span>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button class="btn btn-sm" id="btnOpenSshCode">🧩 VS Code</button>
+                  <button class="btn btn-sm" id="btnOpenSshNotepad">📝 Notepad</button>
+                </div>
+              </div>
+
+              <div id="sshCardsWrap">
+                <div class="ssh-grid" id="sshHostsGrid"></div>
+              </div>
+
+              <div id="sshRawWrap" style="display:none; flex-direction:column; gap:10px;">
+                <textarea class="code-editor" id="sshRawEditor" spellcheck="false"></textarea>
+                <div style="display:flex; justify-content:flex-end;">
+                  <button class="btn btn-primary btn-sm" id="btnSaveSshRaw">💾 Salva ~/.ssh/config</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBVIEW C: COMANDI UTILI CONSIGLIATI (1-Click Add to $PROFILE) -->
+          <div id="shellPanePresets" style="display:none; flex-direction:column; gap:14px;">
+            <div class="dev-panel">
+              <div class="dev-panel-head">
+                <div class="dev-panel-title">✨ Libreria Comandi PowerShell Consigliati</div>
+                <span style="font-size:12px; color:var(--muted);">Aggiungi al tuo <code>$PROFILE</code> con 1 click (puoi personalizzarli dopo)</span>
+              </div>
+              <div class="preset-grid" id="psPresetsGrid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           VIEW 6: PC & BATTERY HEALTH (Alt+Shift+H)
+           =================================================================== -->
+      <section class="hub-view" id="viewPc">
+        <div class="pc-view">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div>
+              <div class="view-heading">🔋 PC & Battery Health</div>
+              <div style="font-size:12px; color:var(--muted);">Battery Report • Sleep Study • Calibrazione Batteria • Risorse & Diagnostica Windows (Alt+Shift+H)</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-sm" id="btnPcRefresh">🔄 Aggiorna</button>
+              <button class="btn btn-primary btn-sm" id="btnPcGenBatteryTop">📊 Battery Report</button>
+              <button class="btn btn-sm" id="btnPcGenSleepTop" title="Richiede conferma UAC Amministratore">🌙 Sleep Study</button>
+            </div>
+          </div>
+
+          <!-- ROW 1: BATTERY HEALTH HERO + CALIBRATION & REPORTS -->
+          <div class="pc-grid-2">
+            <!-- Left: Live Battery & Capacity Health -->
+            <div class="bat-hero-card">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                <strong style="font-size:14.5px;">🔋 Stato & Salute Batteria</strong>
+                <span class="pill" id="pcBatStatusPill">Rilevamento...</span>
+              </div>
+
+              <div class="bat-top-row">
+                <div class="bat-visual">
+                  <div class="bat-shell">
+                    <div class="bat-fill" id="pcBatFill" style="width:0%"></div>
+                  </div>
+                  <div class="bat-cap"></div>
+                </div>
+                <div>
+                  <div class="bat-pct-big" id="pcBatPct">--%</div>
+                  <div style="font-size:12px; color:var(--text-2); margin-top:3px;" id="pcBatSubInfo">Caricamento dati batteria...</div>
+                </div>
+              </div>
+
+              <div class="bat-metrics-grid">
+                <div class="bat-metric-box">
+                  <div class="bat-metric-lbl">💚 Salute Batteria</div>
+                  <div class="bat-metric-val" id="pcBatHealth" style="color:var(--green)">--%</div>
+                </div>
+                <div class="bat-metric-box">
+                  <div class="bat-metric-lbl">📉 Usura (Wear)</div>
+                  <div class="bat-metric-val" id="pcBatWear">--%</div>
+                </div>
+                <div class="bat-metric-box">
+                  <div class="bat-metric-lbl">🔁 Cicli di Carica</div>
+                  <div class="bat-metric-val" id="pcBatCycles">--</div>
+                </div>
+                <div class="bat-metric-box">
+                  <div class="bat-metric-lbl">⚡ Capacità Reale / Design</div>
+                  <div class="bat-metric-val" id="pcBatCap" style="font-size:13.5px;">-- / -- Wh</div>
+                </div>
+                <div class="bat-metric-box">
+                  <div class="bat-metric-lbl">🔌 Voltaggio</div>
+                  <div class="bat-metric-val" id="pcBatVolt">-- V</div>
+                </div>
+                <div class="bat-metric-box">
+                  <div class="bat-metric-lbl">🧪 Chimica / Modello</div>
+                  <div class="bat-metric-val" id="pcBatChem" style="font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">--</div>
+                </div>
+              </div>
+
+              <div>
+                <div style="display:flex; align-items:center; justify-content:space-between; font-size:12px; color:var(--text-2); margin-bottom:4px;">
+                  <span>📈 Storico Capacità (da <code>powercfg /batteryreport</code>)</span>
+                  <span style="font-size:11px; color:var(--muted);" id="pcBatHistRange">Ultimi rilevamenti</span>
+                </div>
+                <div class="bat-trend-bars" id="pcBatTrendBars"></div>
+              </div>
+            </div>
+
+            <!-- Right: Calibration Tracker + Windows Powercfg Reports -->
+            <div class="dev-panel">
+              <div class="dev-panel-head">
+                <div class="dev-panel-title">🎯 Calibrazione Batteria & Report Windows</div>
+                <button class="btn btn-ghost btn-sm" id="btnCalibGuide">📖 Guida Calibrazione</button>
+              </div>
+
+              <!-- Calibration Status Box -->
+              <div class="calib-box" id="pcCalibBox">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                  <div>
+                    <div style="font-weight:700; font-size:13.5px;" id="pcCalibTitle">Ultima calibrazione: mai registrata</div>
+                    <div style="font-size:11.5px; color:var(--text-2); margin-top:2px;" id="pcCalibSub">Consigliata ogni 2–3 mesi (soprattutto se usi il limite di carica all'80%)</div>
+                  </div>
+                  <span class="pill" id="pcCalibBadge">--</span>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button class="btn btn-primary btn-sm" id="btnCalibToday">✅ Fatta Oggi</button>
+                    <button class="btn btn-sm" id="btnCalibCustom">📅 Registra Data / Nota</button>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-2);">
+                    <span>Promemoria:</span>
+                    <select class="select" id="selCalibInterval" style="padding:4px 8px; font-size:12px;">
+                      <option value="30">Ogni 30 gg</option>
+                      <option value="60">Ogni 60 gg</option>
+                      <option value="90" selected>Ogni 90 gg</option>
+                      <option value="120">Ogni 120 gg</option>
+                      <option value="180">Ogni 180 gg</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div id="pcCalibHistory" style="max-height:110px; overflow-y:auto;"></div>
+              </div>
+
+              <!-- Windows Reports (Desktop) -->
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <div style="font-size:12px; font-weight:600; color:var(--text-2);">📄 Report Diagnostici su Desktop (<code>powercfg</code>)</div>
+
+                <div class="report-row">
+                  <div style="min-width:0;">
+                    <div style="font-weight:600; font-size:13px;">📊 Battery Report</div>
+                    <div style="font-size:11px; color:var(--muted);" id="lblRepBattery">Desktop\battery-report.html • non generato</div>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button class="btn btn-primary btn-sm" data-gen-rep="battery">⚡ Genera & Apri</button>
+                    <button class="btn btn-sm" data-open-rep="battery" id="btnOpenRepBattery" title="Apri l'ultimo report salvato">↗️</button>
+                  </div>
+                </div>
+
+                <div class="report-row">
+                  <div style="min-width:0;">
+                    <div style="font-weight:600; font-size:13px;">🌙 Sleep Study <span class="pill" style="font-size:10px;">UAC Admin</span></div>
+                    <div style="font-size:11px; color:var(--muted);" id="lblRepSleep">Desktop\sleepstudy-report.html • non generato</div>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button class="btn btn-primary btn-sm" data-gen-rep="sleepstudy">⚡ Genera & Apri</button>
+                    <button class="btn btn-sm" data-open-rep="sleepstudy" id="btnOpenRepSleep" title="Apri l'ultimo report salvato">↗️</button>
+                  </div>
+                </div>
+
+                <div class="report-row">
+                  <div style="min-width:0;">
+                    <div style="font-weight:600; font-size:13px;">⚡ Energy Efficiency (15s) <span class="pill" style="font-size:10px;">UAC Admin</span></div>
+                    <div style="font-size:11px; color:var(--muted);" id="lblRepEnergy">Desktop\energy-report.html • non generato</div>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button class="btn btn-sm" data-gen-rep="energy">⚡ Genera & Apri</button>
+                    <button class="btn btn-sm" data-open-rep="energy" id="btnOpenRepEnergy" title="Apri l'ultimo report salvato">↗️</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ROW 2: HARDWARE TELEMETRY + POWER PLAN & QUICK PC TOOLS -->
+          <div class="pc-grid-2">
+            <!-- Left: CPU, RAM, Disks, Uptime, Network -->
+            <div class="dev-panel">
+              <div class="dev-panel-head">
+                <div class="dev-panel-title">💻 Risorse & Sistema (<span id="pcHostnameLbl">PC</span>)</div>
+                <span class="pill" id="pcUptimePill">Uptime: --</span>
+              </div>
+
+              <div style="font-size:12px; color:var(--text-2); display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <span id="pcOsLbl">--</span>
+                <span class="pill pill-medium" id="pcFastBootWarn" style="display:none;" title="Windows Fast Startup mantiene il kernel attivo a lungo: un Riavvia completo pulisce memoria e driver">⚠️ Uptime lungo: consigliato Riavvio</span>
+              </div>
+
+              <div>
+                <div class="sys-meter-row">
+                  <div class="sys-meter-head">
+                    <span id="pcCpuName">⚙️ CPU</span>
+                    <strong id="pcCpuPct">--%</strong>
+                  </div>
+                  <div class="sys-meter-track"><div class="sys-meter-fill" id="pcCpuBar" style="width:0%"></div></div>
+                </div>
+
+                <div class="sys-meter-row">
+                  <div class="sys-meter-head">
+                    <span>🧠 Memoria RAM</span>
+                    <strong id="pcRamText">-- / -- GB</strong>
+                  </div>
+                  <div class="sys-meter-track"><div class="sys-meter-fill" id="pcRamBar" style="width:0%"></div></div>
+                </div>
+
+                <div id="pcDisksList"></div>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; gap:7px; padding-top:6px; border-top:1px solid var(--border);" id="pcNetworkBadges"></div>
+            </div>
+
+            <!-- Right: Power Plan Switcher + Useful PC Quick Tools -->
+            <div class="dev-panel">
+              <div class="dev-panel-head">
+                <div class="dev-panel-title">🛠️ Piano Energetico & Strumenti PC</div>
+              </div>
+
+              <div class="field" style="margin:0;">
+                <label>⚡ Piano Energetico Windows Attivo</label>
+                <div style="display:flex; gap:8px;">
+                  <select class="select" id="selPcPowerPlan" style="flex:1;"></select>
+                  <button class="btn btn-primary btn-sm" id="btnApplyPowerPlan">Applica</button>
+                </div>
+              </div>
+
+              <div>
+                <div style="font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:8px;">🧰 Diagnostica & Scorciatoie Sistema</div>
+                <div class="pc-tools-grid">
+                  <button class="btn btn-sm" data-pctool="wake_diag" title="Controlla lastwake, waketimers e dispositivi che svegliano il PC">🔍 Chi ha svegliato il PC?</button>
+                  <button class="btn btn-sm" data-pctool="flushdns">🧹 Svuota Cache DNS</button>
+                  <button class="btn btn-sm" data-pctool="open_battery_settings">⚡ Impostazioni Batteria</button>
+                  <button class="btn btn-sm" data-pctool="open_taskmgr">📈 Gestione Attività</button>
+                  <button class="btn btn-sm" data-pctool="open_resmon">📊 Monitor Risorse</button>
+                  <button class="btn btn-sm" data-pctool="open_startup">🚀 App all'Avvio</button>
+                  <button class="btn btn-sm" data-pctool="open_storage">💾 Archiviazione</button>
+                  <button class="btn btn-sm" data-pctool="open_desktop">📂 Apri Desktop</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           VIEW 7: SETTINGS, CONFIGURATION & ABOUT (Alt+Shift+C)
+           =================================================================== -->
+      <section class="hub-view" id="viewSettings">
+        <div class="settings-view">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div>
+              <div class="view-heading" data-i18n="set.title">⚙️ Impostazioni, Configurazione & Info</div>
+              <div style="font-size:12px; color:var(--muted);" data-i18n="set.subtitle">Personalizza lingua, integrazione Obsidian, Media Server, dipendenze di sistema e crediti progetto (Alt+Shift+C)</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnSaveAppSettingsTop" data-i18n="set.saveAll">💾 Salva Impostazioni</button>
+          </div>
+
+          <div class="settings-grid">
+            <!-- General & Language + Obsidian Config -->
+            <div class="dev-panel">
+              <div class="dev-panel-head">
+                <div class="dev-panel-title" data-i18n="set.genTitle">🌐 Generale & Lingua</div>
+              </div>
+
+              <div class="field-row">
+                <div class="field" style="margin:0;">
+                  <label data-i18n="set.langLbl">Lingua Interfaccia (UI Language)</label>
+                  <select class="select" id="setLangSel">
+                    <option value="auto" data-i18n="set.langAuto">🌍 Automatica (lingua del browser/sistema)</option>
+                    <option value="it">🇮🇹 Italiano</option>
+                    <option value="en">🇬🇧 English</option>
+                  </select>
+                </div>
+                <div class="field" style="margin:0;">
+                  <label data-i18n="set.mediaSrvName">Nome Server Media (es. Jellyfin, Plex, Emby)</label>
+                  <input type="text" class="input" id="setMediaSrvName" autocomplete="off" placeholder="Jellyfin" />
+                </div>
+              </div>
+
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px; background:var(--surface-2); padding:9px 12px; border-radius:9px; border:1px solid var(--border);">
+                <input type="checkbox" id="setShowMediaSrv" checked />
+                <span data-i18n="set.showMediaSrv">Mostra la card "Server Media Personale" (Jellyfin/Plex/Emby) nella scheda Media</span>
+              </label>
+
+              <div style="height:1px; background:var(--border); margin:4px 0;"></div>
+
+              <div class="dev-panel-head">
+                <div class="dev-panel-title" data-i18n="set.obsTitle">📓 Integrazione Obsidian (Opzionale)</div>
+                <button class="btn btn-sm" id="btnDetectObsidian" data-i18n="set.obsDetect">🔍 Auto-Rileva Vault</button>
+              </div>
+              <div style="font-size:12px; color:var(--muted);" data-i18n="set.obsSub">Configura il tuo Vault Obsidian per usare Quick Capture, Daily Logger e gli export Markdown. Lascia vuoto se non usi Obsidian.</div>
+
+              <div class="field-row">
+                <div class="field" style="margin:0;">
+                  <label data-i18n="set.obsVault">Nome Vault Obsidian</label>
+                  <input type="text" class="input" id="setObsVault" autocomplete="off" placeholder="MyVault" />
+                </div>
+                <div class="field" style="margin:0;">
+                  <label data-i18n="set.obsInbox">Sottocartella Inbox</label>
+                  <input type="text" class="input" id="setObsInbox" autocomplete="off" placeholder="00 - Inbox" />
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field" style="margin:0;">
+                  <label data-i18n="set.obsRoot">Percorso Cartella Vault</label>
+                  <input type="text" class="input" id="setObsRoot" autocomplete="off" placeholder="C:\Users\You\Documents\Obsidian\MyVault" />
+                </div>
+                <div class="field" style="margin:0;">
+                  <label data-i18n="set.obsJournal">Sottocartella Daily Journal</label>
+                  <input type="text" class="input" id="setObsJournal" autocomplete="off" placeholder="05 - Journal\Day Notes" />
+                </div>
+              </div>
+
+              <div style="display:flex; justify-content:flex-end;">
+                <button class="btn btn-primary btn-sm" id="btnSaveAppSettings" data-i18n="set.saveAll">💾 Salva Impostazioni</button>
+              </div>
+            </div>
+
+            <!-- Dependencies Checklist & About / Credits -->
+            <div style="display:flex; flex-direction:column; gap:16px;">
+              <div class="dev-panel">
+                <div class="dev-panel-head">
+                  <div class="dev-panel-title" data-i18n="set.depsTitle">🧩 Checklist Dipendenze & Privacy</div>
+                  <button class="btn btn-ghost btn-sm" id="btnRefreshDeps" data-i18n="set.refreshDeps">🔄 Ricontrolla</button>
+                </div>
+                <div style="font-size:12px; color:var(--muted);" data-i18n="set.depsSub">Verifica rapida degli strumenti opzionali installati sul PC. I tuoi dati privati restano solo in locale grazie al .gitignore.</div>
+                <div class="dep-grid" id="settingsDepsGrid"></div>
+              </div>
+
+              <div class="about-hero">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                  <div style="display:flex; align-items:center; gap:11px;">
+                    <img src="/icon-hub.png" alt="Hub" style="width:38px; height:38px; border-radius:10px;" />
+                    <div>
+                      <div style="font-size:16px; font-weight:700;" data-i18n="set.aboutTitle">⚡ Informazioni sul Progetto & Crediti</div>
+                      <div style="font-size:12px; color:var(--text-2);">AHK Command Hub <span class="pill pill-accent" id="lblHubVersion">v4.0</span></div>
+                    </div>
+                  </div>
+                  <span class="pill pill-low">MIT Open Source</span>
+                </div>
+
+                <div style="font-size:12.5px; color:var(--text-2); line-height:1.55;" data-i18n="set.aboutDesc">
+                  Suite modulare open-source per AutoHotkey v2 + WebUI unificata pensata per trasformare Windows in una workstation rapida, pulita e personalizzabile da chiunque.
+                </div>
+
+                <div class="about-meta-grid">
+                  <div class="about-meta-box">
+                    <div style="font-size:11px; color:var(--muted);" data-i18n="set.author">Autore</div>
+                    <div style="font-weight:700; font-size:14px; margin-top:2px;">infamousmick</div>
+                  </div>
+                  <div class="about-meta-box">
+                    <div style="font-size:11px; color:var(--muted);">Telegram Channel</div>
+                    <div style="font-weight:700; font-size:14px; margin-top:2px;">InfaChannel (@InfaScript)</div>
+                  </div>
+                  <div class="about-meta-box">
+                    <div style="font-size:11px; color:var(--muted);" data-i18n="set.credits">Ispirazione originale</div>
+                    <div style="font-weight:600; font-size:13px; margin-top:2px;">EpicKeyboardGuy (The One GUI)</div>
+                  </div>
+                </div>
+
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button class="btn btn-primary btn-sm" id="btnAboutGithub" data-i18n="set.openGithub">🐙 Profilo GitHub</button>
+                  <button class="btn btn-sm" id="btnAboutTelegram" data-i18n="set.openTelegram">📢 InfaChannel (Telegram)</button>
+                  <button class="btn btn-ghost btn-sm" id="btnAboutOriginal" data-i18n="set.openOriginal">🌟 Repo Originale (EpicKeyboardGuy)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- SLIDE-OVER TASK DETAIL DRAWER -->
+  <div class="drawer-backdrop" id="taskDrawerBackdrop">
+    <div class="drawer">
+      <div class="modal-header">
+        <div class="modal-title">Dettaglio Task</div>
+        <button class="btn btn-ghost btn-icon" id="btnCloseDrawer">✕</button>
+      </div>
+      <div class="field"><label>Titolo</label><input type="text" class="input" id="dTitle" /></div>
+      <div class="field-row">
+        <div class="field"><label>Lista</label><select class="select" id="dList"></select></div>
+        <div class="field">
+          <label>Stato</label>
+          <select class="select" id="dStatus">
+            <option value="todo">📋 Da fare</option>
+            <option value="doing">⚡ In corso</option>
+            <option value="done">✅ Completato</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Priorità</label>
+          <select class="select" id="dPriority">
+            <option value="high">🔴 Alta</option>
+            <option value="medium">🟡 Media</option>
+            <option value="low">🟢 Bassa</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Ricorrenza</label>
+          <select class="select" id="dRecurrence">
+            <option value="none">Nessuna</option>
+            <option value="daily">🔁 Giornaliera</option>
+            <option value="weekly">🔁 Settimanale</option>
+            <option value="monthly">🔁 Mensile</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Data di Scadenza</label>
+        <input type="date" class="input" id="dDueDate" />
+        <div class="quick-date-row">
+          <button class="btn btn-sm" type="button" data-qdate="today">Oggi</button>
+          <button class="btn btn-sm" type="button" data-qdate="tomorrow">Domani</button>
+          <button class="btn btn-sm" type="button" data-qdate="week">+7 giorni</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-qdate="clear">Rimuovi</button>
+        </div>
+      </div>
+      <div class="field"><label>Tag (separati da virgola)</label><input type="text" class="input" id="dTags" placeholder="es. react, portfolio" /></div>
+      <div class="field">
+        <label>Link / Risorsa</label>
+        <div style="display:flex; gap:6px;">
+          <input type="text" class="input" id="dUrl" style="flex:1;" placeholder="https://..." />
+          <button class="btn btn-sm" id="btnOpenTaskUrl">↗️</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Subtask / Checklist interna</label>
+        <div id="dSubtasksList"></div>
+        <div style="display:flex; gap:6px; margin-top:4px;">
+          <input type="text" class="input" id="dNewSubtask" style="flex:1;" placeholder="Aggiungi sotto-attività e premi Invio..." />
+          <button class="btn btn-sm" id="btnAddSubtask">＋</button>
+        </div>
+      </div>
+      <div class="field"><label>Note</label><textarea class="textarea" id="dNotes" placeholder="Appunti, dettagli..."></textarea></div>
+      <div class="modal-footer" style="margin-top:auto; justify-content:space-between;">
+        <button class="btn btn-danger btn-sm" id="btnDeleteTask">🗑️ Elimina</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-sm" id="btnFocusThisTask" title="Avvia Focus Timer su questo task">⏱️ Focus</button>
+          <button class="btn btn-primary btn-sm" id="btnSaveDrawer">💾 Salva</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NUOVA / MODIFICA LISTA -->
+  <div class="modal-backdrop" id="listModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <div class="modal-title" id="listModalTitle">Nuova Lista</div>
+        <button class="btn btn-ghost btn-icon" data-close="listModal">✕</button>
+      </div>
+      <div class="field"><label>Nome Lista</label><input type="text" class="input" id="lmName" placeholder="es. Progetto Android, Palestra..." /></div>
+      <div class="field-row">
+        <div class="field"><label>Icona (Emoji)</label><input type="text" class="input" id="lmIcon" value="📋" /></div>
+        <div class="field"><label>Colore</label><input type="color" class="input" id="lmColor" value="#7c8cff" style="height:36px; padding:3px;" /></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="listModal">Annulla</button>
+        <button class="btn btn-primary" id="btnSaveList">💾 Salva Lista</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: WATCHLIST ADD / EDIT -->
+  <div class="modal-backdrop" id="watchModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="watchModalTitle">📺 Salva Video / Ricerca</div>
+        <button class="btn btn-ghost btn-icon" data-close="watchModal">✕</button>
+      </div>
+      <div class="field"><label>Titolo Video o Argomento</label><input type="text" class="input" id="wmTitle" /></div>
+      <div class="field"><label>URL / Link (opzionale)</label><input type="text" class="input" id="wmUrl" /></div>
+      <div class="field-row">
+        <div class="field">
+          <label>Categoria</label>
+          <select class="select" id="wmCategory">
+            <option value="Studio">📚 Studio</option>
+            <option value="Video">📺 Video</option>
+            <option value="Ricerca">🔍 Ricerca</option>
+            <option value="Corso">🎓 Corso</option>
+            <option value="Articolo">📄 Articolo</option>
+            <option value="Altro">🔖 Altro</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Priorità</label>
+          <select class="select" id="wmPriority">
+            <option value="high">🔴 Alta</option>
+            <option value="medium" selected>🟡 Media</option>
+            <option value="low">🟢 Bassa</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Data promemoria (opzionale)</label><input type="date" class="input" id="wmDue" /></div>
+      <div class="field"><label>Note</label><textarea class="textarea" id="wmNotes"></textarea></div>
+      <div class="modal-footer">
+        <button class="btn" data-close="watchModal">Annulla</button>
+        <button class="btn btn-primary" id="btnSaveWatch">💾 Salva in Watchlist</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: QUICK ADD TASK -->
+  <div class="modal-backdrop" id="quickTaskModal">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header">
+        <div class="modal-title">⚡ Nuovo Task Rapido</div>
+        <button class="btn btn-ghost btn-icon" data-close="quickTaskModal">✕</button>
+      </div>
+      <div class="field"><label>Cosa devi fare?</label><input type="text" class="input" id="qtTitle" placeholder="Supporta #tag, !alta, @oggi, @domani..." /></div>
+      <div class="field-row">
+        <div class="field"><label>Lista</label><select class="select" id="qtList"></select></div>
+        <div class="field">
+          <label>Priorità</label>
+          <select class="select" id="qtPriority">
+            <option value="high">🔴 Alta</option>
+            <option value="medium" selected>🟡 Media</option>
+            <option value="low">🟢 Bassa</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Scadenza</label><input type="date" class="input" id="qtDue" /></div>
+        <div class="field"><label>Tag (opzionale)</label><input type="text" class="input" id="qtTags" placeholder="es. dev, urgent" /></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="quickTaskModal">Annulla</button>
+        <button class="btn btn-primary" id="btnSaveQuickTask">✅ Aggiungi Task</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PLAYLIST ADD / EDIT -->
+  <div class="modal-backdrop" id="playlistModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="plModalTitle">✨ Nuova Playlist</div>
+        <button class="btn btn-ghost btn-icon" data-close="playlistModal">✕</button>
+      </div>
+      <div class="field">
+        <label>URL Playlist (Spotify, Jellyfin LAN/Tailscale, YouTube)</label>
+        <div style="display:flex; gap:6px;">
+          <input type="text" class="input" id="pmUrl" style="flex:1;" autocomplete="off" placeholder="Incolla link Spotify / Jellyfin / YouTube..." />
+          <button class="btn btn-sm" id="btnResolveMeta">✨ Smart</button>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Nome Playlist</label><input type="text" class="input" id="pmName" autocomplete="off" /></div>
+        <div class="field"><label>Categoria / Mood</label><input type="text" class="input" id="pmCat" autocomplete="off" placeholder="es. Coding, Palestra..." /></div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Piattaforma</label>
+          <select class="select" id="pmPlat">
+            <option value="Spotify">🟢 Spotify</option>
+            <option value="YouTube Music">🎵 YouTube Music</option>
+            <option value="Apple Music">🍎 Apple Music</option>
+            <option value="SoundCloud">☁️ SoundCloud</option>
+            <option value="Deezer">🎶 Deezer</option>
+            <option value="Jellyfin">🟣 Jellyfin (Auto LAN/VPN)</option>
+            <option value="Plex">🟧 Plex</option>
+            <option value="YouTube">▶️ YouTube</option>
+            <option value="Twitch">🟣 Twitch</option>
+            <option value="Netflix">🎬 Netflix</option>
+            <option value="Prime Video">📺 Prime Video</option>
+            <option value="Disney+">✨ Disney+</option>
+            <option value="Crunchyroll">🧡 Crunchyroll</option>
+            <option value="Custom">🌐 Custom</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Modalità Apertura</label>
+          <select class="select" id="pmMode">
+            <option value="app">App Desktop (Spotify URI)</option>
+            <option value="app-window">Finestra App pulita (--app)</option>
+            <option value="browser">Scheda Browser normale</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Emoji / Icona (1-2 emoji)</label><input type="text" class="input" id="pmIcon" value="🎧" autocomplete="off" /></div>
+        <div class="field" style="justify-content:flex-end;">
+          <label style="display:flex; align-items:center; gap:7px; cursor:pointer; padding-bottom:8px;">
+            <input type="checkbox" id="pmFav" /> ⭐ Aggiungi ai Preferiti
+          </label>
+        </div>
+      </div>
+      <div class="field"><label>Note (opzionale)</label><input type="text" class="input" id="pmNotes" autocomplete="off" /></div>
+      <div class="modal-footer">
+        <button class="btn" data-close="playlistModal">Annulla</button>
+        <button class="btn btn-primary" id="btnSavePlaylist">💾 Salva Playlist</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURAZIONE JELLYFIN (Zero Chrome Save-Password Popup!) -->
+  <div class="modal-backdrop" id="jfConfigModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">⚙️ Configurazione Server Jellyfin</div>
+        <button class="btn btn-ghost btn-icon" data-close="jfConfigModal">✕</button>
+      </div>
+      <div class="field"><label>🏷️ Nome Server (es. Jellyfin, Plex, Emby)</label><input type="text" class="input" id="jfServerNameIn" autocomplete="off" placeholder="Jellyfin" /></div>
+      <div class="field-row">
+        <div class="field"><label>🏠 Indirizzo LAN Locale</label><input type="text" class="input" id="jfLanIn" autocomplete="off" placeholder="http://192.168.1.100:8096" /></div>
+        <div class="field"><label>🌐 Indirizzo VPN / Tailscale</label><input type="text" class="input" id="jfTsIn" autocomplete="off" placeholder="http://100.x.x.x:8096" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Modalità Rotta</label>
+          <select class="select" id="jfModeIn">
+            <option value="auto">⚡ Auto (LAN → Tailscale)</option>
+            <option value="lan">🏠 Forza sempre LAN</option>
+            <option value="tailscale">🌐 Forza sempre Tailscale</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Finestra Jellyfin</label>
+          <select class="select" id="jfOpenModeIn">
+            <option value="app-window">Finestra App pulita (--app)</option>
+            <option value="browser">Scheda Browser normale</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>🎵 Music Library URL (optional)</label><input type="text" class="input" id="jfMusicLibIn" autocomplete="off" /></div>
+      <div class="field"><label>📂 URL Libreria Playlists (usato per il Sync)</label><input type="text" class="input" id="jfPlaylistsLibIn" autocomplete="off" /></div>
+      <div class="field">
+        <label>🔑 API Key Jellyfin (Dashboard → Chiavi API)</label>
+        <div style="display:flex; gap:6px;">
+          <input type="text" class="input secret-input" id="jfApiKeyIn" style="flex:1;" autocomplete="off" spellcheck="false" data-lpignore="true" placeholder="Incolla API Key..." />
+          <button class="btn btn-icon" type="button" id="btnRevealKey" title="Mostra / Nascondi chiave">👁️</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="jfConfigModal">Annulla</button>
+        <button class="btn btn-primary" id="btnSaveJfConfig">💾 Salva & Verifica</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL: AGGIUNGI / MODIFICA SERVIZIO MONITOR (CON 20 TEMPLATE 1-CLICK) -->
+  <div class="modal-backdrop" id="serviceModal">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <div class="modal-title" id="svcModalTitle">🌐 Nuovo Servizio da Monitorare</div>
+        <button class="btn btn-ghost btn-icon" data-close="serviceModal">✕</button>
+      </div>
+      <div class="field">
+        <label>✨ Preset Rapidi (1 click per compilare porta, nome e icona):</label>
+        <div class="tpl-chip-grid" id="svcTemplatesGrid"></div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Dispositivo Associato</label>
+          <select class="select" id="smDeviceId"></select>
+        </div>
+        <div class="field">
+          <label>Porta rapida (auto-compila IP dispositivo)</label>
+          <input type="number" min="1" max="65535" class="input" id="smPort" autocomplete="off" placeholder="es. 8096, 2283, 5173..." />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Nome Servizio</label><input type="text" class="input" id="smName" autocomplete="off" placeholder="es. Immich, Home Assistant..." /></div>
+        <div class="field"><label>Categoria</label><input type="text" class="input" id="smCat" autocomplete="off" placeholder="Media / DNS / IDE / Local Dev" /></div>
+      </div>
+      <div class="field"><label>URL Principale (LAN o Localhost)</label><input type="text" class="input" id="smUrl" autocomplete="off" placeholder="http://192.168.1.100:8096" /></div>
+      <div class="field"><label>URL Fallback VPN / Tailscale (opzionale)</label><input type="text" class="input" id="smFallback" autocomplete="off" placeholder="http://100.x.x.x:8096" /></div>
+      <div class="field-row">
+        <div class="field"><label>Icona (Emoji)</label><input type="text" class="input" id="smIcon" value="🌐" autocomplete="off" /></div>
+        <div class="field">
+          <label>Apertura</label>
+          <select class="select" id="smOpenMode">
+            <option value="browser">Browser Tab</option>
+            <option value="app-window">App Window (--app)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="serviceModal">Annulla</button>
+        <button class="btn btn-primary" id="btnSaveService">💾 Salva Servizio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AGGIUNGI / MODIFICA DISPOSITIVO (ANDROID, LINUX, WINDOWS, ROUTER, CUSTOM) -->
+  <div class="modal-backdrop" id="deviceModal">
+    <div class="modal" style="max-width:600px;">
+      <div class="modal-header">
+        <div class="modal-title" id="devModalTitle">🖥️ Nuovo Dispositivo / Server</div>
+        <button class="btn btn-ghost btn-icon" data-close="deviceModal">✕</button>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Nome Dispositivo</label><input type="text" class="input" id="dmName" autocomplete="off" placeholder="es. Home Server, Raspberry Pi, Android..." /></div>
+        <div class="field">
+          <label>Tipo Dispositivo (adatta comandi & Power)</label>
+          <select class="select" id="dmType">
+            <option value="android">📱 Android (ADB / scrcpy / Power)</option>
+            <option value="linux">🐧 Linux / Raspberry Pi / NAS (SSH / Docker / WoL)</option>
+            <option value="windows">💻 Windows PC / Laptop (RDP / SSH / WoL)</option>
+            <option value="router">📡 Router / OpenWrt (Web UI / SSH / Ping)</option>
+            <option value="custom">🔧 Altro / Generico (Web UI / SSH / Ping / WoL)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Sottotitolo / Ruolo (opzionale)</label><input type="text" class="input" id="dmSub" autocomplete="off" placeholder="es. Docker Host, Ubuntu, NAS, Phone..." /></div>
+        <div class="field">
+          <label>Rotta Preferita</label>
+          <select class="select" id="dmRoute">
+            <option value="auto">⚡ Auto (LAN → VPN)</option>
+            <option value="lan">🏠 Forza LAN</option>
+            <option value="vpn">🌐 Forza VPN</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>🎨 Scegli Icona Dispositivo (oppure incolla URL immagine / carica PNG)</label>
+        <div class="icon-picker-grid" id="dmIconPicker"></div>
+        <div style="display:flex; gap:6px; margin-top:6px;">
+          <input type="text" class="input" id="dmCustomImg" style="flex:1; font-size:12px;" autocomplete="off" placeholder="URL immagine personalizzata opzionale (https://... o data:image/...)" />
+          <label class="btn btn-sm" style="cursor:pointer;">📁 Carica<input type="file" id="dmCustomImgFile" accept="image/*" style="display:none;" /></label>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>🏠 IP LAN Locale</label><input type="text" class="input" id="dmLanIp" autocomplete="off" placeholder="192.168.1.100" /></div>
+        <div class="field"><label>🌐 IP VPN / Tailscale (opzionale)</label><input type="text" class="input" id="dmVpnIp" autocomplete="off" placeholder="100.x.x.x" /></div>
+      </div>
+      <div class="field-row" id="dmAndroidRow">
+        <div class="field"><label>Porta ADB Wi-Fi</label><input type="number" class="input" id="dmAdbPort" value="5555" /></div>
+        <div class="field"><label>SSH Host Alias opzionale (es. my-android)</label><input type="text" class="input" id="dmSshHostAndroid" autocomplete="off" placeholder="opzionale" /></div>
+      </div>
+      <div class="field-row" id="dmSshRow">
+        <div class="field"><label>🔑 SSH Host Alias (~/.ssh/config) o vuoto</label><input type="text" class="input" id="dmSshHost" autocomplete="off" placeholder="es. home-server" /></div>
+        <div class="field"><label>SSH User & Porta (se non usi Alias)</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" class="input" id="dmSshUser" style="flex:1;" autocomplete="off" placeholder="user" />
+            <input type="number" class="input" id="dmSshPort" style="width:76px;" value="22" />
+          </div>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>🌐 URL Web UI / Pannello Admin (opzionale)</label><input type="text" class="input" id="dmWebUrl" autocomplete="off" placeholder="http://192.168.1.1" /></div>
+        <div class="field"><label>⚡ MAC Address per Wake-on-LAN (opzionale)</label><input type="text" class="input" id="dmMac" autocomplete="off" placeholder="AA:BB:CC:DD:EE:FF" /></div>
+      </div>
+      <div class="field" id="dmSeedTemplatesWrap">
+        <label>🐳 Aggiungi subito servizi predefiniti su questo dispositivo (opzionale):</label>
+        <div class="tpl-chip-grid" id="dmSeedTemplatesGrid"></div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button class="btn btn-danger btn-sm" id="btnDeleteDevice" style="display:none;">🗑️ Elimina Dispositivo</button>
+        <div style="display:flex; gap:8px; margin-left:auto;">
+          <button class="btn" data-close="deviceModal">Annulla</button>
+          <button class="btn btn-primary" id="btnSaveDevice">💾 Salva Dispositivo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONTROLLO ALIMENTAZIONE DINAMICO PER TIPO DI DISPOSITIVO -->
+  <div class="modal-backdrop" id="devicePowerModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <div class="modal-title" id="devPowerTitle">⏻ Controllo Alimentazione</div>
+        <button class="btn btn-ghost btn-icon" data-close="devicePowerModal">✕</button>
+      </div>
+      <div style="font-size:12.5px; color:var(--text-2); margin-bottom:10px;" id="devPowerSub"></div>
+      <div class="power-grid" id="devPowerGrid"></div>
+      <div class="modal-footer">
+        <button class="btn" data-close="devicePowerModal">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GESTIONE PIATTAFORME STREAMING AUDIO & VIDEO -->
+  <div class="modal-backdrop" id="platformsModal">
+    <div class="modal" style="max-width:600px;">
+      <div class="modal-header">
+        <div class="modal-title">🎛️ Gestisci Piattaforme Streaming (Audio & Video)</div>
+        <button class="btn btn-ghost btn-icon" data-close="platformsModal">✕</button>
+      </div>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">Attiva/disattiva le piattaforme nella barra di accesso rapido oppure aggiungi le tue personalizzate.</div>
+      <div id="platformsMgrList" style="max-height:250px; overflow-y:auto; margin-bottom:14px;"></div>
+      <div style="border-top:1px solid var(--border); padding-top:12px;">
+        <div style="font-weight:600; font-size:13px; margin-bottom:8px;">＋ Aggiungi Piattaforma Personalizzata</div>
+        <div class="field-row">
+          <div class="field"><label>Nome</label><input type="text" class="input" id="newPlatName" autocomplete="off" placeholder="es. Tidal, RaiPlay, Crunchyroll..." /></div>
+          <div class="field">
+            <label>Tipo</label>
+            <select class="select" id="newPlatKind">
+              <option value="audio">🎵 Audio</option>
+              <option value="video">🎬 Video</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>URL</label><input type="text" class="input" id="newPlatUrl" autocomplete="off" placeholder="https://..." /></div>
+          <div class="field">
+            <label>Icona & Apertura</label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" class="input" id="newPlatIcon" style="width:54px;" value="🎵" />
+              <select class="select" id="newPlatMode" style="flex:1;">
+                <option value="browser">Browser</option>
+                <option value="app-window">App Window</option>
+                <option value="app">Desktop App</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button class="btn btn-primary btn-sm" id="btnAddCustomPlatform">＋ Aggiungi Piattaforma</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary btn-sm" data-close="platformsModal">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GUIDA CLOUD BACKUP CON RCLONE (GOOGLE DRIVE / ONEDRIVE / DROPBOX / S3) -->
+  <div class="modal-backdrop" id="rcloneGuideModal">
+    <div class="modal" style="max-width:580px;">
+      <div class="modal-header">
+        <div class="modal-title">📖 Guida Configurazione Cloud Backup (rclone)</div>
+        <button class="btn btn-ghost btn-icon" data-close="rcloneGuideModal">✕</button>
+      </div>
+      <div id="rcloneGuideBody" style="display:flex; flex-direction:column; gap:10px; font-size:12.5px; color:var(--text-2); line-height:1.55;"></div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button class="btn btn-sm" id="btnGuideLaunchRclone">⚙️ Apri rclone config</button>
+        <button class="btn btn-primary btn-sm" data-close="rcloneGuideModal">Ho capito</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AGGIUNGI / MODIFICA FUNZIONE POWERSHELL -->
+  <div class="modal-backdrop" id="psFuncModal">
+    <div class="modal" style="max-width:590px;">
+      <div class="modal-header">
+        <div class="modal-title" id="psFuncModalTitle">⚡ Nuova Funzione PowerShell</div>
+        <button class="btn btn-ghost btn-icon" data-close="psFuncModal">✕</button>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Command / Function Name (e.g. my-cmd, gpush)</label><input type="text" class="input" id="psfName" autocomplete="off" placeholder="e.g. my-cmd" /></div>
+        <div class="field"><label>Sezione (commento ##)</label><input type="text" class="input" id="psfSection" autocomplete="off" placeholder="e.g. Dev, Git, Servers, Network..." /></div>
+      </div>
+      <div class="field">
+        <label>Corpo della funzione PowerShell (senza <code>function nome { ... }</code> esterno)</label>
+        <textarea class="code-editor" id="psfBody" style="min-height:200px;" spellcheck="false" placeholder="param([switch]$Lan)&#10;..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="psFuncModal">Annulla</button>
+        <button class="btn btn-primary" id="btnSavePsFunc">💾 Salva nel $PROFILE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AGGIUNGI / MODIFICA HOST SSH (~/.ssh/config) -->
+  <div class="modal-backdrop" id="sshHostModal">
+    <div class="modal" style="max-width:500px;">
+      <div class="modal-header">
+        <div class="modal-title" id="sshModalTitle">🔑 Nuovo Host SSH</div>
+        <button class="btn btn-ghost btn-icon" data-close="sshHostModal">✕</button>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Host Alias (e.g. my-server, rpi)</label><input type="text" class="input" id="shAlias" autocomplete="off" /></div>
+        <div class="field"><label>HostName / IP</label><input type="text" class="input" id="shHostName" autocomplete="off" placeholder="192.168.1.100" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>User</label><input type="text" class="input" id="shUser" autocomplete="off" placeholder="username" /></div>
+        <div class="field"><label>Port</label><input type="number" class="input" id="shPort" value="22" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>IdentityFile</label><input type="text" class="input" id="shKey" autocomplete="off" placeholder="~/.ssh/id_ed25519" /></div>
+        <div class="field"><label>ProxyJump (opzionale)</label><input type="text" class="input" id="shProxy" autocomplete="off" placeholder="e.g. bastion-host" /></div>
+      </div>
+      <div class="field">
+        <label>Direttive Extra (opzionale, una per riga — es. LocalForward, ServerAliveInterval 60)</label>
+        <textarea class="textarea" id="shExtra" style="min-height:60px; font-family:Consolas,monospace; font-size:12px;"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="sshHostModal">Annulla</button>
+        <button class="btn btn-primary" id="btnSaveSshHost">💾 Salva Host SSH</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL: IMPOSTAZIONI FOCUS TIMER, RIPOSO & SUONI -->
+  <div class="modal-backdrop" id="focusSettingsModal">
+    <div class="modal" style="max-width:490px;">
+      <div class="modal-header">
+        <div class="modal-title">⚙️ Impostazioni Focus, Riposo & Suoni</div>
+        <button class="btn btn-ghost btn-icon" data-close="focusSettingsModal">✕</button>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>🎯 Obiettivo Giornaliero (min)</label><input type="number" min="15" max="720" class="input" id="fsGoalIn" value="120" /></div>
+        <div class="field"><label>🔁 Cicli prima della Pausa Lunga</label><input type="number" min="2" max="10" class="input" id="fsCyclesIn" value="4" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>☕ Pausa Breve (min)</label><input type="number" min="1" max="60" class="input" id="fsShortBreakIn" value="5" /></div>
+        <div class="field"><label>🌿 Pausa Lunga (min)</label><input type="number" min="1" max="90" class="input" id="fsLongBreakIn" value="15" /></div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px; background:var(--surface-2); padding:10px 12px; border-radius:10px; border:1px solid var(--border);">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
+          <input type="checkbox" id="fsAutoBreakIn" checked /> ☕ Avvia automaticamente il riposo a fine Focus
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
+          <input type="checkbox" id="fsAutoNextFocusIn" /> 🍅 Avvia automaticamente il prossimo Focus a fine Riposo
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
+          <input type="checkbox" id="fsSoundEnabledIn" checked /> 🔊 Suoni attivi (Start, Pausa, Fine Focus, Fine Riposo, Skip)
+        </label>
+      </div>
+      <div class="field">
+        <label>🔊 Volume Suoni: <strong id="fsVolLbl">70%</strong></label>
+        <input type="range" min="10" max="100" value="70" class="vol-slider" id="fsSoundVolIn" />
+        <div class="sound-test-row">
+          <button type="button" class="btn btn-sm" data-testsnd="start_focus">▶ Start</button>
+          <button type="button" class="btn btn-sm" data-testsnd="pause">⏸ Pausa</button>
+          <button type="button" class="btn btn-sm" data-testsnd="focus_complete">🎉 Fine Focus</button>
+          <button type="button" class="btn btn-sm" data-testsnd="break_complete">🔔 Fine Riposo</button>
+          <button type="button" class="btn btn-sm" data-testsnd="skip">⏭️ Skip</button>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button class="btn btn-ghost btn-sm" id="btnResetFocusCycles">↺ Azzera Cicli</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" data-close="focusSettingsModal">Annulla</button>
+          <button class="btn btn-primary" id="btnSaveFocusSettings">💾 Salva</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL: REGISTRA CALIBRAZIONE BATTERIA -->
+  <div class="modal-backdrop" id="pcCalibModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <div class="modal-title">🎯 Registra Calibrazione Batteria</div>
+        <button class="btn btn-ghost btn-icon" data-close="pcCalibModal">✕</button>
+      </div>
+      <div class="field"><label>Data Calibrazione</label><input type="date" class="input" id="pcmDate" /></div>
+      <div class="field"><label>Nota (opzionale)</label><input type="text" class="input" id="pcmNote" autocomplete="off" placeholder="es. Ciclo 100% -> 10% -> 100%, ripristinato limite 80%" /></div>
+      <div style="font-size:11.5px; color:var(--muted);">Verranno salvati automaticamente anche la salute attuale (%) e il numero di cicli rilevati.</div>
+      <div class="modal-footer">
+        <button class="btn" data-close="pcCalibModal">Annulla</button>
+        <button class="btn btn-primary" id="btnSaveCalibModal">💾 Salva nel Log</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GUIDA CALIBRAZIONE SICURA -->
+  <div class="modal-backdrop" id="pcCalibGuideModal">
+    <div class="modal" style="max-width:510px;">
+      <div class="modal-header">
+        <div class="modal-title">📖 Come calibrare la batteria in sicurezza</div>
+        <button class="btn btn-ghost btn-icon" data-close="pcCalibGuideModal">✕</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:9px; font-size:13px; color:var(--text-2); line-height:1.5;">
+        <div><strong>1. Disattiva temporaneamente il limite all'80%</strong> nell'app del produttore (es. Acer Care Center / Sense) e carica il PC al <strong>100%</strong>.</div>
+        <div><strong>2. Mantieni l'alimentatore collegato per 1–2 ore</strong> dopo aver raggiunto il 100%, così il controller BMS stabilizza la soglia massima.</div>
+        <div><strong>3. Scollega l'alimentatore e usa il PC normalmente</strong> fino al <strong>10–15%</strong> (evita di scendere spesso a 0% profondo per non stressare le celle Li-Ion).</div>
+        <div><strong>4. Ricarica senza interruzioni fino al 100%</strong>, poi riattiva il limite di protezione all'80% e clicca <strong>✅ Fatta Oggi</strong> per registrarla.</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close="pcCalibGuideModal">Ho capito</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: OUTPUT DIAGNOSTICA PC (lastwake / waketimers) -->
+  <div class="modal-backdrop" id="pcDiagModal">
+    <div class="modal" style="max-width:640px;">
+      <div class="modal-header">
+        <div class="modal-title" id="pcDiagTitle">🔍 Diagnostica PC</div>
+        <button class="btn btn-ghost btn-icon" data-close="pcDiagModal">✕</button>
+      </div>
+      <pre class="diag-pre" id="pcDiagOutput"></pre>
+      <div class="modal-footer">
+        <button class="btn btn-sm" id="btnCopyPcDiag">📋 Copia Output</button>
+        <button class="btn btn-primary btn-sm" data-close="pcDiagModal">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL: ONEGUI GESTORE CONFLITTI & DUPLICATI -->
+  <div class="modal-backdrop" id="ogConflictsModal">
+    <div class="modal" style="max-width:780px;">
+      <div class="modal-header">
+        <div class="modal-title">⚠️ Gestore Conflitti & Duplicati</div>
+        <button class="btn btn-ghost btn-icon" data-close="ogConflictsModal">✕</button>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
+        <span style="font-size:12.5px; color:var(--text-2);" id="ogConfSummary">Analisi conflitti...</span>
+        <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
+          <input type="checkbox" id="chkOgShowOverlaps" checked /> Mostra condivise tra contesti diversi (🔀)
+        </label>
+      </div>
+      <div id="ogConflictsList" style="max-height:380px; overflow-y:auto;"></div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button class="btn btn-sm" id="btnOgConfReload">🔄 Ricarica Suite e Verifica</button>
+        <button class="btn btn-primary btn-sm" data-close="ogConflictsModal">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ONEGUI CAMBIA SCORCIATOIA (REBIND) -->
+  <div class="modal-backdrop" id="ogRebindModal">
+    <div class="modal" style="max-width:500px;">
+      <div class="modal-header">
+        <div class="modal-title" id="ogRebindTitle">⌨️ Cambia Scorciatoia</div>
+        <button class="btn btn-ghost btn-icon" data-close="ogRebindModal">✕</button>
+      </div>
+      <div style="margin-bottom:10px;">
+        <div style="font-weight:600; font-size:14px;" id="ogRbCmdName">--</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:2px;" id="ogRbCmdMeta">--</div>
+      </div>
+      <div class="field">
+        <label id="ogRbInputLbl">Nuova combinazione (es. Alt+Shift+Z oppure premi Cattura):</label>
+        <div style="display:flex; gap:6px;">
+          <input type="text" class="input" id="ogRbInput" style="flex:1; font-family:Consolas,monospace;" autocomplete="off" />
+          <button class="btn btn-sm" id="btnOgRbCapture" data-i18n="og.capture">⌨️ Cattura</button>
+        </div>
+      </div>
+      <div style="font-size:12.5px; min-height:22px; margin-bottom:6px;" id="ogRbLiveCheck"></div>
+      <div class="modal-footer">
+        <button class="btn" data-close="ogRebindModal">Annulla</button>
+        <button class="btn btn-primary" id="btnOgRbSave">💾 Salva nel file .ahk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ONEGUI MODIFICA DESCRIZIONE -->
+  <div class="modal-backdrop" id="ogDescModal">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header">
+        <div class="modal-title">✏️ Modifica Descrizione Comando</div>
+        <button class="btn btn-ghost btn-icon" data-close="ogDescModal">✕</button>
+      </div>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:10px;" id="ogDescMeta">--</div>
+      <div class="field">
+        <label>Descrizione (salvata come commento <code>; ...</code> nel file .ahk)</label>
+        <input type="text" class="input" id="ogDescInput" autocomplete="off" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="ogDescModal">Annulla</button>
+        <button class="btn btn-primary" id="btnOgDescSave">💾 Salva Descrizione</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/i18n.js"></script>
+  <script src="/hub.js"></script>
+</body>
+</html>

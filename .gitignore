@@ -1,0 +1,23 @@
+# ==============================================================================
+# InfaHub-AHK - .gitignore (Protects all local personal data & credentials)
+# ==============================================================================
+
+# Personal hotstrings & secrets (keep Personal.example.ahk tracked)
+private/*
+!private/Personal.example.ahk
+
+# Local runtime configs, tokens, API keys, workspaces & stats
+config/*.json
+!config/settings.example.json
+config/*.ini
+config/*.ps1
+config/scratchpad.txt
+config/webui-profile/
+
+# Backups & temporary files
+backups/
+*.bak
+*.log
+.env
+.DS_Store
+Thumbs.db

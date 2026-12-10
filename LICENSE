@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Infamousmick
+Copyright (c) 2026 infamousmick (https://github.com/Infamousmick)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,3 +19,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+Credits & Inspiration:
+Originally inspired by "AHKV2 - The One GUI to rule them all" by EpicKeyboardGuy
+(https://github.com/EpicKeyboardGuy/AHKV2-The-One-GUI-to-rule-them-all).
+Expanded into a full modular AHK v2 & WebUI Command Hub by infamousmick
+(https://github.com/Infamousmick/ | Telegram InfaChannel: https://t.me/InfaScript).
