@@ -1,0 +1,152 @@
+name: Notify Telegram on Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to announce (leave empty for latest release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  telegram_notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Format & Send Telegram Release Post
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+
+          async function getRelease() {
+            const repo = process.env.GITHUB_REPOSITORY;
+            const ghHeaders = {
+              'Accept': 'application/vnd.github+json',
+              'User-Agent': 'InfaHub-AHK-Release-Bot',
+              ...(process.env.GITHUB_TOKEN ? { 'Authorization': `Bearer ${process.env.GITHUB_TOKEN}` } : {})
+            };
+
+            if (process.env.GITHUB_EVENT_NAME === 'release') {
+              const ev = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+              if (ev && ev.release) return ev.release;
+            }
+
+            const tag = (process.env.INPUT_TAG || '').trim();
+            const url = tag
+              ? `https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`
+              : `https://api.github.com/repos/${repo}/releases/latest`;
+            const res = await fetch(url, { headers: ghHeaders });
+            if (!res.ok) throw new Error(`GitHub API error (${res.status}): ${await res.text()}`);
+            return res.json();
+          }
+
+          function escapeHtml(s) {
+            return String(s || '')
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;');
+          }
+
+          function mdToTelegramHtml(md) {
+            const lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
+            const out = [];
+            for (let raw of lines) {
+              let line = raw.trimEnd();
+              if (/^---+$/.test(line.trim())) continue;
+              // Headings -> bold
+              const h = line.match(/^#{1,4}\s+(.+)$/);
+              if (h) {
+                out.push(`\n<b>${escapeHtml(h[1].trim())}</b>`);
+                continue;
+              }
+              // Bullet points
+              const b = line.match(/^\s*[-*]\s+(.+)$/);
+              if (b) line = '• ' + b[1];
+
+              // Escape HTML first, then restore inline markdown (code, bold, links)
+              let safe = escapeHtml(line);
+              safe = safe.replace(/`([^`]+)`/g, '<code>$1</code>');
+              safe = safe.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+              safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2">$1</a>');
+              out.push(safe);
+            }
+            return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+          }
+
+          (async () => {
+            const token = process.env.TELEGRAM_BOT_TOKEN;
+            const chatId = process.env.TELEGRAM_CHAT_ID;
+            if (!token || !chatId) {
+              throw new Error('Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in GitHub Repository Secrets.');
+            }
+
+            const rel = await getRelease();
+            const repo = process.env.GITHUB_REPOSITORY;
+            const tag = rel.tag_name || 'latest';
+            const title = rel.name || `InfaHub-AHK ${tag}`;
+            const releaseUrl = rel.html_url || `https://github.com/${repo}/releases/latest`;
+            const latestUrl = `https://github.com/${repo}/releases/latest`;
+            const repoUrl = `https://github.com/${repo}`;
+
+            let bodyHtml = mdToTelegramHtml(rel.body || 'New release available on GitHub!');
+            const MAX_BODY = 3100;
+            if (bodyHtml.length > MAX_BODY) {
+              bodyHtml = bodyHtml.slice(0, MAX_BODY).replace(/\n[^\n]*$/, '') + `\n\n<i>… read the full changelog on GitHub</i>`;
+            }
+
+            const text = [
+              `⚡ <b>${escapeHtml(title)}</b>`,
+              `🏷️ Tag: <code>${escapeHtml(tag)}</code>`,
+              '',
+              bodyHtml,
+              '',
+              `🔗 <a href="${releaseUrl}">Release ${escapeHtml(tag)}</a> • <a href="${latestUrl}">Latest Release</a> • <a href="${repoUrl}">GitHub Repo</a>`,
+              '',
+              `#InfaHubAHK #AutoHotkey #Windows #OpenSource`
+            ].join('\n');
+
+            const payload = {
+              chat_id: chatId,
+              text,
+              parse_mode: 'HTML',
+              disable_web_page_preview: false,
+              reply_markup: {
+                inline_keyboard: [
+                  [
+                    { text: `🚀 Download ${tag}`, url: releaseUrl },
+                    { text: '📦 Latest Release', url: latestUrl }
+                  ],
+                  [
+                    { text: '⭐ GitHub Repository', url: repoUrl }
+                  ]
+                ]
+              }
+            };
+
+            const tgRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            const tgJson = await tgRes.json();
+            if (!tgRes.ok || !tgJson.ok) {
+              throw new Error(`Telegram API failed: ${JSON.stringify(tgJson)}`);
+            }
+            console.log(`Telegram notification sent successfully (message_id: ${tgJson.result.message_id})`);
+          })().catch(err => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF

@@ -1,21 +1,15 @@
 ; ==============================================================================
-; MODULO PRODUTTIVITÀ (Unified AHK Command Hub: Tasks, Watchlist & Focus Timer)
+; MODULO PRODUTTIVITÀ (Unified InfaHub-AHK: Tasks, Watchlist & Focus Timer)
 ; ==============================================================================
 
-; GROUP: Produttività
-!+p::Prod_ShowHub("tasks") ; Apri AHK Command Hub -> Tasks (Lista, Kanban, Calendario)
 
-; GROUP: Produttività
-#!y::Prod_ShowHub("watchlist") ; Apri AHK Command Hub -> Watchlist Video & Ricerche
 
-; GROUP: Produttività
-^+t::Focus_ShowHub() ; Apri AHK Command Hub -> Focus Timer & Tracker (Pomodoro)
 
-; GROUP: Produttività
-#!n::Prod_QuickAddTask() ; Quick Add Task (modale rapido con data e priorità)
+; GROUP: Productivity
+#!n::Prod_QuickAddTask() ; Quick Add Task (instant modal with due date & priority)
 
-; GROUP: Produttività
-#!e::Prod_QuickCaptureWatchlist() ; Cattura Smart dal Browser -> Watchlist Video & Ricerche
+; GROUP: Productivity
+#!e::Prod_QuickCaptureWatchlist() ; Smart-Capture active Browser tab -> Watchlist
 
 Prod_ShowHub(tab := "tasks") {
     t := (tab = 1 || tab = "watchlist") ? "watchlist" : (tab = "focus" ? "focus" : "tasks")

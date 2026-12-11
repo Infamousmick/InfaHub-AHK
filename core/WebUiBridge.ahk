@@ -4,7 +4,7 @@
 
 global g_WebUiPort    := 47891
 global g_WebUiBaseUrl := "http://127.0.0.1:47891"
-global g_WebUiVersion := "4.0"
+global g_WebUiVersion := "4.0.0"
 
 WebUi_JsonEscape(str) {
     s := String(str)
@@ -84,7 +84,7 @@ WebUi_FindHubWindow() {
     for hwnd in WinGetList() {
         try {
             t := WinGetTitle("ahk_id " hwnd)
-            if InStr(t, "AHK Command Hub") {
+            if (InStr(t, "InfaHub-AHK") || InStr(t, "AHK Command Hub")) {
                 proc := StrLower(WinGetProcessName("ahk_id " hwnd))
                 if (proc = "chrome.exe" || proc = "msedge.exe" || proc = "brave.exe")
                     return hwnd
@@ -94,8 +94,8 @@ WebUi_FindHubWindow() {
     return 0
 }
 
-; Apre o riusa SEMPRE la stessa finestra "AHK Command Hub" (zero finestre duplicate!)
-WebUi_OpenHub(appTab := "tasks", queryStr := "", sseJson := "", width := 1240, height := 800) {
+; Apre o riusa SEMPRE la stessa finestra "InfaHub-AHK" (zero finestre duplicate!)
+WebUi_OpenHub(appTab := "onegui", queryStr := "", sseJson := "", width := 1240, height := 800) {
     global g_WebUiBaseUrl, g_ConfigDir
     if !WebUi_EnsureServer()
         return false
@@ -120,7 +120,7 @@ WebUi_OpenHub(appTab := "tasks", queryStr := "", sseJson := "", width := 1240, h
         DirCreate(profileDir)
 
     if (chrome != "") {
-        cmd := '"' chrome '" --user-data-dir="' profileDir '" --app="' url '" --window-size=' width ',' height ' --no-first-run --no-default-browser-check'
+        cmd := '"' chrome '" --user-data-dir="' profileDir '" --app="' url '" --window-size=' width ',' height ' --no-first-run --no-default-browser-check --disable-features=Translate'
         Run(cmd)
     } else {
         Run(url)
@@ -128,7 +128,7 @@ WebUi_OpenHub(appTab := "tasks", queryStr := "", sseJson := "", width := 1240, h
     return true
 }
 
-; Cattura Titolo e URL dalla finestra browser attiva o piu recente (escludendo AHK Command Hub)
+; Cattura Titolo e URL dalla finestra browser attiva o piu recente (escludendo InfaHub-AHK)
 WebUi_CaptureBrowserTab(&outTitle, &outUrl) {
     global g_LastExternalHwnd
     outTitle := ""
@@ -146,7 +146,7 @@ WebUi_CaptureBrowserTab(&outTitle, &outUrl) {
             if !(p = "chrome.exe" || p = "msedge.exe" || p = "brave.exe" || p = "firefox.exe")
                 return false
             t := WinGetTitle("ahk_id " h)
-            if (InStr(t, "AHK Command Hub") || InStr(t, "Productivity Hub") || InStr(t, "Media & Playlist Hub"))
+            if (InStr(t, "InfaHub-AHK") || InStr(t, "Productivity Hub") || InStr(t, "Media & Playlist Hub"))
                 return false
             return true
         } catch {
@@ -267,14 +267,21 @@ WebUi_PollAhkBridge() {
                     RefreshWatchedFileTime(fp)
 
             Case "reload":
-                Toast("🔄 Ricarico AHK v2 Suite...", 1000)
+                Toast(L("🔄 Ricarico InfaHub-AHK...", "🔄 Reloading InfaHub-AHK..."), 1000)
                 Sleep(180)
                 Reload()
 
+            Case "import_ahk":
+                SetTimer(() => InfaHub_ImportAhkScript(), -40)
+            Case "shutdown_all":
+                SetTimer(() => InfaHub_ShutdownAll(true), -40)
             Case "open_classic":
-                SetTimer(() => OneGui_ShowClassic(), -40)
-
-            Case "reload_settings":
+                SetTimer(() => OneGui_ShowClassic(), -40)
+
+
+
+            Case "reload_settings":
+
                 Suite_LoadUserSettings()
         }
     } finally {

@@ -3,9 +3,230 @@
 ; ==============================================================================
 
 ; Mostra un ToolTip temporaneo pulito
-Toast(msg, durationMs := 2000) {
-    ToolTip(msg)
-    SetTimer(() => ToolTip(), -Abs(durationMs))
+; Bilingual helper: returns Italian or English string based on global g_Lang ("it" | "en")
+L(itText, enText) {
+    global g_Lang
+    return (g_Lang = "en") ? enText : itText
+}
+
+; Reads latest theme & language from config\settings.json so popups/menus ALWAYS match WebUI live
+InfaGui_SyncPrefsFromDisk() {
+    global g_SettingsFile, g_Theme, g_Lang
+    if !FileExist(g_SettingsFile)
+        return
+    try {
+        raw := FileRead(g_SettingsFile, "UTF-8")
+        if RegExMatch(raw, '"theme"\s*:\s*"([^"]+)"', &mt)
+            g_Theme := (StrLower(Trim(mt[1])) = "light") ? "light" : "dark"
+        if RegExMatch(raw, '"language"\s*:\s*"([^"]+)"', &ml) {
+            lp := StrLower(Trim(ml[1]))
+            if (lp = "it" || lp = "en")
+                g_Lang := lp
+            else
+                g_Lang := InStr("0410,0810", A_Language) ? "it" : "en"
+        }
+    }
+}
+
+; Theme helper: returns true when Light theme is active
+InfaGui_IsLight() {
+    global g_Theme
+    InfaGui_SyncPrefsFromDisk()
+    return (g_Theme = "light")
+}
+
+; Enables Windows 10/11 Dark or Light Mode for native context menus (Menu()) and Tray menu
+InfaGui_ApplyMenuTheme() {
+    InfaGui_SyncPrefsFromDisk()
+    try {
+        hUx := DllCall("GetModuleHandle", "Str", "uxtheme.dll", "Ptr")
+        if !hUx
+            hUx := DllCall("LoadLibrary", "Str", "uxtheme.dll", "Ptr")
+        if hUx {
+            ; SetPreferredAppMode (ordinal 135): 2 = ForceDark, 3 = ForceLight
+            mode := InfaGui_IsLight() ? 3 : 2
+            fnAppMode := DllCall("GetProcAddress", "Ptr", hUx, "Ptr", 135, "Ptr")
+            if fnAppMode
+                DllCall(fnAppMode, "Int", mode)
+            ; FlushMenuThemes (ordinal 136)
+            fnFlush := DllCall("GetProcAddress", "Ptr", hUx, "Ptr", 136, "Ptr")
+            if fnFlush
+                DllCall(fnFlush)
+        }
+    }
+}
+
+; Helper to show any Menu() with guaranteed synchronized Dark/Light theme
+InfaMenu_Show(menuObj) {
+    InfaGui_ApplyMenuTheme()
+    menuObj.Show()
+}
+
+InfaGui_InitDarkMenus() {
+    InfaGui_ApplyMenuTheme()
+}
+
+; Applies Dark or Light Titlebar + Rounded Corners + cohesive border to any Win32/AHK Gui HWND
+InfaGui_ApplyWindowTheme(hwnd) {
+    try {
+        isLight := InfaGui_IsLight()
+        darkFlag := isLight ? 0 : 1
+        DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd, "Int", 20, "Int*", &darkFlag, "Int", 4)
+        DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd, "Int", 19, "Int*", &darkFlag, "Int", 4)
+        roundPref := 2 ; DWMWCP_ROUND
+        DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd, "Int", 33, "Int*", &roundPref, "Int", 4)
+        borderCol := isLight ? 0x00E1D5CB : 0x0060423A
+        DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd, "Int", 34, "Int*", &borderCol, "Int", 4)
+    }
+}
+
+InfaGui_ApplyDarkWindow(hwnd) {
+    InfaGui_ApplyWindowTheme(hwnd)
+}
+
+; Styles a single AHK control in Dark or Light Explorer theme
+InfaGui_StyleCtrl(ctrl) {
+    try {
+        isLight := InfaGui_IsLight()
+        t := ctrl.Type
+        bgHex := isLight ? "FFFFFF" : "191F2E"
+        fgHex := isLight ? "0F172A" : "EEF1F8"
+        subHex := isLight ? "334155" : "D6DCF0"
+        thm := isLight ? "Explorer" : "DarkMode_Explorer"
+        cfd := isLight ? "CFD" : "DarkMode_CFD"
+
+        if (t = "Button") {
+            DllCall("uxtheme\SetWindowTheme", "Ptr", ctrl.Hwnd, "Str", thm, "Ptr", 0)
+        } else if (t = "DDL" || t = "ComboBox") {
+            DllCall("uxtheme\SetWindowTheme", "Ptr", ctrl.Hwnd, "Str", cfd, "Ptr", 0)
+            ctrl.Opt("+Background" bgHex " c" fgHex)
+        } else if (t = "Edit" || t = "ListBox" || t = "ListView" || t = "TreeView") {
+            DllCall("uxtheme\SetWindowTheme", "Ptr", ctrl.Hwnd, "Str", thm, "Ptr", 0)
+            ctrl.Opt("+Background" bgHex " c" fgHex)
+        } else if (t = "CheckBox" || t = "Radio" || t = "GroupBox") {
+            DllCall("uxtheme\SetWindowTheme", "Ptr", ctrl.Hwnd, "Str", thm, "Ptr", 0)
+            ctrl.SetFont("c" fgHex)
+        } else if (t = "Text") {
+            ctrl.SetFont("c" subHex)
+        }
+    }
+}
+
+; Creates a cohesive Dark Obsidian or Light Modern native AHK Gui matching InfaHub-AHK WebUI
+InfaGui_Create(title, opts := "+AlwaysOnTop -MinimizeBox", marginX := 16, marginY := 14) {
+    isLight := InfaGui_IsLight()
+    g := Gui(opts, title)
+    g.BackColor := isLight ? "F8FAFC" : "0C0E14"
+    g.MarginX := marginX
+    g.MarginY := marginY
+    g.SetFont("s9.5 c" (isLight ? "0F172A" : "EEF1F8"), "Segoe UI")
+    InfaGui_ApplyWindowTheme(g.Hwnd)
+    return g
+}
+
+; Themes every control in an existing Gui according to g_Theme (call right before g.Show())
+InfaGui_ThemeAll(g) {
+    isLight := InfaGui_IsLight()
+    g.BackColor := isLight ? "F8FAFC" : "0C0E14"
+    InfaGui_ApplyWindowTheme(g.Hwnd)
+    for ctrl in g
+        InfaGui_StyleCtrl(ctrl)
+}
+
+; Modern themed InputBox (replaces legacy white Win32 InputBox!)
+InfaGui_InputBox(prompt, title, defaultVal := "", width := 450) {
+    resObj := { Result: "Cancel", Value: "" }
+    isLight := InfaGui_IsLight()
+    IG := InfaGui_Create(title, "+AlwaysOnTop -MinimizeBox", 18, 16)
+    IG.Add("Text", "xm w" width " c" (isLight ? "334155" : "B4BDD0"), prompt)
+    Edt := IG.Add("Edit", "xm y+10 w" width " Background" (isLight ? "FFFFFF" : "191F2E") " c" (isLight ? "0F172A" : "EEF1F8"), defaultVal)
+    btnW := 115
+    BtnCancel := IG.Add("Button", "xm+" (width - btnW*2 - 8) " y+14 w" btnW " h30", L("Annulla", "Cancel"))
+    BtnOk     := IG.Add("Button", "x+8 yp w" btnW " h30 Default", L("Conferma", "OK"))
+
+    DoOk(*) {
+        resObj.Result := "OK"
+        resObj.Value := Edt.Value
+        IG.Destroy()
+    }
+    DoCancel(*) {
+        IG.Destroy()
+    }
+    BtnOk.OnEvent("Click", DoOk)
+    BtnCancel.OnEvent("Click", DoCancel)
+    IG.OnEvent("Escape", DoCancel)
+    IG.OnEvent("Close", DoCancel)
+
+    InfaGui_ThemeAll(IG)
+    IG.Show()
+    Edt.Focus()
+    WinWaitClose("ahk_id " IG.Hwnd)
+    return resObj
+}
+
+; Modern themed Scrollable Output Modal (with Copy button)
+InfaGui_TextModal(title, content, width := 560, height := 360) {
+    isLight := InfaGui_IsLight()
+    TG := InfaGui_Create(title, "+AlwaysOnTop -MinimizeBox +Resize", 16, 14)
+    TG.SetFont("s9.5 c" (isLight ? "0F172A" : "EEF1F8"), "Consolas")
+    Edt := TG.Add("Edit", "xm w" width " h" height " ReadOnly Multi VScroll HScroll Background" (isLight ? "FFFFFF" : "131722") " c" (isLight ? "0F172A" : "EEF1F8"), content)
+    TG.SetFont("s9.5 c" (isLight ? "0F172A" : "EEF1F8"), "Segoe UI")
+    BtnCopy := TG.Add("Button", "xm y+12 w135 h30", L("📋 Copia Output", "📋 Copy Output"))
+    BtnClose := TG.Add("Button", "x+8 yp w100 h30 Default", L("Chiudi", "Close"))
+
+    BtnCopy.OnEvent("Click", (*) => (A_Clipboard := Edt.Value, Toast(L("📋 Copiato negli appunti!", "📋 Copied to clipboard!"), 1600)))
+    BtnClose.OnEvent("Click", (*) => TG.Destroy())
+    TG.OnEvent("Escape", (*) => TG.Destroy())
+    TG.OnEvent("Close", (*) => TG.Destroy())
+
+    InfaGui_ThemeAll(TG)
+    TG.Show()
+}
+
+; Modern themed floating Toast (bottom-right, never steals focus, guaranteed auto-dismiss!)
+Toast(msg, durationMs := 2200) {
+    global g_InfaToastGui
+    static activeTimerFn := ""
+    if IsObject(activeTimerFn) {
+        try SetTimer(activeTimerFn, 0)
+        activeTimerFn := ""
+    }
+    try {
+        if IsObject(g_InfaToastGui) {
+            g_InfaToastGui.Destroy()
+            g_InfaToastGui := ""
+        }
+    }
+    try {
+        isLight := InfaGui_IsLight()
+        tg := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x20 +Border", "InfaToast")
+        tg.BackColor := isLight ? "FFFFFF" : "171C2B"
+        tg.MarginX := 14, tg.MarginY := 9
+        fg := isLight ? "0F172A" : "EEF1F8"
+        tg.SetFont("s9.5 c" fg " Semibold", "Segoe UI")
+        tg.Add("Text", "c" fg, msg)
+        InfaGui_ApplyWindowTheme(tg.Hwnd)
+        tg.Show("AutoSize Hide")
+        tg.GetPos(, , &tw, &th)
+        MonitorGetWorkArea(, &waL, &waT, &waR, &waB)
+        tx := waR - tw - 22
+        ty := waB - th - 22
+        tg.Show("NoActivate x" tx " y" ty)
+        g_InfaToastGui := tg
+        activeTimerFn := InfaToast_DestroyObj.Bind(tg)
+        SetTimer(activeTimerFn, -Abs(durationMs))
+    } catch {
+        ToolTip(msg)
+        SetTimer(() => ToolTip(), -Abs(durationMs))
+    }
+}
+
+InfaToast_DestroyObj(tgObj) {
+    global g_InfaToastGui
+    try tgObj.Destroy()
+    if (g_InfaToastGui = tgObj)
+        g_InfaToastGui := ""
+    ToolTip()
 }
 
 ; Legge la lista completa di Main.ahk + tutti i file #Include esistenti
@@ -48,7 +269,7 @@ TransformSelection(transformFn, toastPrefix := "") {
     Send("^c")
     if !ClipWait(1) {
         A_Clipboard := savedClip
-        Toast("⚠️ Nessun testo selezionato!")
+        Toast(L("⚠️ Nessun testo selezionato!", "⚠️ No text selected!"))
         return false
     }
 
@@ -57,7 +278,7 @@ TransformSelection(transformFn, toastPrefix := "") {
         newText := transformFn(originalText)
     } catch as err {
         A_Clipboard := savedClip
-        Toast("⚠️ Errore: " err.Message, 2500)
+        Toast(L("⚠️ Errore: ", "⚠️ Error: ") err.Message, 2500)
         return false
     }
 

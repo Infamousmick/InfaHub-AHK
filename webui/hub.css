@@ -1,5 +1,5 @@
 /* ============================================================================
-   AHK Command Hub v3.2 — Unified Single-Window Modern Dark UI
+   InfaHub-AHK v3.2 — Unified Single-Window Modern Dark UI
    ============================================================================ */
 .hub-root {
   display: flex;
@@ -574,7 +574,7 @@
 }
 
 /* ============================================================================
-   DEV & SERVER MONITOR + BACKUP VIEW
+   DEVICES & SERVICES MONITOR VIEW
    ============================================================================ */
 .dev-shell {
   width: 100%;
@@ -1252,7 +1252,7 @@
 }
 
 /* ============================================================================
-   NAVBAR 8-TAB FIT + ONEGUI WEB EDITION (v3.9 — Raycast / Linear Obsidian UI)
+   NAVBAR 8-TAB FIT + INFAHUB-AHK COMMAND PALETTE (v3.9 — Raycast / Linear Obsidian UI)
    ============================================================================ */
 .hub-brand { min-width: 148px; }
 .hub-nav-right { min-width: 96px; }
@@ -1579,7 +1579,7 @@
 }
 
 /* ============================================================================
-   AHK COMMAND HUB v4.0 — MULTI-DEVICE, STREAMING DOCK, SETTINGS & RESPONSIVE
+   INFAHUB-AHK v4.0.0 — MULTI-DEVICE, STREAMING DOCK, SETTINGS & RESPONSIVE
    ============================================================================ */
 .modal {
   max-height: 90vh;
@@ -1908,4 +1908,158 @@
   .og-footer { flex-direction: column; align-items: flex-start; gap: 3px; }
   .field-row { grid-template-columns: 1fr; }
   .icon-picker-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* PC Process Manager & Cleanup Panel (v4.0.0) */
+.proc-list-wrap {
+  max-height: 295px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.proc-row {
+  display: grid;
+  grid-template-columns: 1fr 78px 66px auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.proc-row:hover { border-color: var(--border-strong); }
+.proc-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.proc-sub {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.proc-mem {
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-hover);
+  text-align: right;
+}
+.proc-cpu {
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--text-2);
+  text-align: right;
+}
+.cleanup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+}
+
+:root[data-theme="light"] .hub-navbar { background: rgba(255, 255, 255, 0.96); border-bottom: 1px solid var(--border); }
+:root[data-theme="light"] .hub-tab:hover:not(.active) { background: rgba(15, 23, 42, 0.05); }
+:root[data-theme="light"] .hub-tab.active { background: #ffffff; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12); }
+:root[data-theme="light"] .hub-tab-count, :root[data-theme="light"] .nav-badge { background: rgba(15, 23, 42, 0.07); }
+:root[data-theme="light"] .sub-topbar, :root[data-theme="light"] .og-topbar { background: rgba(255, 255, 255, 0.88); }
+:root[data-theme="light"] .progress-strip, :root[data-theme="light"] .og-toolbar { background: #f8fafd; }
+:root[data-theme="light"] .nav-item:hover, :root[data-theme="light"] .og-folder-row:hover, :root[data-theme="light"] .og-file-row:hover { background: rgba(15, 23, 42, 0.05); }
+:root[data-theme="light"] .focus-timer-card, :root[data-theme="light"] .hero-card, :root[data-theme="light"] .s10-panel, :root[data-theme="light"] .bat-hero-card, :root[data-theme="light"] .about-hero, :root[data-theme="light"] .empty-devices-card {
+  background: linear-gradient(155deg, #ffffff 0%, #f6f8fd 100%);
+  border-color: var(--border-strong);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+}
+:root[data-theme="light"] .focus-timer-card.phase-break { background: linear-gradient(155deg, #ecfeff 0%, #f0f9ff 100%); border-color: rgba(8, 145, 178, 0.35); }
+:root[data-theme="light"] .ring-bg { stroke: rgba(15, 23, 42, 0.09); }
+:root[data-theme="light"] .focus-phase-bar { background: rgba(15, 23, 42, 0.035); }
+:root[data-theme="light"] .cycle-dot { background: rgba(15, 23, 42, 0.14); border-color: rgba(15, 23, 42, 0.18); }
+:root[data-theme="light"] .pill-break { background: rgba(8, 145, 178, 0.12); color: #0e7490; border-color: rgba(8, 145, 178, 0.3); }
+:root[data-theme="light"] .play-main-btn, :root[data-theme="light"] .check-circle { color: #ffffff; }
+:root[data-theme="light"] .ps-fn-card:hover { background: #f1f5fb; }
+:root[data-theme="light"] .code-editor, :root[data-theme="light"] .diag-pre { background: #f8fafc; color: #0f172a; border-color: var(--border-strong); }
+:root[data-theme="light"] .og-kbd { background: linear-gradient(180deg, #ffffff 0%, #eef2f9 100%); border: 1px solid rgba(15, 23, 42, 0.18); border-bottom: 2px solid rgba(15, 23, 42, 0.28); color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
+:root[data-theme="light"] .og-hs-pill { color: #6d28d9; }
+:root[data-theme="light"] .og-footer { background: #f8fafd; }
+:root[data-theme="light"] .s10-led-dot { border-color: #ffffff; }
+:root[data-theme="light"] .device-icon-box { background: rgba(15, 23, 42, 0.03); border-color: rgba(15, 23, 42, 0.08); filter: none; }
+:root[data-theme="light"] .shell-info-banner code { background: rgba(79, 70, 229, 0.10); color: var(--accent); }
+:root[data-theme="light"] .pl-card:hover { box-shadow: 0 8px 22px rgba(15, 23, 42, 0.10); }
+:root[data-theme="light"] .drawer-backdrop { background: rgba(15, 23, 42, 0.30); }
+
+/* Productivity Unified Sub-Navigation Bar & Obsidian Hub (v4.1) */
+.prod-subbar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 18px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.prod-subbar.visible { display: flex; }
+.obs-view {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  padding: 18px 22px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.obs-view > * { flex-shrink: 0; }
+.obs-grid-2 {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 960px) { .obs-grid-2 { grid-template-columns: 1fr; } }
+.obs-snip-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+/* Folder inline "+" new script button in Commands sidebar */
+.og-folder-wrap {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.og-folder-wrap .og-folder-row {
+  flex: 1;
+  min-width: 0;
+}
+.og-folder-add {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  opacity: 0.7;
+  transition: all 0.12s ease;
+}
+.og-folder-add:hover {
+  opacity: 1;
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+  border-color: rgba(124, 140, 255, 0.3);
 }

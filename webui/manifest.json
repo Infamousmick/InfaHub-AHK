@@ -1,6 +1,6 @@
 {
-  "name": "AHK Command Hub",
-  "short_name": "AHK Hub",
+  "name": "InfaHub-AHK",
+  "short_name": "InfaHub-AHK",
   "start_url": "/hub.html",
   "display": "standalone",
   "background_color": "#0c0e14",

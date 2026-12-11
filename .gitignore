@@ -1,14 +1,16 @@
 # ==============================================================================
-# InfaHub-AHK - .gitignore (Protects all local personal data & credentials)
+# InfaHub-AHK - .gitignore (Protects all local personal data & secrets)
 # ==============================================================================
 
-# Personal hotstrings & secrets (keep Personal.example.ahk tracked)
+# Personal hotstrings & secrets (commit ONLY *.example.ahk / *.example.* templates)
 private/*
-!private/Personal.example.ahk
+!private/*.example.ahk
+!private/*.example.*
+!private/.gitkeep
 
-# Local runtime configs, tokens, API keys, workspaces & stats
+# Local runtime configs, tokens, API keys, workspaces (commit ONLY *.example.*)
 config/*.json
-!config/settings.example.json
+!config/*.example.json
 config/*.ini
 config/*.ps1
 config/scratchpad.txt

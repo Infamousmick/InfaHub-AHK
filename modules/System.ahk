@@ -4,24 +4,95 @@
 
 global g_CaffeineActive := false
 
-; GROUP: Sistema
-!+c::WebUi_OpenHub("settings", "", '{"app":"settings"}') ; Apri Settings & Config dell'AHK Command Hub
-!+h::System_ShowPcHub() ; Apri AHK Command Hub -> PC & Battery Health (Battery Report, SleepStudy, Calibrazione)
 
 System_ShowPcHub() {
     sse := '{"app":"pc"}'
     WebUi_OpenHub("pc", "", sse)
 }
 
+; GROUP: PC Maintenance
+^#m::System_ShowMaintenanceMenu() ; PC Maintenance Menu (Task Manager, Temp Cleanup, Disk Cleanup, TRIM, Partitions, Energy Report)
 
-; GROUP: Sistema
-^F5:: ; Hard refresh (Chrome/Edge)
+; GROUP: PC Maintenance
+^#p::Run("taskmgr.exe") ; Open Windows Task Manager (taskmgr.exe)
+
+; GROUP: PC Maintenance
+^#x::Run("cleanmgr.exe") ; Open Windows Disk Cleanup (cleanmgr.exe)
+
+; GROUP: PC Maintenance
+^#u::Run("dfrgui.exe") ; Open Optimize Drives / Defrag & SSD TRIM (dfrgui.exe)
+
+; GROUP: PC Maintenance
+^#d::Run("diskmgmt.msc") ; Open Disk Management & System Partitions (diskmgmt.msc)
+
+; GROUP: PC Maintenance
+^#e::System_RunEnergyReport() ; Generate Windows Energy Efficiency Report (energy-report.html on Desktop, UAC)
+
+System_RunEnergyReport() {
+    Toast(L("⚡ Avvio Energy Report (60s — accetta UAC)...`nSalvataggio su Desktop\energy-report.html", "⚡ Running Energy Report (60s — accept UAC)...`nSaving to Desktop\energy-report.html"), 4200)
+    outFile := A_Desktop "\energy-report.html"
+    psCmd := 'Start-Process -FilePath "powercfg.exe" -ArgumentList @("/energy", "/output", "' outFile '") -Verb RunAs -Wait'
+    try {
+        RunWait('powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "' psCmd '"', , "Hide")
+        if FileExist(outFile) {
+            Toast(L("✅ Energy Report creato! Apertura in corso...", "✅ Energy Report created! Opening..."), 2400)
+            Run(outFile)
+        } else {
+            Toast(L("⚠️ Energy Report annullato o permessi UAC negati.", "⚠️ Energy Report cancelled or UAC denied."), 2800)
+        }
+    } catch as err {
+        Toast("⚠️ " err.Message, 2800)
+    }
+}
+
+
+System_CleanTempQuick() {
+    Toast(L("🧹 Pulizia file temporanei (%TEMP%) in corso...", "🧹 Cleaning temporary files (%TEMP%)..."), 2500)
+    freedBytes := 0
+    deletedCount := 0
+    Loop Files, A_Temp "\*", "FD" {
+        try {
+            sz := FileGetSize(A_LoopFileFullPath)
+            if InStr(FileExist(A_LoopFileFullPath), "D")
+                DirDelete(A_LoopFileFullPath, true)
+            else
+                FileDelete(A_LoopFileFullPath)
+            freedBytes += sz
+            deletedCount++
+        }
+    }
+    mb := Round(freedBytes / 1048576, 1)
+    Toast(L("✅ Pulizia completata: " deletedCount " elementi rimossi (~" mb " MB liberati)", "✅ Cleanup complete: " deletedCount " items removed (~" mb " MB freed)"), 3200)
+}
+
+System_ShowMaintenanceMenu() {
+    MMenu := Menu()
+    MMenu.Add(L("📈 Gestione Attività / Task Manager (Ctrl+Win+P)", "📈 Task Manager (Ctrl+Win+P)"), (*) => Run("taskmgr.exe"))
+    MMenu.Add(L("📊 Monitoraggio Risorse (resmon)", "📊 Resource Monitor (resmon)"), (*) => Run("resmon.exe"))
+    MMenu.Add(L("🔋 Apri PC, Processi & Batteria in InfaHub-AHK (Alt+Shift+H)", "🔋 Open PC, Processes & Battery in InfaHub-AHK (Alt+Shift+H)"), (*) => System_ShowPcHub())
+    MMenu.Add()
+    MMenu.Add(L("🧹 Pulizia rapida %TEMP% (1-click)", "🧹 Quick %TEMP% Cleanup (1-click)"), (*) => System_CleanTempQuick())
+    MMenu.Add(L("🧼 Pulizia Disco di Windows — cleanmgr (Ctrl+Win+X)", "🧼 Windows Disk Cleanup — cleanmgr (Ctrl+Win+X)"), (*) => Run("cleanmgr.exe"))
+    MMenu.Add(L("⚡ Ottimizza Unità Disco / TRIM — dfrgui (Ctrl+Win+U)", "⚡ Optimize Drives / TRIM — dfrgui (Ctrl+Win+U)"), (*) => Run("dfrgui.exe"))
+    MMenu.Add(L("💽 Gestione Disco & Partizioni — diskmgmt.msc (Ctrl+Win+D)", "💽 Disk Management & Partitions — diskmgmt.msc (Ctrl+Win+D)"), (*) => Run("diskmgmt.msc"))
+    MMenu.Add(L("💾 Impostazioni Archiviazione (Storage Sense)", "💾 Windows Storage Sense Settings"), (*) => Run("ms-settings:storagesense"))
+    MMenu.Add()
+    MMenu.Add(L("🗑️ Svuota Cestino", "🗑️ Empty Recycle Bin"), (*) => (RunWait('powershell -NoProfile -Command "Clear-RecycleBin -Force -ErrorAction SilentlyContinue"', , "Hide"), Toast(L("🗑️ Cestino svuotato!", "🗑️ Recycle Bin emptied!"), 2000)))
+    MMenu.Add(L("⚡ Genera Energy Report (60s • UAC — Ctrl+Win+E)", "⚡ Generate Energy Report (60s • UAC — Ctrl+Win+E)"), (*) => System_RunEnergyReport())
+    MMenu.Add(L("🧹 Svuota Cache DNS (ipconfig /flushdns)", "🧹 Flush DNS Cache (ipconfig /flushdns)"), (*) => (RunWait("ipconfig /flushdns", , "Hide"), Toast(L("🧹 Cache DNS svuotata!", "🧹 DNS cache flushed!"), 2000)))
+    InfaMenu_Show(MMenu)
+}
+
+
+
+; GROUP: System
+^F5:: ; Hard refresh browser tab (Chrome/Edge)
 {
     Send("^+r")
 }
 
-; GROUP: Sistema
-^!d:: ; Toggle Non Disturbare (Windows 11)
+; GROUP: System
+^!d:: ; Toggle Do Not Disturb (Windows 11)
 {
     Send("#n")
     Sleep(550)
@@ -31,14 +102,14 @@ System_ShowPcHub() {
     Toast("🌙 Trigger Non Disturbare inviato!")
 }
 
-; GROUP: Sistema
-^!a:: ; Switch rapido dispositivo Audio (menu nativo Windows 11)
+; GROUP: System
+^!a:: ; Quick Audio Output Switcher (native Windows 11 flyout)
 {
     Send("#^v")
 }
 
-; GROUP: Sistema
-^!m:: ; Mute / Unmute Microfono Globale
+; GROUP: System
+^!m:: ; Toggle Global Microphone Mute
 {
     micDevices := []
     Loop 40 {
@@ -70,42 +141,29 @@ System_ShowPcHub() {
         Toast("🎙️✅ MICROFONO ATTIVO (" micDevices[1].name ")", 2200)
 }
 
-; GROUP: Sistema
-^#k:: ; Toggle "Caffeina" (impedisce sospensione PC e spegnimento schermo)
+; GROUP: System
+^#k:: ; Toggle "Caffeine" (prevents PC sleep & display off)
 {
     global g_CaffeineActive
     g_CaffeineActive := !g_CaffeineActive
     if g_CaffeineActive {
         ; ES_CONTINUOUS (0x80000000) | ES_SYSTEM_REQUIRED (0x1) | ES_DISPLAY_REQUIRED (0x2)
         DllCall("kernel32\SetThreadExecutionState", "UInt", 0x80000003)
-        A_IconTip := "AHK v2 Suite  |  ☕ Caffeina ATTIVA"
+        A_IconTip := "InfaHub-AHK  |  ☕ Caffeina ATTIVA"
         Toast("☕ Caffeina ATTIVA: schermo e PC rimarranno svegli!", 2400)
     } else {
         DllCall("kernel32\SetThreadExecutionState", "UInt", 0x80000000)
-        A_IconTip := "AHK v2 Suite (Ctrl+Win+Alt+A)"
+        A_IconTip := "InfaHub-AHK (Ctrl+Win+Alt+A)"
         Toast("😴 Caffeina DISATTIVATA: risparmio energetico ripristinato.", 2200)
     }
 }
 
-; GROUP: Sistema
-^!r:: ; Ricarica l'intera suite AHK v2
-{
-    Toast("🔄 Ricarico AHK v2 Suite...", 700)
-    Sleep(350)
-    Reload()
-}
 
-; GROUP: Sistema
-^#!Esc:: ; Chiudi definitivamente la suite AHK v2
-{
-    if (MsgBox("Vuoi chiudere AHK v2 Suite?", "Conferma chiusura", "YesNo Icon?") = "Yes")
-        ExitApp()
-}
 
-; GROUP: Sistema
-#!x:: ; Spegnimento pulito del PC (con conferma rapida)
+; GROUP: System
+#!x:: ; Clean PC Shutdown (with confirmation)
 {
-    if (MsgBox("Spegnere il computer adesso?", "Spegnimento PC", "YesNo Icon? T10") = "Yes")
+    if (MsgBox(L("Spegnere il computer adesso?", "Shut down your PC now?"), L("Spegnimento PC", "PC Shutdown"), "YesNo Icon? T10") = "Yes")
         Shutdown(1)
 }
 
@@ -115,8 +173,8 @@ System_ShowPcHub() {
 
 #HotIf WinActive("ahk_class CabinetWClass")
 
-; GROUP: Esplora File
-^e:: ; Apri VS Code nella cartella corrente
+; GROUP: File Explorer
+^e:: ; Open VS Code in current Explorer folder
 {
     folderPath := GetActiveExplorerPath(false)
     if (folderPath != "") {
@@ -125,8 +183,8 @@ System_ShowPcHub() {
     }
 }
 
-; GROUP: Esplora File
-!t:: ; Apri Windows Terminal nella cartella corrente
+; GROUP: File Explorer
+!t:: ; Open Windows Terminal in current Explorer folder
 {
     folderPath := GetActiveExplorerPath(false)
     if (folderPath != "") {
@@ -135,8 +193,8 @@ System_ShowPcHub() {
     }
 }
 
-; GROUP: Esplora File
-^h:: ; Mostra / Nascondi file nascosti (.env, .git, .vscode)
+; GROUP: File Explorer
+^h:: ; Show / Hide hidden files (.env, .git, .vscode)
 {
     regKey := "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
     curr := RegRead(regKey, "Hidden", 2)
@@ -147,8 +205,8 @@ System_ShowPcHub() {
     Toast(newVal = 1 ? "👁️ File nascosti VISIBILI" : "🙈 File nascosti NASCOSTI", 1800)
 }
 
-; GROUP: Esplora File
-^+c:: ; Copia percorso pulito con slash "/" (senza virgolette)
+; GROUP: File Explorer
+^+c:: ; Copy clean forward-slash "/" path (without quotes)
 {
     targetPath := GetActiveExplorerPath(true)
     if (targetPath = "")
@@ -166,8 +224,8 @@ System_ShowPcHub() {
 
 #HotIf WinActive("ahk_class CabinetWClass") || WinActive("ahk_class #32770")
 
-; GROUP: Esplora File
-^+g:: ; Salto rapido alle cartelle preferite (Esplora File e Apri/Salva)
+; GROUP: File Explorer
+^+g:: ; Quick Jump to Favorite Folders (Explorer & Open/Save dialogs)
 {
     targetHwnd := WinExist("A")
     winCls := WinGetClass("ahk_id " targetHwnd)
@@ -192,8 +250,8 @@ System_ShowPcHub() {
 
     if (count > 0)
         QFMenu.Add()
-    QFMenu.Add("⚙️ Modifica Cartelle Preferite (QuickFolders.ini)", (*) => OpenInVSCode(g_QuickFoldersIni))
-    QFMenu.Show()
+    QFMenu.Add(L("⚙️ Modifica Cartelle Preferite (QuickFolders.ini)", "⚙️ Edit Favorite Folders (QuickFolders.ini)"), (*) => OpenInVSCode(g_QuickFoldersIni))
+    InfaMenu_Show(QFMenu)
 }
 
 #HotIf
@@ -205,7 +263,7 @@ Sys_EnsureQuickFoldersIni() {
 
     userProfile := EnvGet("USERPROFILE")
     defaults := [
-        ["AHK-Suite", A_ScriptDir],
+        ["InfaHub-AHK", A_ScriptDir],
         ["Obsidian", g_ObsidianRoot],
         ["Desktop", A_Desktop],
         ["Download", userProfile "\Downloads"],
@@ -271,7 +329,7 @@ Sys_JumpToFolder(hwnd, winCls, folderPath) {
 #HotIf WinActive("ahk_exe chrome.exe") and (ProcessExist("obs64.exe") or ProcessExist("obs32.exe"))
 
 ; GROUP: Google Chrome
-^+p:: return ; Blocca il menu di stampa durante la registrazione OBS
+^+p:: return ; Block Print dialog during OBS recording
 
 #HotIf
 
@@ -280,10 +338,10 @@ Sys_JumpToFolder(hwnd, winCls, folderPath) {
 ; ==============================================================================
 
 ; GROUP: App Toggle
-^#t:: ToggleTailscale() ; Apri/Connetti o Disconnetti/Chiudi Tailscale
+^#t:: ToggleTailscale() ; Connect/Open or Disconnect/Close Tailscale VPN
 
 ; GROUP: App Toggle
-#!l:: ShowAppToggleMenu() ; Menu Apri/Chiudi App con stato live (🟢/⚪)
+#!l:: ShowAppToggleMenu() ; App Launch & Kill Menu with live running status
 
 ; Helper riutilizzabile: apre l'app se chiusa, la chiude (anche dalla tray) se aperta
 ToggleApp(exeName, launchTarget, displayName := "", killBackground := true) {
@@ -354,7 +412,7 @@ ShowAppToggleMenu() {
             AppMenu.Add(icon " " app.name action, MakeToggleAppFn(app.exe, app.path, app.name))
         }
     }
-    AppMenu.Show()
+    InfaMenu_Show(AppMenu)
 }
 
 MakeToggleAppFn(exe, path, name) {

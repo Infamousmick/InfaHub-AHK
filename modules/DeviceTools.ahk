@@ -15,7 +15,6 @@ DevTools_LoadAndroidDevices() {
     if (raw = "")
         return devs
 
-    ; 1) Schema v4.0: array "devices": [ { ... "type":"android" ... } ]
     if RegExMatch(raw, 's)"devices"\s*:\s*\[(.*?)\]\s*,', &dm) {
         block := dm[1]
         pos := 1
@@ -37,7 +36,6 @@ DevTools_LoadAndroidDevices() {
         return devs
     }
 
-    ; 2) Migrazione trasparente legacy v3.x: oggetto "s10"
     if RegExMatch(raw, 's)"s10"\s*:\s*\{([^{}]*)\}', &sm) {
         chunk := sm[1]
         lanIp := DevTools_JsonField(chunk, "lanIp")
@@ -64,7 +62,7 @@ DevTools_JsonNum(chunk, key, fallback := "5555") {
 }
 
 ; GROUP: Device Tools
-#!s:: ; Avvia Shizuku via ADB USB (libshizuku.so senza attivare ADB Wi-Fi)
+#!s:: ; Start Shizuku via ADB USB (libshizuku.so without enabling ADB Wi-Fi)
 {
     serial := DevTools_GetTargetSerial()
     if (serial = "")
@@ -72,18 +70,19 @@ DevTools_JsonNum(chunk, key, fallback := "5555") {
 
     if (InStr(serial, ":") || InStr(serial, "_adb-tls")) {
         ans := MsgBox(
-            "Il dispositivo selezionato (" serial ") sembra connesso via ADB Wi-Fi.`nContinuare comunque? (No per annullare ed evitare wakelock Wi-Fi)",
-            "Attenzione ADB Wi-Fi",
+            L("Il dispositivo selezionato (" serial ") sembra connesso via ADB Wi-Fi.`nContinuare comunque? (No per annullare)",
+              "The selected device (" serial ") appears connected via ADB Wi-Fi.`nContinue anyway? (No to cancel)"),
+            L("Attenzione ADB Wi-Fi", "ADB Wi-Fi Warning"),
             "YesNo Icon!"
         )
         if (ans != "Yes")
             return
     }
 
-    Toast("⏳ Avvio Shizuku su " serial "...", 6000)
+    Toast(L("⏳ Avvio Shizuku su ", "⏳ Starting Shizuku on ") serial "...", 6000)
     pathRes := RunCmdCapture("adb -s " serial " shell pm path moe.shizuku.privileged.api")
     if (pathRes.ExitCode != 0 || !InStr(pathRes.Output, "package:")) {
-        MsgBox("Impossibile trovare Shizuku sul dispositivo:`n`n" (pathRes.Output != "" ? pathRes.Output : "Verifica che Shizuku sia installato."), "Shizuku ADB", "IconX")
+        MsgBox(L("Impossibile trovare Shizuku sul dispositivo:`n`n", "Could not find Shizuku on device:`n`n") (pathRes.Output != "" ? pathRes.Output : L("Verifica che Shizuku sia installato.", "Verify Shizuku is installed.")), "Shizuku ADB", "IconX")
         return
     }
 
@@ -98,52 +97,52 @@ DevTools_JsonNum(chunk, key, fallback := "5555") {
 
     lastSlash := InStr(apkPath, "/", , -1)
     if (lastSlash <= 1) {
-        MsgBox("Percorso APK non valido:`n" apkPath, "Shizuku ADB", "IconX")
+        MsgBox(L("Percorso APK non valido:`n", "Invalid APK path:`n") apkPath, "Shizuku ADB", "IconX")
         return
     }
 
     libPath := SubStr(apkPath, 1, lastSlash - 1) "/lib/arm64/libshizuku.so"
     res := RunCmdCapture("adb -s " serial " shell " libPath)
     if (res.ExitCode = 0 && !InStr(res.Output, "not found") && !InStr(res.Output, "Permission denied") && !InStr(res.Output, "error:"))
-        Toast("✅ Shizuku avviato su " serial "!", 2500)
+        Toast(L("✅ Shizuku avviato su ", "✅ Shizuku started on ") serial "!", 2500)
     else
-        MsgBox("Errore durante l'avvio di Shizuku:`n`nComando: adb -s " serial " shell " libPath "`n`nOutput:`n" (res.Output != "" ? res.Output : "Nessun output."), "Shizuku ADB", "IconX")
+        MsgBox(L("Errore durante l'avvio di Shizuku:`n`n", "Error starting Shizuku:`n`n") res.Output, "Shizuku ADB", "IconX")
 }
 
 ; GROUP: Device Tools
-#!d:: ; Menu completo Device Tools (Power, scrcpy, ADB Wi-Fi & Dispositivi Configurati)
+#!d:: ; Full Android Device Tools Menu (Power, scrcpy, ADB Wi-Fi & Saved Devices)
 {
     savedDevs := DevTools_LoadAndroidDevices()
 
     ScrcpyMenu := Menu()
-    ScrcpyMenu.Add("📱 Standard (Win+Alt+P)", (*) => DevTools_LaunchScrcpy("standard"))
-    ScrcpyMenu.Add("🖥️ Schermo Spento + AlwaysOnTop + Stay Awake", (*) => DevTools_LaunchScrcpy("screenoff"))
-    ScrcpyMenu.Add("📶 Ottimizzato Wi-Fi / VPN (720p • 4M • 60fps)", (*) => DevTools_LaunchScrcpy("wifi"))
-    ScrcpyMenu.Add("🔇 Mirroring Senza Audio (--no-audio)", (*) => DevTools_LaunchScrcpy("noaudio"))
-    ScrcpyMenu.Add("🔊 Solo Audio dal Telefono (--no-video)", (*) => DevTools_LaunchScrcpy("audioonly"))
-    ScrcpyMenu.Add("🔴 Registra Schermo via scrcpy (MP4 su Desktop)", (*) => DevTools_LaunchScrcpy("record"))
-    ScrcpyMenu.Add("🪟 Display Virtuale / Desktop Mode (--new-display)", (*) => DevTools_LaunchScrcpy("virtual"))
+    ScrcpyMenu.Add(L("📱 Standard (Win+Alt+P)", "📱 Standard (Win+Alt+P)"), (*) => DevTools_LaunchScrcpy("standard"))
+    ScrcpyMenu.Add(L("🖥️ Schermo Spento + AlwaysOnTop + Stay Awake", "🖥️ Screen Off + AlwaysOnTop + Stay Awake"), (*) => DevTools_LaunchScrcpy("screenoff"))
+    ScrcpyMenu.Add(L("📶 Ottimizzato Wi-Fi / VPN (720p • 4M • 60fps)", "📶 Wi-Fi / VPN Optimized (720p • 4M • 60fps)"), (*) => DevTools_LaunchScrcpy("wifi"))
+    ScrcpyMenu.Add(L("🔇 Mirroring Senza Audio (--no-audio)", "🔇 Mirroring Without Audio (--no-audio)"), (*) => DevTools_LaunchScrcpy("noaudio"))
+    ScrcpyMenu.Add(L("🔊 Solo Audio dal Telefono (--no-video)", "🔊 Audio Only from Phone (--no-video)"), (*) => DevTools_LaunchScrcpy("audioonly"))
+    ScrcpyMenu.Add(L("🔴 Registra Schermo via scrcpy (MP4 su Desktop)", "🔴 Record Screen via scrcpy (MP4 on Desktop)"), (*) => DevTools_LaunchScrcpy("record"))
+    ScrcpyMenu.Add(L("🪟 Display Virtuale / Desktop Mode (--new-display)", "🪟 Virtual Display / Desktop Mode (--new-display)"), (*) => DevTools_LaunchScrcpy("virtual"))
     if (savedDevs.Length > 0) {
         ScrcpyMenu.Add()
         for d in savedDevs {
             devCopy := d
-            ScrcpyMenu.Add("⚡ " devCopy.name " (Auto + Screen Off)", DevTools_MakeScrcpyCb(devCopy))
+            ScrcpyMenu.Add("⚡ " devCopy.name L(" (Auto + Schermo Spento)", " (Auto + Screen Off)"), DevTools_MakeScrcpyCb(devCopy))
         }
     }
 
     PowerMenu := Menu()
-    PowerMenu.Add("🔄 Riavvia Dispositivo (adb reboot)", (*) => DevTools_PowerAction("reboot"))
-    PowerMenu.Add("⏻ Spegni Dispositivo (reboot -p)", (*) => DevTools_PowerAction("shutdown"))
+    PowerMenu.Add(L("🔄 Riavvia Dispositivo (adb reboot)", "🔄 Reboot Device (adb reboot)"), (*) => DevTools_PowerAction("reboot"))
+    PowerMenu.Add(L("⏻ Spegni Dispositivo (reboot -p)", "⏻ Shutdown Device (reboot -p)"), (*) => DevTools_PowerAction("shutdown"))
     PowerMenu.Add()
-    PowerMenu.Add("🛠️ Riavvia in Recovery (adb reboot recovery)", (*) => DevTools_PowerAction("recovery"))
-    PowerMenu.Add("⬇️ Riavvia in Download Mode (Odin)", (*) => DevTools_PowerAction("download"))
-    PowerMenu.Add("⚡ Riavvia in Bootloader / Fastboot", (*) => DevTools_PowerAction("bootloader"))
+    PowerMenu.Add(L("🛠️ Riavvia in Recovery (adb reboot recovery)", "🛠️ Reboot to Recovery (adb reboot recovery)"), (*) => DevTools_PowerAction("recovery"))
+    PowerMenu.Add(L("⬇️ Riavvia in Download Mode (Odin)", "⬇️ Reboot to Download Mode (Odin)"), (*) => DevTools_PowerAction("download"))
+    PowerMenu.Add(L("⚡ Riavvia in Bootloader / Fastboot", "⚡ Reboot to Bootloader / Fastboot"), (*) => DevTools_PowerAction("bootloader"))
 
     WifiMenu := Menu()
     if (savedDevs.Length > 0) {
         for d in savedDevs {
             devCopy := d
-            WifiMenu.Add("⚡ Connetti " devCopy.name " (Auto LAN → VPN)", DevTools_MakeConnectCb(devCopy, "auto"))
+            WifiMenu.Add(L("⚡ Connetti ", "⚡ Connect ") devCopy.name " (Auto LAN → VPN)", DevTools_MakeConnectCb(devCopy, "auto"))
             if (devCopy.lanIp != "")
                 WifiMenu.Add("   🏠 " devCopy.name " LAN (" devCopy.lanIp ":" devCopy.adbPort ")", DevTools_MakeConnectCb(devCopy, "lan"))
             if (devCopy.vpnIp != "")
@@ -151,82 +150,82 @@ DevTools_JsonNum(chunk, key, fallback := "5555") {
         }
         WifiMenu.Add()
     } else {
-        WifiMenu.Add("➕ Configura dispositivi Android nell'Hub...", (*) => Dev_ShowMonitorHub())
+        WifiMenu.Add(L("➕ Configura dispositivi Android in InfaHub-AHK...", "➕ Configure Android devices in InfaHub-AHK..."), (*) => Dev_ShowMonitorHub())
         WifiMenu.Add()
     }
-    WifiMenu.Add("📶 Finestra ADB Wi-Fi / Pairing (Win+Alt+A)", (*) => DevTools_WifiAdbGui())
-    WifiMenu.Add("🔌 Abilita TCP/IP 5555 su dispositivo USB", (*) => DevTools_EnableTcpip5555())
-    WifiMenu.Add("❌ Disconnetti tutti i dispositivi Wi-Fi", (*) => DevTools_DisconnectWifiAdb())
+    WifiMenu.Add(L("📶 Finestra ADB Wi-Fi / Pairing (Win+Alt+A)", "📶 ADB Wi-Fi / Pairing Window (Win+Alt+A)"), (*) => DevTools_WifiAdbGui())
+    WifiMenu.Add(L("🔌 Abilita TCP/IP 5555 su dispositivo USB", "🔌 Enable TCP/IP 5555 on USB device"), (*) => DevTools_EnableTcpip5555())
+    WifiMenu.Add(L("❌ Disconnetti tutti i dispositivi Wi-Fi", "❌ Disconnect all Wi-Fi devices"), (*) => DevTools_DisconnectWifiAdb())
 
     AppCtrlMenu := Menu()
-    AppCtrlMenu.Add("🎯 Copia Package & Activity in primo piano (Win+Alt+Q)", (*) => DevTools_CopyCurrentPackage())
-    AppCtrlMenu.Add("🛑 Forza Arresto App in primo piano", (*) => DevTools_CurrentAppAction("stop"))
-    AppCtrlMenu.Add("🔄 Riavvia App in primo piano", (*) => DevTools_CurrentAppAction("restart"))
-    AppCtrlMenu.Add("⚙️ Apri Info App in primo piano", (*) => DevTools_CurrentAppAction("settings"))
-    AppCtrlMenu.Add("📤 Estrai APK dell'App in primo piano su Desktop", (*) => DevTools_ExtractCurrentApk())
+    AppCtrlMenu.Add(L("🎯 Copia Package & Activity in primo piano (Win+Alt+Q)", "🎯 Copy Foreground Package & Activity (Win+Alt+Q)"), (*) => DevTools_CopyCurrentPackage())
+    AppCtrlMenu.Add(L("🛑 Forza Arresto App in primo piano", "🛑 Force Stop Foreground App"), (*) => DevTools_CurrentAppAction("stop"))
+    AppCtrlMenu.Add(L("🔄 Riavvia App in primo piano", "🔄 Restart Foreground App"), (*) => DevTools_CurrentAppAction("restart"))
+    AppCtrlMenu.Add(L("⚙️ Apri Info App in primo piano", "⚙️ Open Foreground App Info"), (*) => DevTools_CurrentAppAction("settings"))
+    AppCtrlMenu.Add(L("📤 Estrai APK dell'App in primo piano su Desktop", "📤 Extract Foreground App APK to Desktop"), (*) => DevTools_ExtractCurrentApk())
     AppCtrlMenu.Add()
-    AppCtrlMenu.Add("💡 Sveglia / Blocca Schermo (Tasto Power)", (*) => DevTools_SendKeyEvent("26", "💡 Toggle Schermo"))
+    AppCtrlMenu.Add(L("💡 Sveglia / Blocca Schermo (Tasto Power)", "💡 Wake / Lock Screen (Power Key)"), (*) => DevTools_SendKeyEvent("26", L("💡 Toggle Schermo", "💡 Screen Toggle")))
     AppCtrlMenu.Add("🔊 Volume +", (*) => DevTools_SendKeyEvent("24", "🔊 Volume +"))
     AppCtrlMenu.Add("🔉 Volume -", (*) => DevTools_SendKeyEvent("25", "🔉 Volume -"))
-    AppCtrlMenu.Add("🏠 Tasto Home", (*) => DevTools_SendKeyEvent("3", "🏠 Home"))
-    AppCtrlMenu.Add("◀️ Tasto Indietro", (*) => DevTools_SendKeyEvent("4", "◀️ Indietro"))
+    AppCtrlMenu.Add(L("🏠 Tasto Home", "🏠 Home Key"), (*) => DevTools_SendKeyEvent("3", "🏠 Home"))
+    AppCtrlMenu.Add(L("◀️ Tasto Indietro", "◀️ Back Key"), (*) => DevTools_SendKeyEvent("4", L("◀️ Indietro", "◀️ Back")))
 
     DiagMenu := Menu()
-    DiagMenu.Add("📸 Screenshot -> Appunti + Desktop (Win+Alt+B)", (*) => DevTools_TakeScreenshot())
-    DiagMenu.Add("📦 Installa APK selezionato in Explorer (Win+Alt+K)", (*) => DevTools_InstallSelectedApk())
-    DiagMenu.Add("📤 Quick Push file -> /sdcard/Download (Win+Alt+F)", (*) => DevTools_QuickPushFile())
-    DiagMenu.Add("📥 Pull Ultimo Screenshot / File da Android -> Desktop", (*) => DevTools_PullFromDevice())
-    DiagMenu.Add("⌨️ Digita testo dal PC sul Telefono (Win+Alt+T)", (*) => DevTools_InputTextOnDevice())
-    DiagMenu.Add("🔗 Apri URL appunti sul Telefono (Win+Alt+U)", (*) => DevTools_OpenClipboardUrlOnDevice())
+    DiagMenu.Add(L("📸 Screenshot -> Appunti + Desktop (Win+Alt+B)", "📸 Screenshot -> Clipboard + Desktop (Win+Alt+B)"), (*) => DevTools_TakeScreenshot())
+    DiagMenu.Add(L("📦 Installa APK selezionato in Explorer (Win+Alt+K)", "📦 Install Selected APK from Explorer (Win+Alt+K)"), (*) => DevTools_InstallSelectedApk())
+    DiagMenu.Add(L("📤 Quick Push file -> /sdcard/Download (Win+Alt+F)", "📤 Quick Push File -> /sdcard/Download (Win+Alt+F)"), (*) => DevTools_QuickPushFile())
+    DiagMenu.Add(L("📥 Pull Ultimo Screenshot / File da Android -> Desktop", "📥 Pull Latest Screenshot / File -> Desktop"), (*) => DevTools_PullFromDevice())
+    DiagMenu.Add(L("⌨️ Digita testo dal PC sul Telefono (Win+Alt+T)", "⌨️ Type Text from PC onto Phone (Win+Alt+T)"), (*) => DevTools_InputTextOnDevice())
+    DiagMenu.Add(L("🔗 Apri URL appunti sul Telefono (Win+Alt+U)", "🔗 Open Clipboard URL on Phone (Win+Alt+U)"), (*) => DevTools_OpenClipboardUrlOnDevice())
     DiagMenu.Add()
-    DiagMenu.Add("💻 Apri ADB Shell interattiva (Windows Terminal)", (*) => DevTools_OpenAdbShell())
-    DiagMenu.Add("⚡ Esegui Comando ADB Shell Rapido...", (*) => DevTools_QuickShellCommand())
-    DiagMenu.Add("📋 Logcat Errori Live (Windows Terminal)", (*) => DevTools_OpenLogcat())
-    DiagMenu.Add("📊 Info Sistema, IP & Storage Dispositivo", (*) => DevTools_ShowDeviceInfo())
-    DiagMenu.Add("🔋 Info Batteria e Temperatura (dumpsys battery)", (*) => DevTools_ShowBatteryInfo())
-    DiagMenu.Add("🔄 Riavvia Demone ADB (kill-server / start-server)", (*) => DevTools_RestartAdbServer())
+    DiagMenu.Add(L("💻 Apri ADB Shell interattiva (Windows Terminal)", "💻 Open Interactive ADB Shell (Windows Terminal)"), (*) => DevTools_OpenAdbShell())
+    DiagMenu.Add(L("⚡ Esegui Comando ADB Shell Rapido...", "⚡ Run Quick ADB Shell Command..."), (*) => DevTools_QuickShellCommand())
+    DiagMenu.Add(L("📋 Logcat Errori Live (Windows Terminal)", "📋 Live Error Logcat (Windows Terminal)"), (*) => DevTools_OpenLogcat())
+    DiagMenu.Add(L("📊 Info Sistema, IP & Storage Dispositivo", "📊 Device System Info, IP & Storage"), (*) => DevTools_ShowDeviceInfo())
+    DiagMenu.Add(L("🔋 Info Batteria e Temperatura (dumpsys battery)", "🔋 Battery & Temperature Info (dumpsys battery)"), (*) => DevTools_ShowBatteryInfo())
+    DiagMenu.Add(L("🔄 Riavvia Demone ADB (kill-server / start-server)", "🔄 Restart ADB Daemon (kill-server / start-server)"), (*) => DevTools_RestartAdbServer())
 
     DevMenu := Menu()
-    DevMenu.Add("⚡ Avvia Shizuku (Win+Alt+S)", (*) => (SendLevel(1), SendEvent("#!s"), SendLevel(0)))
-    DevMenu.Add("📱 scrcpy (Mirroring & Controllo)", ScrcpyMenu)
-    DevMenu.Add("⏻ Alimentazione & Riavvio (ADB)", PowerMenu)
-    DevMenu.Add("📶 ADB Wi-Fi & Dispositivi Salvati", WifiMenu)
-    DevMenu.Add("🛠️ App & Controllo Rapido", AppCtrlMenu)
-    DevMenu.Add("📁 File, Shell & Diagnostica", DiagMenu)
+    DevMenu.Add(L("⚡ Avvia Shizuku (Win+Alt+S)", "⚡ Start Shizuku (Win+Alt+S)"), (*) => (SendLevel(1), SendEvent("#!s"), SendLevel(0)))
+    DevMenu.Add(L("📱 scrcpy (Mirroring & Controllo)", "📱 scrcpy (Mirroring & Control)"), ScrcpyMenu)
+    DevMenu.Add(L("⏻ Alimentazione & Riavvio (ADB)", "⏻ Power & Reboot (ADB)"), PowerMenu)
+    DevMenu.Add(L("📶 ADB Wi-Fi & Dispositivi Salvati", "📶 ADB Wi-Fi & Saved Devices"), WifiMenu)
+    DevMenu.Add(L("🛠️ App & Controllo Rapido", "🛠️ Apps & Quick Controls"), AppCtrlMenu)
+    DevMenu.Add(L("📁 File, Shell & Diagnostica", "📁 Files, Shell & Diagnostics"), DiagMenu)
     DevMenu.Add()
-    DevMenu.Add("🖥️ Apri Monitor Dispositivi nell'Hub (Alt+Shift+D)", (*) => Dev_ShowMonitorHub())
-    DevMenu.Show()
+    DevMenu.Add(L("🖥️ Apri Monitor Dispositivi in InfaHub-AHK (Alt+Shift+D)", "🖥️ Open Device Monitor in InfaHub-AHK (Alt+Shift+D)"), (*) => Dev_ShowMonitorHub())
+    InfaMenu_Show(DevMenu)
 }
 
 DevTools_MakeConnectCb(devObj, mode) => (*) => DevTools_ConnectSavedDevice(devObj, mode, true)
 DevTools_MakeScrcpyCb(devObj) => (*) => DevTools_LaunchScrcpyOnSaved(devObj)
 
 ; GROUP: Device Tools
-#!p::DevTools_LaunchScrcpy("standard") ; Avvia mirroring schermo Android con scrcpy (USB o Wi-Fi)
+#!p::DevTools_LaunchScrcpy("standard") ; Launch Android screen mirroring with scrcpy (USB or Wi-Fi)
 
 ; GROUP: Device Tools
-#!a::DevTools_WifiAdbGui() ; Connetti o associa dispositivo Android via ADB Wi-Fi
+#!a::DevTools_WifiAdbGui() ; Connect or pair Android device via ADB Wi-Fi
 
 ; GROUP: Device Tools
-#!b::DevTools_TakeScreenshot() ; Cattura screenshot Android e copialo negli appunti Windows
+#!b::DevTools_TakeScreenshot() ; Capture Android screenshot & copy to Windows clipboard
 
 ; GROUP: Device Tools
-#!k::DevTools_InstallSelectedApk() ; Installa su Android il file .apk selezionato in Esplora File
+#!k::DevTools_InstallSelectedApk() ; Install selected .apk file from Explorer onto Android
 
 ; GROUP: Device Tools
-#!u::DevTools_OpenClipboardUrlOnDevice() ; Apri sul telefono l'URL presente negli appunti (o testo selezionato)
+#!u::DevTools_OpenClipboardUrlOnDevice() ; Open clipboard URL (or selected text) on Android phone
 
 ; GROUP: Device Tools
-#!f::DevTools_QuickPushFile() ; Quick Push: invia il file selezionato in Explorer a /sdcard/Download/
+#!f::DevTools_QuickPushFile() ; Quick Push selected Explorer file to /sdcard/Download/
 
 ; GROUP: Device Tools
-#!t::DevTools_InputTextOnDevice() ; Digita testo dal PC direttamente nel campo attivo dello smartphone
+#!t::DevTools_InputTextOnDevice() ; Type text from PC directly into active Android input field
 
 ; GROUP: Device Tools
-#!q::DevTools_CopyCurrentPackage() ; Copia Package & Activity dell'app in primo piano su Android
+#!q::DevTools_CopyCurrentPackage() ; Copy foreground Android app Package & Activity
 
 ; ==============================================================================
-; FUNZIONI HELPER DI DEVICETOOLS (USB + ADB WI-FI + MULTI-DISPOSITIVO CONFIGURABILE)
+; FUNZIONI HELPER DI DEVICETOOLS (DARK OBSIDIAN UI + BILINGUAL IT/EN)
 ; ==============================================================================
 
 DevTools_FormatSerialTag(serial) {
@@ -252,11 +251,11 @@ DevTools_ConnectSavedDevice(devObj, mode := "auto", showToast := true) {
         if (target = "")
             return ""
         if showToast
-            Toast("⏳ Connessione ADB a " label " (" target ")...", 3500)
+            Toast(L("⏳ Connessione ADB a ", "⏳ Connecting ADB to ") label " (" target ")...", 3500)
         res := RunCmdCapture('adb connect "' target '"')
         if (res.ExitCode = 0 && (InStr(res.Output, "connected to") || InStr(res.Output, "already connected"))) {
             if showToast
-                Toast("✅ Connesso a " label " (" target ")!", 2200)
+                Toast(L("✅ Connesso a ", "✅ Connected to ") label " (" target ")!", 2200)
             return target
         }
         return ""
@@ -265,13 +264,13 @@ DevTools_ConnectSavedDevice(devObj, mode := "auto", showToast := true) {
     if (mode = "lan") {
         s := TryConnect(lanTarget, devObj.name " LAN")
         if (s = "" && showToast)
-            Toast("❌ " devObj.name " LAN (" lanTarget ") non raggiungibile!", 2600)
+            Toast("❌ " devObj.name " LAN (" lanTarget ") " L("non raggiungibile!", "unreachable!"), 2600)
         return s
     }
     if (mode = "vpn" || mode = "tailscale") {
         s := TryConnect(vpnTarget, devObj.name " VPN")
         if (s = "" && showToast)
-            Toast("❌ " devObj.name " VPN (" vpnTarget ") non raggiungibile!", 2600)
+            Toast("❌ " devObj.name " VPN (" vpnTarget ") " L("non raggiungibile!", "unreachable!"), 2600)
         return s
     }
 
@@ -282,14 +281,14 @@ DevTools_ConnectSavedDevice(devObj, mode := "auto", showToast := true) {
     if (s != "")
         return s
     if showToast
-        Toast("❌ " devObj.name " non raggiungibile via ADB!", 3000)
+        Toast("❌ " devObj.name L(" non raggiungibile via ADB!", " unreachable via ADB!"), 3000)
     return ""
 }
 
 DevTools_GetTargetSerial() {
     res := RunCmdCapture("adb devices")
     if (res.ExitCode != 0) {
-        Toast("⚠️ 'adb' non trovato nel PATH di sistema!", 2800)
+        Toast(L("⚠️ 'adb' non trovato nel PATH di sistema!", "⚠️ 'adb' not found in system PATH!"), 2800)
         return ""
     }
 
@@ -305,30 +304,29 @@ DevTools_GetTargetSerial() {
             model := (modelRes.ExitCode = 0 && modelRes.Output != "") ? Trim(modelRes.Output) : "Android"
             devices.Push({ serial: serial, model: model, tag: DevTools_FormatSerialTag(serial) })
         } else if RegExMatch(line, "^(\S+)\s+unauthorized\b", &m) {
-            Toast("⚠️ Dispositivo " m[1] " non autorizzato! Accetta il popup RSA sul telefono.", 3500)
+            Toast(L("⚠️ Dispositivo " m[1] " non autorizzato! Accetta il popup RSA sul telefono.", "⚠️ Device " m[1] " unauthorized! Accept the RSA prompt on your phone."), 3500)
             return ""
         }
     }
 
     if (devices.Length = 0) {
         chosen := ""
-        NoDevGui := Gui("+AlwaysOnTop -MinimizeBox", "Nessun dispositivo ADB connesso")
-        NoDevGui.MarginX := 15, NoDevGui.MarginY := 14
-        NoDevGui.SetFont("s9", "Segoe UI")
+        NoDevGui := InfaGui_Create(L("Nessun dispositivo ADB connesso", "No ADB Device Connected"))
         NoDevGui.OnEvent("Escape", (*) => NoDevGui.Destroy())
-        NoDevGui.Add("Text", "w340", "Nessun dispositivo USB o Wi-Fi rilevato.`nSeleziona un dispositivo salvato o connetti un IP manuale:")
+        NoDevGui.Add("Text", "w350 cB4BDD0", L("Nessun dispositivo USB o Wi-Fi rilevato.`nSeleziona un dispositivo salvato o connetti un IP manuale:", "No USB or Wi-Fi device detected.`nPick a saved device or connect manually via IP:"))
 
         MakeQuickPick(devObj) => (*) => (NoDevGui.Destroy(), chosen := DevTools_ConnectSavedDevice(devObj, "auto", true))
         for d in savedDevs {
             devCopy := d
-            btnD := NoDevGui.Add("Button", "xm y+8 w340 h30", "⚡ Connetti " devCopy.name " (Auto LAN → VPN)")
+            btnD := NoDevGui.Add("Button", "xm y+8 w350 h32", L("⚡ Connetti ", "⚡ Connect ") devCopy.name " (Auto LAN → VPN)")
             btnD.OnEvent("Click", MakeQuickPick(devCopy))
         }
 
-        BtnMan := NoDevGui.Add("Button", "xm y+8 w340 h30 Default", "📶 Connessione Manuale / Pairing ADB Wi-Fi...")
-        BtnHub := NoDevGui.Add("Button", "xm y+6 w340 h28", "⚙️ Configura Dispositivi nell'Hub")
+        BtnMan := NoDevGui.Add("Button", "xm y+10 w350 h32 Default", L("📶 Connessione Manuale / Pairing ADB Wi-Fi...", "📶 Manual Connect / ADB Wi-Fi Pairing..."))
+        BtnHub := NoDevGui.Add("Button", "xm y+6 w350 h30", L("⚙️ Configura Dispositivi in InfaHub-AHK", "⚙️ Configure Devices in InfaHub-AHK"))
         BtnMan.OnEvent("Click", (*) => (NoDevGui.Destroy(), DevTools_WifiAdbGui()))
         BtnHub.OnEvent("Click", (*) => (NoDevGui.Destroy(), Dev_ShowMonitorHub()))
+        InfaGui_ThemeAll(NoDevGui)
         NoDevGui.Show()
         WinWaitClose("ahk_id " NoDevGui.Hwnd)
         return chosen
@@ -338,16 +336,14 @@ DevTools_GetTargetSerial() {
         return devices[1].serial
 
     chosen := ""
-    PickGui := Gui("+AlwaysOnTop -MinimizeBox", "Seleziona Dispositivo ADB")
-    PickGui.MarginX := 14, PickGui.MarginY := 14
-    PickGui.SetFont("s9", "Segoe UI")
+    PickGui := InfaGui_Create(L("Seleziona Dispositivo ADB", "Select ADB Device"))
     PickGui.OnEvent("Escape", (*) => PickGui.Destroy())
-    PickGui.Add("Text", , "Trovati " devices.Length " dispositivi connessi (USB / Wi-Fi):")
+    PickGui.Add("Text", "cB4BDD0", L("Trovati " devices.Length " dispositivi connessi (USB / Wi-Fi):", "Found " devices.Length " connected devices (USB / Wi-Fi):"))
     labels := []
     for d in devices
         labels.Push(d.tag "  •  " d.model "  [" d.serial "]")
-    LB := PickGui.Add("ListBox", "w380 r" Min(6, devices.Length) " Choose1", labels)
-    BtnOk := PickGui.Add("Button", "w380 h32 Default", "Usa Dispositivo Selezionato")
+    LB := PickGui.Add("ListBox", "w400 r" Min(6, devices.Length) " Choose1 Background191F2E cEEF1F8", labels)
+    BtnOk := PickGui.Add("Button", "w400 h32 y+10 Default", L("Usa Dispositivo Selezionato", "Use Selected Device"))
     ConfirmPick(*) {
         idx := LB.Value
         if (idx >= 1 && idx <= devices.Length)
@@ -356,6 +352,7 @@ DevTools_GetTargetSerial() {
     }
     LB.OnEvent("DoubleClick", ConfirmPick)
     BtnOk.OnEvent("Click", ConfirmPick)
+    InfaGui_ThemeAll(PickGui)
     PickGui.Show()
     WinWaitClose("ahk_id " PickGui.Hwnd)
     return chosen
@@ -366,28 +363,28 @@ DevTools_PowerAction(action) {
     if (serial = "")
         return
     modelRes := RunCmdCapture('adb -s "' serial '" shell getprop ro.product.model')
-    model := (modelRes.ExitCode = 0 && modelRes.Output != "") ? Trim(modelRes.Output) : "Dispositivo"
+    model := (modelRes.ExitCode = 0 && modelRes.Output != "") ? Trim(modelRes.Output) : "Device"
     tag := DevTools_FormatSerialTag(serial)
 
     adbArgs := "", label := ""
     Switch action {
-        Case "shutdown":   adbArgs := "shell reboot -p",    label := "SPEGNERE definitivamente"
-        Case "reboot":     adbArgs := "reboot",             label := "RIAVVIARE normalmente"
-        Case "recovery":   adbArgs := "reboot recovery",    label := "RIAVVIARE in RECOVERY"
-        Case "download":   adbArgs := "reboot download",    label := "RIAVVIARE in DOWNLOAD MODE (Odin)"
-        Case "bootloader": adbArgs := "reboot bootloader",  label := "RIAVVIARE in BOOTLOADER / FASTBOOT"
+        Case "shutdown":   adbArgs := "shell reboot -p",   label := L("SPEGNERE definitivamente", "SHUT DOWN")
+        Case "reboot":     adbArgs := "reboot",            label := L("RIAVVIARE normalmente", "REBOOT")
+        Case "recovery":   adbArgs := "reboot recovery",   label := L("RIAVVIARE in RECOVERY", "REBOOT TO RECOVERY")
+        Case "download":   adbArgs := "reboot download",   label := L("RIAVVIARE in DOWNLOAD MODE (Odin)", "REBOOT TO DOWNLOAD MODE (Odin)")
+        Case "bootloader": adbArgs := "reboot bootloader", label := L("RIAVVIARE in BOOTLOADER / FASTBOOT", "REBOOT TO BOOTLOADER / FASTBOOT")
         Default: return
     }
 
-    ans := MsgBox("Confermi di voler " label " il seguente dispositivo?`n`nDispositivo: " model " (" tag ")`nSeriale: " serial, "Conferma Alimentazione ADB", "YesNo Icon! Default2")
+    ans := MsgBox(L("Confermi di voler " label " il seguente dispositivo?`n`nDispositivo: " model " (" tag ")`nSeriale: " serial, "Are you sure you want to " label " this device?`n`nDevice: " model " (" tag ")`nSerial: " serial), L("Conferma Alimentazione ADB", "Confirm ADB Power Action"), "YesNo Icon! Default2")
     if (ans != "Yes")
         return
-    Toast("⏳ Invio comando '" adbArgs "' a " model "...", 3500)
+    Toast(L("⏳ Invio comando '" adbArgs "' a " model "...", "⏳ Sending '" adbArgs "' to " model "..."), 3500)
     res := RunCmdCapture('adb -s "' serial '" ' adbArgs)
     if (res.ExitCode = 0)
-        Toast("✅ Comando inviato: " label " su " model "!", 2800)
+        Toast(L("✅ Comando inviato: " label " su " model "!", "✅ Sent command: " label " on " model "!"), 2800)
     else
-        MsgBox("Errore durante il comando:`nadb -s " serial " " adbArgs "`n`n" res.Output, "Errore ADB Power", "IconX")
+        MsgBox(L("Errore durante il comando:`n", "Error running command:`n") "adb -s " serial " " adbArgs "`n`n" res.Output, "ADB Power Error", "IconX")
 }
 
 DevTools_LaunchScrcpy(preset := "standard", explicitSerial := "") {
@@ -396,7 +393,7 @@ DevTools_LaunchScrcpy(preset := "standard", explicitSerial := "") {
         return
     isWifi := InStr(serial, ":") || InStr(serial, "_adb-tls")
     flags := '--serial="' serial '" --window-title="scrcpy - ' serial '"'
-    toastMsg := "📱 Avvio scrcpy (" preset ") su " serial "..."
+    toastMsg := L("📱 Avvio scrcpy (" preset ") su " serial "...", "📱 Starting scrcpy (" preset ") on " serial "...")
 
     Switch preset {
         Case "screenoff":
@@ -405,17 +402,17 @@ DevTools_LaunchScrcpy(preset := "standard", explicitSerial := "") {
                 flags .= " -b 6M --max-fps 60"
         Case "wifi":
             flags .= " -m 1280 -b 4M --max-fps 60 --stay-awake"
-            toastMsg := "📶 Avvio scrcpy Wi-Fi (720p • 4M • 60fps) su " serial "..."
+            toastMsg := L("📶 Avvio scrcpy Wi-Fi (720p • 4M • 60fps) su " serial "...", "📶 Starting scrcpy Wi-Fi (720p • 4M • 60fps) on " serial "...")
         Case "noaudio":   flags .= " --no-audio"
-        Case "audioonly": flags .= " --no-video --no-control", toastMsg := "🔊 Avvio solo audio scrcpy da " serial "..."
+        Case "audioonly": flags .= " --no-video --no-control", toastMsg := L("🔊 Avvio solo audio scrcpy da " serial "...", "🔊 Starting audio-only scrcpy from " serial "...")
         Case "record":
             recDir := A_Desktop "\Android_Recordings"
             if !DirExist(recDir)
                 DirCreate(recDir)
             recFile := recDir "\scrcpy_" FormatTime(, "yyyyMMdd_HHmmss") ".mp4"
             flags .= ' --record="' recFile '"'
-            toastMsg := "🔴 Registrazione scrcpy avviata!`nSalvataggio in Desktop\Android_Recordings"
-        Case "virtual":   flags .= " --new-display=1920x1080/240", toastMsg := "🪟 Avvio Display Virtuale scrcpy su " serial "..."
+            toastMsg := L("🔴 Registrazione scrcpy avviata!`nSalvataggio in Desktop\Android_Recordings", "🔴 scrcpy recording started!`nSaving to Desktop\Android_Recordings")
+        Case "virtual":   flags .= " --new-display=1920x1080/240", toastMsg := L("🪟 Avvio Display Virtuale scrcpy su " serial "...", "🪟 Starting scrcpy Virtual Display on " serial "...")
         Default:
             if isWifi
                 flags .= " -b 6M --max-fps 60"
@@ -425,7 +422,7 @@ DevTools_LaunchScrcpy(preset := "standard", explicitSerial := "") {
         Run("scrcpy.exe " flags, , "Hide")
         Toast(toastMsg, 2600)
     } catch {
-        Toast("⚠️ 'scrcpy.exe' non trovato nel PATH!", 2800)
+        Toast(L("⚠️ 'scrcpy.exe' non trovato nel PATH!", "⚠️ 'scrcpy.exe' not found in system PATH!"), 2800)
     }
 }
 
@@ -437,54 +434,53 @@ DevTools_LaunchScrcpyOnSaved(devObj) {
 
 DevTools_WifiAdbGui() {
     savedDevs := DevTools_LoadAndroidDevices()
-    WGui := Gui("+AlwaysOnTop -MinimizeBox", "ADB Wireless (Connect / Pair)")
-    WGui.MarginX := 15, WGui.MarginY := 14
-    WGui.SetFont("s9", "Segoe UI")
+    WGui := InfaGui_Create(L("ADB Wireless — Connetti / Abbina", "ADB Wireless — Connect / Pair"), "+AlwaysOnTop -MinimizeBox", 18, 16)
     WGui.OnEvent("Escape", (*) => WGui.Destroy())
 
     MakeWifiQuickCb(devObj) => (*) => (WGui.Destroy(), DevTools_ConnectSavedDevice(devObj, "auto", true))
     defaultTarget := ""
     if (savedDevs.Length > 0) {
-        WGui.Add("Text", "xm", "Dispositivi Android configurati nell'Hub:")
+        WGui.Add("Text", "xm c7C8CFF", L("⚡ Dispositivi Android salvati in InfaHub-AHK:", "⚡ Saved Android Devices in InfaHub-AHK:"))
         for d in savedDevs {
             devCopy := d
             if (defaultTarget = "" && devCopy.lanIp != "")
                 defaultTarget := devCopy.lanIp ":" devCopy.adbPort
-            BtnAuto := WGui.Add("Button", "xm y+6 w310 h28", "⚡ " devCopy.name " (Auto LAN → VPN)")
+            BtnAuto := WGui.Add("Button", "xm y+6 w330 h30", "⚡ " devCopy.name " (Auto LAN → VPN)")
             BtnAuto.OnEvent("Click", MakeWifiQuickCb(devCopy))
         }
     }
 
-    WGui.Add("Text", "xm y+12", "Connessione Manuale — IP:Porta (es. 192.168.1.50:5555):")
-    EdtIpPort := WGui.Add("Edit", "xm y+4 w310", defaultTarget)
-    WGui.Add("Text", "xm y+10", "Codice Pairing 6 cifre (solo Android 11+ primo abbinamento):")
-    EdtPairCode := WGui.Add("Edit", "xm y+4 w150 Number")
-    BtnConnect := WGui.Add("Button", "xm y+14 w150 h32 Default", "🔗 Connetti")
-    BtnPair    := WGui.Add("Button", "x+10 yp w150 h32", "🔑 Abbina (Pair)")
-    BtnTcpip   := WGui.Add("Button", "xm y+8 w150 h28", "🔌 TCP/IP 5555 (USB)")
-    BtnDisc    := WGui.Add("Button", "x+10 yp w150 h28", "❌ Disconnetti Wi-Fi")
+    WGui.Add("Text", "xm y+12 cB4BDD0", L("Connessione Manuale — IP:Porta (es. 192.168.1.50:5555):", "Manual Connect — IP:Port (e.g. 192.168.1.50:5555):"))
+    EdtIpPort := WGui.Add("Edit", "xm y+5 w330 Background191F2E cEEF1F8", defaultTarget)
+    WGui.Add("Text", "xm y+10 cB4BDD0", L("Codice Pairing 6 cifre (solo Android 11+ primo abbinamento):", "6-Digit Pairing Code (Android 11+ first-time pairing only):"))
+    EdtPairCode := WGui.Add("Edit", "xm y+5 w160 Number Background191F2E cEEF1F8")
+    BtnConnect := WGui.Add("Button", "xm y+14 w160 h32 Default", L("🔗 Connetti", "🔗 Connect"))
+    BtnPair    := WGui.Add("Button", "x+10 yp w160 h32", L("🔑 Abbina (Pair)", "🔑 Pair Device"))
+    BtnTcpip   := WGui.Add("Button", "xm y+8 w160 h30", L("🔌 TCP/IP 5555 (USB)", "🔌 TCP/IP 5555 (USB)"))
+    BtnDisc    := WGui.Add("Button", "x+10 yp w160 h30", L("❌ Disconnetti Wi-Fi", "❌ Disconnect Wi-Fi"))
 
     DoConnect(*) {
         target := Trim(EdtIpPort.Value)
         if (target = "")
-            return Toast("⚠️ Inserisci IP:Porta!", 1500)
+            return Toast(L("⚠️ Inserisci IP:Porta!", "⚠️ Enter IP:Port!"), 1500)
         WGui.Destroy()
         res := RunCmdCapture('adb connect "' target '"')
-        Toast(res.Output != "" ? res.Output : "Comando inviato", 3000)
+        Toast(res.Output != "" ? res.Output : L("Comando inviato", "Command sent"), 3000)
     }
     DoPair(*) {
         target := Trim(EdtIpPort.Value), code := Trim(EdtPairCode.Value)
         if (target = "" || code = "")
-            return Toast("⚠️ Inserisci IP:Porta di pairing e codice a 6 cifre!", 2000)
+            return Toast(L("⚠️ Inserisci IP:Porta di pairing e codice a 6 cifre!", "⚠️ Enter pairing IP:Port and 6-digit code!"), 2000)
         WGui.Destroy()
         res := RunCmdCapture('adb pair "' target '" ' code)
-        Toast(res.Output != "" ? res.Output : "Pairing inviato", 3000)
+        Toast(res.Output != "" ? res.Output : L("Pairing inviato", "Pairing sent"), 3000)
     }
 
     BtnConnect.OnEvent("Click", DoConnect)
     BtnPair.OnEvent("Click", DoPair)
     BtnTcpip.OnEvent("Click", (*) => (WGui.Destroy(), DevTools_EnableTcpip5555()))
     BtnDisc.OnEvent("Click", (*) => (WGui.Destroy(), DevTools_DisconnectWifiAdb()))
+    InfaGui_ThemeAll(WGui)
     WGui.Show()
     EdtIpPort.Focus()
 }
@@ -666,7 +662,7 @@ DevTools_QuickShellCommand() {
     if (StrLen(out) > 1800)
         out := SubStr(out, 1, 1800) "`n... (troncato, copiato intero negli appunti)"
     A_Clipboard := res.Output
-    MsgBox(out, "Output ADB Shell (" serial ")", "Iconi")
+    InfaGui_TextModal(L("Output ADB Shell (", "ADB Shell Output (") serial ")", out, 580, 380)
 }
 
 DevTools_ShowDeviceInfo() {
@@ -704,7 +700,7 @@ DevTools_ShowDeviceInfo() {
              . "Batteria: " battLvl "  •  Temp: " battTemp "`n`n"
              . "Storage /data:`n" (diskLine != "" ? diskLine : "N/D")
 
-    MsgBox(infoTxt, "Info Dispositivo — " model, "Iconi")
+    InfaGui_TextModal(L("Info Dispositivo — ", "Device Info — ") model, infoTxt, 520, 320)
 }
 
 DevTools_TakeScreenshot() {
@@ -785,7 +781,7 @@ DevTools_InputTextOnDevice() {
     if (A_Clipboard != "" && StrLen(A_Clipboard) <= 180 && !InStr(A_Clipboard, "`n"))
         defaultVal := Trim(A_Clipboard)
 
-    ib := InputBox("Inserisci il testo da digitare nel campo attivo dello smartphone:`n(Premi Invio per inviare)", "Digita su Android (ADB)", "w440 h130", defaultVal)
+    ib := InfaGui_InputBox(L("Inserisci il testo da digitare nel campo attivo dello smartphone:", "Type text to send to the active input field on your phone:"), L("⌨️ Digita su Android (ADB)", "⌨️ Type on Android (ADB)"), defaultVal, 460)
     if (ib.Result = "Cancel" || ib.Value = "")
         return
 
@@ -866,7 +862,7 @@ DevTools_ShowBatteryInfo() {
         Toast("⚠️ Errore lettura batteria", 2000)
         return
     }
-    MsgBox(res.Output, "Batteria Dispositivo (" serial ")", "Iconi")
+    InfaGui_TextModal(L("Batteria Dispositivo (", "Device Battery (") serial ")", res.Output, 520, 360)
 }
 
 DevTools_RestartAdbServer() {

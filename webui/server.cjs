@@ -1,5 +1,5 @@
 // ============================================================================
-// AHK Command Hub Backend v4.0 (Public Open-Source Edition) (Zero-Dependency Node.js Server)
+// InfaHub-AHK Backend v4.0 (Public Open-Source Edition) (Zero-Dependency Node.js Server)
 // Port: 127.0.0.1:47891 (localhost only)
 // ============================================================================
 'use strict';
@@ -12,9 +12,9 @@ const net = require('net');
 const dgram = require('dgram');
 const os = require('os');
 const crypto = require('crypto');
-const { execFile, spawn } = require('child_process');
+const { execFile, execFileSync, execSync, spawn } = require('child_process');
 
-const VERSION = '4.0';
+const VERSION = '4.0.0';
 const PORT = 47891;
 const HOST = '127.0.0.1';
 
@@ -80,12 +80,19 @@ function saveAppSettings(cfg) {
   return merged;
 }
 
+function resolveObsidianTarget(root, subOrAbs, fallbackSub) {
+  const raw = String(subOrAbs || fallbackSub || '').trim();
+  if (!raw) return root || '';
+  if (path.isAbsolute(raw)) return raw;
+  return root ? path.join(root, raw) : raw;
+}
+
 function getObsidianPaths() {
   const s = loadAppSettings();
   const root = String(s.obsidianRoot || '').trim();
-  const inbox = root ? path.join(root, s.obsidianInboxSub || '00 - Inbox') : '';
-  const journal = root ? path.join(root, s.obsidianJournalSub || path.join('05 - Journal', 'Day Notes')) : '';
-  return { vault: s.obsidianVault || '', root, inbox, journal };
+  const inbox = resolveObsidianTarget(root, s.obsidianInboxSub, '00 - Inbox');
+  const journal = resolveObsidianTarget(root, s.obsidianJournalSub, path.join('05 - Journal', 'Day Notes'));
+  return { vault: s.obsidianVault || '', root, inbox, journal, inboxDir: inbox, journalDir: journal };
 }
 
 function checkCmdExists(cmd) {
@@ -125,6 +132,10 @@ function dispatchHubEvent(payload) {
     try { res.write(data); } catch { sseClients.delete(res); }
   }
   return evt;
+}
+
+function ensureDir(dirPath) {
+  if (dirPath && !fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
 }
 
 function uid() { return crypto.randomBytes(6).toString('hex'); }
@@ -262,6 +273,7 @@ function defaultFocusData() {
     soundEnabled: true,
     soundVolume: 0.7,
     cycleCount: 0,
+    cycleDate: todayISO(),
     activeTimer: null,
     sessions: []
   };
@@ -281,7 +293,13 @@ function loadFocusData() {
         autoStartNextFocus: raw.autoStartNextFocus !== undefined ? Boolean(raw.autoStartNextFocus) : def.autoStartNextFocus,
         soundEnabled: raw.soundEnabled !== undefined ? Boolean(raw.soundEnabled) : def.soundEnabled,
         soundVolume: typeof raw.soundVolume === 'number' ? Math.max(0.05, Math.min(1, raw.soundVolume)) : def.soundVolume,
-        cycleCount: Math.max(0, Number(raw.cycleCount) || 0),
+        cycleCount: (() => {
+          const td = todayISO();
+          const sessArr = Array.isArray(raw.sessions) ? raw.sessions : [];
+          if (raw.cycleDate === td) return Math.max(0, Number(raw.cycleCount) || 0);
+          return sessArr.filter(s => s.date === td && s.phase !== 'break' && s.status === 'completed').length;
+        })(),
+        cycleDate: todayISO(),
         activeTimer: raw.activeTimer && typeof raw.activeTimer === 'object' ? raw.activeTimer : null,
         sessions: Array.isArray(raw.sessions) ? raw.sessions : []
       };
@@ -388,7 +406,9 @@ function evaluateFocusTimer(data) {
   if (t.phase === 'focus') {
     // 1. Registra subito la sessione Focus completata!
     const sess = logFocusSessionRecord(data, t, t.targetSec, 'completed');
+    data.cycleDate = todayISO();
     data.cycleCount = (data.cycleCount || 0) + 1;
+    try { if (loadAppSettings().obsidianFocusAutoExport) exportFocusToObsidian(); } catch {}
 
     // 2. Avvia automaticamente il timer di riposo (Pausa Breve o Pausa Lunga ogni 4 cicli)
     const { isLongBreak, breakMin } = startBreakAfterFocus(data, t, data.autoStartBreak);
@@ -430,6 +450,12 @@ function evaluateFocusTimer(data) {
 // Watchdog leggero 1s lato server: esegue lavoro SOLO se un timer Focus/Riposo è in esecuzione!
 let focusMemState = loadFocusData();
 function getFocusState() {
+  const td = todayISO();
+  if (focusMemState.cycleDate !== td) {
+    focusMemState.cycleDate = td;
+    focusMemState.cycleCount = (focusMemState.sessions || []).filter(s => s.date === td && s.phase !== 'break' && s.status === 'completed').length;
+    saveFocusData(focusMemState);
+  }
   const res = evaluateFocusTimer(focusMemState);
   if (res.changed) {
     broadcastFocusEvent(res.sound, res.toast, focusMemState);
@@ -445,38 +471,62 @@ setInterval(() => {
   }
 }, 1000);
 
-function exportFocusToObsidian(mode = 'inbox') {
+function exportFocusToObsidian(mode = '') {
   const focus = getFocusState();
+  const appCfg = loadAppSettings();
+  const _obs = getObsidianPaths();
+  if (!_obs.root) return { ok: false, error: 'Obsidian vault not configured (check Productivity → Obsidian)' };
+
+  const targetMode = mode || appCfg.obsidianFocusTarget || 'journal';
+  const fmt = appCfg.obsidianFocusFormat || 'bullet';
+  const heading = (appCfg.obsidianFocusHeading || '## ⏱️ Focus Log').trim();
+  const incNotes = appCfg.obsidianFocusIncludeNotes !== false;
   const today = todayISO();
   const todaySessions = focus.sessions.filter(s => s.date === today);
 
-  if (mode === 'journal') {
-    const _obs = getObsidianPaths(); if (!_obs.root) return { ok: false, error: 'Obsidian vault not configured (check Settings)' };
-    if (!fs.existsSync(_obs.journal)) fs.mkdirSync(_obs.journal, { recursive: true });
-    const jFile = path.join(_obs.journal, `${today}.md`);
-    if (!fs.existsSync(jFile)) fs.writeFileSync(jFile, `# Log di Sviluppo: ${today}\n\n## Diario di Bordo\n`, 'utf8');
-    const totalMin = Math.round(todaySessions.reduce((a, s) => a + (s.durationSec || 0), 0) / 60);
-    let block = `\n### ⏱️ Sessioni Focus (${today} — Totale: ${totalMin} min)\n`;
-    if (todaySessions.length === 0) block += `- Nessuna sessione registrata oggi.\n`;
-    else {
-      for (const s of todaySessions) {
+  function formatRows(list, includeDate) {
+    if (list.length === 0) return `- No focus sessions logged yet.\n`;
+    if (fmt === 'table') {
+      let tbl = includeDate
+        ? `| Date | Time | Duration | Category | Details |\n|---|---|---|---|---|\n`
+        : `| Time | Duration | Category | Details |\n|---|---|---|---|\n`;
+      for (const s of list) {
         const mins = Math.max(1, Math.round((s.durationSec || 0) / 60));
-        block += `- ⏱️ **[${s.startTime || ''}–${s.endTime || ''}]** ${mins}m [${s.category || 'Focus'}]${s.taskTitle ? ` — **${s.taskTitle}**` : ''}${s.note ? ` *(${s.note})*` : ''}\n`;
+        const det = incNotes ? [s.taskTitle, s.note].filter(Boolean).join(' — ').replace(/\|/g, '/') : '';
+        tbl += includeDate
+          ? `| ${s.date} | ${s.startTime || ''}–${s.endTime || ''} | ${mins}m | ${s.category || 'Focus'} | ${det} |\n`
+          : `| ${s.startTime || ''}–${s.endTime || ''} | ${mins}m | ${s.category || 'Focus'} | ${det} |\n`;
       }
+      return tbl;
     }
+    const prefix = fmt === 'checklist' ? '- [x] ' : '- ';
+    return list.map(s => {
+      const mins = Math.max(1, Math.round((s.durationSec || 0) / 60));
+      const det = incNotes ? `${s.taskTitle ? ` — **${s.taskTitle}**` : ''}${s.note ? ` *(${s.note})*` : ''}` : '';
+      return includeDate
+        ? `${prefix}**${s.date}** (${s.startTime || ''}–${s.endTime || ''}) • **${mins}m** \`${s.category || 'Focus'}\`${det}\n`
+        : `${prefix}⏱️ **[${s.startTime || ''}–${s.endTime || ''}]** ${mins}m [${s.category || 'Focus'}]${det}\n`;
+    }).join('');
+  }
+
+  if (targetMode === 'journal') {
+    if (!fs.existsSync(_obs.journal)) fs.mkdirSync(_obs.journal, { recursive: true });
+    const jFile = path.join(_obs.journal, `${today}.md`);
+    if (!fs.existsSync(jFile)) fs.writeFileSync(jFile, `# ${today}\n\n`, 'utf8');
+    const totalMin = Math.round(todaySessions.reduce((a, s) => a + (s.durationSec || 0), 0) / 60);
+    const block = `\n${heading} (${today} — ${totalMin} min)\n` + formatRows(todaySessions, false);
     fs.appendFileSync(jFile, block, 'utf8');
     return { ok: true, file: jFile };
   }
 
-  const _obs = getObsidianPaths(); if (!_obs.root) return { ok: false, error: 'Obsidian vault not configured (check Settings)' };
-  if (!fs.existsSync(_obs.inbox)) fs.mkdirSync(_obs.inbox, { recursive: true });
-  const outFile = path.join(_obs.inbox, 'Focus_Tracker_Log.md');
+  const customName = (appCfg.obsidianFocusFile || 'Focus_Tracker_Log.md').trim();
+  const outFile = targetMode === 'dedicated'
+    ? (path.isAbsolute(customName) ? customName : path.join(_obs.root, customName))
+    : path.join(_obs.inbox, path.basename(customName));
+  ensureDir(path.dirname(outFile));
   const totalMinAll = Math.round(focus.sessions.reduce((a, s) => a + (s.durationSec || 0), 0) / 60);
-  let md = `# ⏱️ Focus Timer & Tracker Log\n_Aggiornato il ${new Date().toLocaleString('it-IT')} — Totale: ${totalMinAll} min (${focus.sessions.length} sessioni)_\n\n`;
-  for (const s of focus.sessions.slice(0, 120)) {
-    const mins = Math.max(1, Math.round((s.durationSec || 0) / 60));
-    md += `- **${s.date}** (${s.startTime || ''}–${s.endTime || ''}) • **${mins} min** • \`${s.category || 'Focus'}\`${s.taskTitle ? ` — **${s.taskTitle}**` : ''}${s.note ? ` *(${s.note})*` : ''}\n`;
-  }
+  const md = `${heading}\n_Updated ${new Date().toLocaleString()} — Total: ${totalMinAll} min (${focus.sessions.length} sessions)_\n\n`
+    + formatRows(focus.sessions.slice(0, 120), true);
   fs.writeFileSync(outFile, md, 'utf8');
   return { ok: true, file: outFile };
 }
@@ -646,8 +696,10 @@ async function resolvePlaylistMeta(rawUrl, fallbackTitle = '') {
           const itRes = await fetchUrlText(itemUrl, hdrs, 3000);
           if (itRes.ok) { try { const j = JSON.parse(itRes.text); const obj = j.Name ? j : (Array.isArray(j.Items) ? j.Items[0] : null); if (obj?.Name) name = String(obj.Name).trim(); } catch {} }
         }
-      }
-    }
+      }
+
+    }
+
   }   else if (/twitch\.tv/i.test(u)) { platform = 'Twitch'; mode = 'browser'; icon = '🟣'; }
   else if (/netflix\.com/i.test(u)) { platform = 'Netflix'; mode = 'app-window'; icon = '🎬'; }
   else if (/primevideo\.com/i.test(u)) { platform = 'Prime Video'; mode = 'app-window'; icon = '📺'; }
@@ -959,8 +1011,108 @@ function runTailscaleToggle() {
   });
 }
 
+
+function obsidianQuickCapture(text, tags = '') {
+  const paths = getObsidianPaths();
+  if (!paths.root) return { ok: false, error: 'Obsidian Vault path not configured. Set it in Productivity → Obsidian.' };
+  try {
+    ensureDir(paths.inboxDir);
+    const inboxFile = path.join(paths.inboxDir, 'Inbox.md');
+    const ts = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    const tagStr = tags ? ' ' + tags.split(/[,\s]+/).filter(Boolean).map(t => t.startsWith('#') ? t : '#' + t).join(' ') : '';
+    fs.appendFileSync(inboxFile, `- [${ts}] ${String(text || '').trim()}${tagStr}\n`, 'utf8');
+    return { ok: true, file: inboxFile };
+  } catch (e) { return { ok: false, error: e.message }; }
+}
+
+function obsidianDailyLog(entry, category = 'Work/Study') {
+  const paths = getObsidianPaths();
+  if (!paths.root) return { ok: false, error: 'Obsidian Vault path not configured.' };
+  try {
+    ensureDir(paths.journalDir);
+    const today = todayISO();
+    const noteFile = path.join(paths.journalDir, `${today}.md`);
+    if (!fs.existsSync(noteFile)) fs.writeFileSync(noteFile, `# ${today}\n\n## 📝 Daily Log\n`, 'utf8');
+    const hhmm = new Date().toTimeString().slice(0, 5);
+    fs.appendFileSync(noteFile, `- **${hhmm}** [${category}] ${String(entry || '').trim()}\n`, 'utf8');
+    return { ok: true, file: noteFile };
+  } catch (e) { return { ok: false, error: e.message }; }
+}
+
+function obsidianCreateStudyNote(topic, body = '', openInObsidian = true) {
+  const paths = getObsidianPaths();
+  const appCfg = loadAppSettings();
+  if (!paths.root) return { ok: false, error: 'Obsidian Vault path not configured.' };
+  try {
+    const rawStudy = (appCfg.obsidianStudySub || '02 - Study').trim();
+    const studyDir = path.isAbsolute(rawStudy) ? rawStudy : path.join(paths.root, rawStudy);
+    ensureDir(studyDir);
+    const safeTitle = String(topic || 'Study Note').replace(/[\\/:*?"<>|]/g, '-').trim();
+    const filePath = path.join(studyDir, `${safeTitle}.md`);
+    if (!fs.existsSync(filePath)) {
+      const md = `---\ndate: ${todayISO()}\ntags: [study]\n---\n\n# ${safeTitle}\n\n## 🎯 Key Concepts\n${body ? body + '\n' : '- \n'}\n## 💡 Examples & Code\n\n## 🔗 References\n`;
+      fs.writeFileSync(filePath, md, 'utf8');
+    }
+    if (openInObsidian && appCfg.obsidianVault) {
+      openExternalTarget(`obsidian://open?vault=${encodeURIComponent(appCfg.obsidianVault)}&file=${encodeURIComponent(safeTitle)}`, 'browser');
+    }
+    return { ok: true, file: filePath };
+  } catch (e) { return { ok: false, error: e.message }; }
+}
+
+function obsidianGetSnippets() {
+  const paths = getObsidianPaths();
+  const appCfg = loadAppSettings();
+  const rawSnip = (appCfg.obsidianSnippetsFile || 'Snippets.md').trim();
+  if (!paths.root && !path.isAbsolute(rawSnip)) return { ok: true, configured: false, snippets: [] };
+
+  const candidates = path.isAbsolute(rawSnip)
+    ? [rawSnip]
+    : [
+        path.join(paths.root, rawSnip),
+        path.join(paths.root, '03 - Risorse', 'Snippets', path.basename(rawSnip)),
+        path.join(paths.inbox, path.basename(rawSnip))
+      ];
+  const found = candidates.find(p => p && fs.existsSync(p));
+  if (!found) return { ok: true, configured: true, file: candidates[0], snippets: [] };
+
+  const raw = fs.readFileSync(found, 'utf8').replace(/^\uFEFF/, '');
+  const lines = raw.split(/\r?\n/);
+  const snippets = [];
+  let inBlock = false;
+  let curTitle = '';
+  let curLang = '';
+  let codeLines = [];
+
+  for (const line of lines) {
+    const hMatch = !inBlock && line.match(/^#{2,4}\s+(.+)$/);
+    if (hMatch) {
+      curTitle = hMatch[1].trim();
+      continue;
+    }
+    const fenceMatch = line.match(/^\s*```([^\r\n]*)$/);
+    if (fenceMatch) {
+      if (!inBlock) {
+        inBlock = true;
+        curLang = (fenceMatch[1] || '').trim();
+        codeLines = [];
+      } else {
+        inBlock = false;
+        if (curTitle) {
+          snippets.push({ title: curTitle, lang: curLang, code: codeLines.join('\n').trimEnd() });
+          curTitle = '';
+        }
+      }
+      continue;
+    }
+    if (inBlock) codeLines.push(line);
+  }
+  return { ok: true, configured: true, file: found, snippets };
+}
+
 function exportObsidian(kind, listId) {
-  const _obs = getObsidianPaths(); if (!_obs.root) return { ok: false, error: 'Obsidian vault not configured (check Settings)' };
+  const _obs = getObsidianPaths(); if (!_obs.root) return { ok: false, error: 'Obsidian vault not configured (check Settings)' };
+
   if (!fs.existsSync(_obs.inbox)) fs.mkdirSync(_obs.inbox, { recursive: true });
   const data = loadProdData();
   const stamp = new Date().toLocaleString('it-IT');
@@ -1032,7 +1184,7 @@ function killPidSafe(pid) {
   return new Promise((resolve) => {
     const p = parseInt(pid, 10);
     if (!p || p <= 4) return resolve({ ok: false, error: 'PID non valido' });
-    if (p === process.pid) return resolve({ ok: false, error: 'Non puoi terminare il server di AHK Command Hub stesso!' });
+    if (p === process.pid) return resolve({ ok: false, error: 'Non puoi terminare il server di InfaHub-AHK stesso!' });
     execFile('taskkill.exe', ['/F', '/PID', String(p)], { timeout: 4000, windowsHide: true }, (err, stdout, stderr) => {
       if (err) return resolve({ ok: false, error: (stderr || stdout || err.message || 'Errore taskkill').trim() });
       resolve({ ok: true, pid: p });
@@ -1491,6 +1643,8 @@ function defaultBackupConfig() {
     keepCount: 10,
     destDir: DEFAULT_BACKUP_DIR,
     includePrivate: true,
+    filePrefix: 'InfaHub-AHK_backup',
+    dateFormat: 'YYYY-MM-DD_HH-mm-ss',
     gdriveEnabled: false,
     gdriveRemote: '',
     lastBackupAt: '',
@@ -1513,7 +1667,7 @@ function checkRcloneSetup() {
 
 function testRcloneRemote(remoteSpec) {
   const clean = String(remoteSpec || '').trim();
-  if (!clean) return { ok: false, error: 'Enter a remote path first (e.g. gdrive:Backup/AHK-Suite)' };
+  if (!clean) return { ok: false, error: 'Enter a remote path first (e.g. gdrive:Backup/InfaHub-AHK)' };
   try {
     const baseRemote = clean.includes(':') ? clean.split(':')[0] + ':' : clean;
     execFileSync('rclone', ['about', baseRemote], { encoding: 'utf8', timeout: 8000, windowsHide: true });
@@ -1547,7 +1701,7 @@ function listLocalBackupFiles(destDir) {
   if (!destDir || !fs.existsSync(destDir)) return [];
   try {
     return fs.readdirSync(destDir)
-      .filter(f => /^AHK-Backup-.*\.zip$/i.test(f))
+      .filter(f => /^[A-Za-z0-9._ -]+\.zip$/i.test(f))
       .map(f => {
         const st = fs.statSync(path.join(destDir, f));
         return { filename: f, sizeBytes: st.size, mtime: st.mtime.toISOString(), inLocal: true, inDrive: false };
@@ -1560,12 +1714,12 @@ function listDriveBackupFiles(remoteDir) {
   return new Promise((resolve) => {
     const rem = (remoteDir || '').trim();
     if (!rem) return resolve({ ok: false, files: [] });
-    execFile('rclone', ['lsjson', rem, '--include', 'AHK-Backup-*.zip'], { timeout: 8000, windowsHide: true }, (err, stdout) => {
+    execFile('rclone', ['lsjson', rem, '--include', '*.zip'], { timeout: 8000, windowsHide: true }, (err, stdout) => {
       if (err || !stdout) return resolve({ ok: false, files: [] });
       try {
         const arr = JSON.parse(stdout);
         const files = (Array.isArray(arr) ? arr : [])
-          .filter(it => !it.IsDir && /^AHK-Backup-.*\.zip$/i.test(it.Name || ''))
+          .filter(it => !it.IsDir && /^[A-Za-z0-9._ -]+\.zip$/i.test(it.Name || ''))
           .map(it => ({
             filename: it.Name,
             sizeBytes: Number(it.Size) || 0,
@@ -1621,7 +1775,7 @@ function syncBackupsToDrive(cfg) {
     }
     execFile(
       'rclone',
-      ['sync', destDir, remoteDir, '--include', 'AHK-Backup-*.zip'],
+      ['sync', destDir, remoteDir, '--include', '*.zip'],
       { timeout: 25000, windowsHide: true },
       (err, stdout, stderr) => {
         if (err) {
@@ -1656,7 +1810,7 @@ function downloadBackupFromDrive(cfg, filename) {
 
 function resolveDriveFolderWebUrl(cfg) {
   return new Promise((resolve) => {
-    const remoteRaw = (cfg.gdriveRemote || 'gdrive:Backup/AHK-Suite').trim().replace(/\/+$/, '');
+    const remoteRaw = (cfg.gdriveRemote || 'gdrive:Backup/InfaHub-AHK').trim().replace(/\/+$/, '');
     const colonIdx = remoteRaw.indexOf(':');
     if (colonIdx <= 0) return resolve('https://drive.google.com/drive/my-drive');
     const remotePrefix = remoteRaw.slice(0, colonIdx + 1);
@@ -1728,13 +1882,19 @@ function runBackupNow(reason = 'manual') {
       return resolve({ ok: false, error: `Cartella backup non accessibile: ${e.message}` });
     }
 
-    const d = new Date();
-    const stamp = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}-${String(d.getMinutes()).padStart(2,'0')}-${String(d.getSeconds()).padStart(2,'0')}`;
-    const filename = `AHK-Backup-${stamp}.zip`;
+    const now = new Date();
+    const Y = now.getFullYear(), Mo = String(now.getMonth()+1).padStart(2,'0'), D = String(now.getDate()).padStart(2,'0'), H = String(now.getHours()).padStart(2,'0'), Mi = String(now.getMinutes()).padStart(2,'0'), S = String(now.getSeconds()).padStart(2,'0');
+    const df = cfg.dateFormat || 'YYYY-MM-DD_HH-mm-ss';
+    const fmtStamp = df === 'YYYY-MM-DD' ? `${Y}-${Mo}-${D}`
+      : (df === 'DD-MM-YYYY_HH-mm' ? `${D}-${Mo}-${Y}_${H}-${Mi}`
+      : (df === 'YYYYMMDD_HHmmss' ? `${Y}${Mo}${D}_${H}${Mi}${S}`
+      : `${Y}-${Mo}-${D}_${H}-${Mi}-${S}`));
+    const safePrefix = String(cfg.filePrefix || 'InfaHub-AHK_backup').replace(/[\\/:*?"<>|]/g, '').trim() || 'InfaHub-AHK_backup';
+    const filename = `${safePrefix}_${fmtStamp}.zip`;
     const zipPath = path.join(destDir, filename);
 
     const stageDir = path.join(os.tmpdir(), `ahk_bkp_${Date.now()}`);
-    const stageSuite = path.join(stageDir, 'AHK-Suite');
+    const stageSuite = path.join(stageDir, 'InfaHub-AHK');
     const skipAbs = new Set([path.resolve(destDir).toLowerCase()]);
 
     try {
@@ -2590,16 +2750,16 @@ function generatePcReport(type, openAfter = true) {
     // sleepstudy e energy richiedono privilegi Amministratore su Windows -> prova prima diretto, poi UAC RunAs
     const argsArr = type === 'sleepstudy'
       ? ['/sleepstudy', '/output', outFile]
-      : ['/energy', '/output', outFile, '/duration', '15'];
+      : ['/energy', '/output', outFile];
 
-    execFile('powercfg.exe', argsArr, { timeout: 25000, windowsHide: true }, async (directErr) => {
+    execFile('powercfg.exe', argsArr, { timeout: type === 'energy' ? 90000 : 25000, windowsHide: true }, async (directErr) => {
       let generated = !directErr && fs.existsSync(outFile) && fs.statSync(outFile).mtimeMs > prevMtime;
 
       if (!generated) {
         // Lancia con elevazione UAC (Start-Process -Verb RunAs -Wait)
         const psArgs = argsArr.map(a => `'${a.replace(/'/g, "''")}'`).join(',');
         const psElevated = `Start-Process -FilePath 'powercfg.exe' -ArgumentList @(${psArgs}) -Verb RunAs -Wait -WindowStyle Hidden`;
-        await runPsEncoded(psElevated, type === 'energy' ? 35000 : 25000);
+        await runPsEncoded(psElevated, type === 'energy' ? 105000 : 25000);
         generated = fs.existsSync(outFile) && fs.statSync(outFile).mtimeMs >= prevMtime;
       }
 
@@ -2618,21 +2778,114 @@ function generatePcReport(type, openAfter = true) {
   });
 }
 
+async function getTopProcesses(sortBy = 'mem', limit = 45) {
+  const sortExpr = sortBy === 'cpu'
+    ? 'Sort-Object CPU -Descending'
+    : (sortBy === 'name' ? 'Sort-Object ProcessName' : 'Sort-Object WorkingSet64 -Descending');
+  const psScript = `
+$list = Get-Process | Where-Object { $_.Id -gt 4 } | ${sortExpr} | Select-Object -First ${Math.max(10, Math.min(100, Number(limit) || 45))} | ForEach-Object {
+  [PSCustomObject]@{
+    pid = $_.Id
+    name = $_.ProcessName
+    memMb = [math]::Round($_.WorkingSet64 / 1MB, 1)
+    cpuSec = if ($null -ne $_.CPU) { [math]::Round($_.CPU, 1) } else { 0 }
+    title = [string]$_.MainWindowTitle
+  }
+}
+$list | ConvertTo-Json -Compress
+`;
+  const r = await runPsEncoded(psScript, 7000);
+  if (!r.ok || !r.stdout) return { ok: false, processes: [], error: r.stderr || 'Process query failed' };
+  try {
+    const parsed = JSON.parse(r.stdout);
+    const arr = Array.isArray(parsed) ? parsed : (parsed ? [parsed] : []);
+    const protectedNames = new Set(['system', 'idle', 'smss', 'csrss', 'wininit', 'services', 'lsass', 'winlogon', 'dwm']);
+    return {
+      ok: true,
+      selfPid: process.pid,
+      processes: arr.map(p => ({
+        pid: Number(p.pid) || 0,
+        name: String(p.name || ''),
+        memMb: Number(p.memMb) || 0,
+        cpuSec: Number(p.cpuSec) || 0,
+        title: String(p.title || '').trim(),
+        protected: (Number(p.pid) === process.pid) || protectedNames.has(String(p.name || '').toLowerCase())
+      }))
+    };
+  } catch (e) {
+    return { ok: false, processes: [], error: e.message };
+  }
+}
+
+function killPcProcess(pid) {
+  const n = Number(pid);
+  if (!n || n <= 4 || n === process.pid) return { ok: false, error: 'Protected or invalid PID' };
+  try {
+    execFileSync('taskkill.exe', ['/PID', String(n), '/F'], { windowsHide: true, timeout: 4000 });
+    return { ok: true, pid: n };
+  } catch (err) {
+    return { ok: false, error: (err.stderr || err.message || 'Could not terminate process').toString().trim() };
+  }
+}
+
+async function cleanTempFilesSafe() {
+  const psScript = `
+$targets = @($env:TEMP)
+$freed = 0L
+$count = 0
+foreach ($dir in $targets) {
+  if (-not (Test-Path $dir)) { continue }
+  Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue | ForEach-Object {
+    try {
+      $sz = if ($_.PSIsContainer) {
+        (Get-ChildItem -LiteralPath $_.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+      } else { $_.Length }
+      Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
+      if ($sz) { $freed += [int64]$sz }
+      $count++
+    } catch {}
+  }
+}
+[PSCustomObject]@{ deleted = $count; freedMb = [math]::Round($freed / 1MB, 1) } | ConvertTo-Json -Compress
+`;
+  const r = await runPsEncoded(psScript, 15000);
+  if (r.ok && r.stdout) {
+    try {
+      const j = JSON.parse(r.stdout);
+      return { ok: true, deleted: j.deleted || 0, freedMb: j.freedMb || 0, message: `🧹 Temp cleaned: ${j.deleted || 0} items removed (~${j.freedMb || 0} MB freed)` };
+    } catch {}
+  }
+  return { ok: true, deleted: 0, freedMb: 0, message: '🧹 Temp cleanup completed' };
+}
+
 async function runPcQuickTool(tool) {
   if (tool === 'wake_diag') {
     const psScript = `
 $w1 = (powercfg /lastwake 2>&1) -join "\`n"
 $w2 = (powercfg /waketimers 2>&1) -join "\`n"
 $w3 = (powercfg /devicequery wake_armed 2>&1) -join "\`n"
-"=== ULTIMO RISVEGLIO (powercfg /lastwake) ===\`n$w1\`n\`n=== TIMER DI RISVEGLIO ATTIVI (powercfg /waketimers) ===\`n$w2\`n\`n=== DISPOSITIVI ABILITATI AL RISVEGLIO ===\`n$w3"
+"=== LAST WAKE (powercfg /lastwake) ===\`n$w1\`n\`n=== ACTIVE WAKE TIMERS (powercfg /waketimers) ===\`n$w2\`n\`n=== WAKE-ARMED DEVICES ===\`n$w3"
 `;
     const r = await runPsEncoded(psScript, 6000);
-    return { ok: true, title: '🔍 Diagnostica Risvegli & Standby', output: r.stdout || 'Nessun output.' };
+    return { ok: true, title: '🔍 Wake & Standby Diagnostics', output: r.stdout || 'No output.' };
   }
   if (tool === 'flushdns') {
     const r = await runPsEncoded('ipconfig /flushdns', 5000);
-    return { ok: true, message: '🧹 Cache DNS svuotata!', output: r.stdout };
+    return { ok: true, message: '🧹 DNS Cache flushed!', output: r.stdout };
   }
+  if (tool === 'clean_temp') {
+    return cleanTempFilesSafe();
+  }
+  if (tool === 'empty_recycle') {
+    await runPsEncoded('Clear-RecycleBin -Force -ErrorAction SilentlyContinue', 8000);
+    return { ok: true, message: '🗑️ Recycle Bin emptied!' };
+  }
+  if (tool === 'run_sfc_dism') {
+    const psCmd = `Start-Process wt -Verb RunAs -ArgumentList 'cmd','/k','echo === DISM CheckHealth === && DISM /Online /Cleanup-Image /CheckHealth && echo. && echo === SFC System File Checker === && sfc /scannow'`;
+    await runPsEncoded(psCmd, 5000);
+    return { ok: true, message: '🛠️ DISM + SFC launched in elevated terminal (accept UAC)' };
+  }
+
   const externalMap = {
     open_battery_settings: 'ms-settings:powersleep',
     open_startup: 'ms-settings:startupapps',
@@ -2641,21 +2894,24 @@ $w3 = (powercfg /devicequery wake_armed 2>&1) -join "\`n"
   if (externalMap[tool]) {
     const c = spawn('cmd.exe', ['/c', 'start', '', externalMap[tool]], { detached: true, stdio: 'ignore', windowsHide: true });
     c.unref();
-    return { ok: true, message: '⚙️ Impostazioni aperte!' };
+    return { ok: true, message: '⚙️ Windows Settings opened!' };
   }
-  if (tool === 'open_taskmgr') {
-    const c = spawn('taskmgr.exe', [], { detached: true, stdio: 'ignore' }); c.unref();
-    return { ok: true, message: '📈 Gestione Attività aperta' };
+
+  const exeMap = {
+    open_taskmgr:  { cmd: 'taskmgr.exe',  args: [], msg: '📈 Task Manager opened' },
+    open_resmon:   { cmd: 'resmon.exe',   args: [], msg: '📊 Resource Monitor opened' },
+    open_cleanmgr: { cmd: 'cleanmgr.exe', args: [], msg: '🧼 Disk Cleanup (cleanmgr) opened' },
+    open_defrag:   { cmd: 'dfrgui.exe',   args: [], msg: '⚡ Optimize Drives (dfrgui) opened' },
+    open_diskmgmt: { cmd: 'mmc.exe',      args: ['diskmgmt.msc'], msg: '💽 Disk Management & Partitions opened' },
+    open_desktop:  { cmd: 'explorer.exe', args: [USER_DESKTOP_DIR], msg: '📂 Desktop opened' }
+  };
+  if (exeMap[tool]) {
+    const item = exeMap[tool];
+    const c = spawn(item.cmd, item.args, { detached: true, stdio: 'ignore' });
+    c.unref();
+    return { ok: true, message: item.msg };
   }
-  if (tool === 'open_resmon') {
-    const c = spawn('resmon.exe', [], { detached: true, stdio: 'ignore' }); c.unref();
-    return { ok: true, message: '📊 Monitoraggio Risorse aperto' };
-  }
-  if (tool === 'open_desktop') {
-    const c = spawn('explorer.exe', [USER_DESKTOP_DIR], { detached: true, stdio: 'ignore' }); c.unref();
-    return { ok: true, message: '📂 Desktop aperto' };
-  }
-  return { ok: false, error: 'Strumento non riconosciuto' };
+  return { ok: false, error: 'Unknown tool' };
 }
 
 
@@ -2679,11 +2935,35 @@ function sendAhkBridgeCommand(payloadObj) {
   }
 }
 
+function readTextAutoEncoding(filePath) {
+  const buf = fs.readFileSync(filePath);
+  if (buf.length >= 2 && buf[0] === 0xFF && buf[1] === 0xFE) {
+    return { text: buf.slice(2).toString('utf16le'), encoding: 'utf16le' };
+  }
+  if (buf.length >= 2 && buf[0] === 0xFE && buf[1] === 0xFF) {
+    const swapped = Buffer.alloc(buf.length - 2);
+    for (let i = 2; i + 1 < buf.length; i += 2) {
+      swapped[i - 2] = buf[i + 1];
+      swapped[i - 1] = buf[i];
+    }
+    return { text: swapped.toString('utf16le'), encoding: 'utf16le' };
+  }
+  let zeroEven = 0, zeroOdd = 0;
+  const sample = Math.min(buf.length, 64);
+  for (let i = 0; i < sample; i++) {
+    if (buf[i] === 0) { if (i % 2 === 1) zeroOdd++; else zeroEven++; }
+  }
+  if (sample >= 8 && zeroOdd > sample / 4 && zeroEven === 0) {
+    return { text: buf.toString('utf16le'), encoding: 'utf16le' };
+  }
+  return { text: buf.toString('utf8').replace(/^\uFEFF/, ''), encoding: 'utf8' };
+}
+
 function readSimpleIni(filePath) {
   const sections = {};
   if (!fs.existsSync(filePath)) return sections;
   let cur = '';
-  const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+  const { text: raw } = readTextAutoEncoding(filePath);
   for (const line of raw.split(/\r?\n/)) {
     const t = line.trim();
     if (!t || t.startsWith(';')) continue;
@@ -2704,6 +2984,10 @@ function readSimpleIni(filePath) {
 }
 
 function writeIniSectionUpdates(filePath, sectionUpdates) {
+  let wasUtf16 = false;
+  if (fs.existsSync(filePath)) {
+    try { wasUtf16 = readTextAutoEncoding(filePath).encoding === 'utf16le'; } catch {}
+  }
   const existing = readSimpleIni(filePath);
   for (const [secName, kv] of Object.entries(sectionUpdates)) {
     if (!existing[secName]) existing[secName] = {};
@@ -2714,11 +2998,17 @@ function writeIniSectionUpdates(filePath, sectionUpdates) {
   }
   const chunks = [];
   for (const [secName, kv] of Object.entries(existing)) {
-    const lines = [`[${secName}]`];
-    for (const [k, v] of Object.entries(kv)) lines.push(`${k}=${v}`);
-    chunks.push(lines.join('\r\n'));
+    chunks.push(`[${secName}]`);
+    for (const [k, v] of Object.entries(kv)) chunks.push(`${k}=${v}`);
+    chunks.push('');
   }
-  fs.writeFileSync(filePath, chunks.join('\r\n') + '\r\n', 'utf8');
+  const outText = chunks.join('\r\n');
+  if (wasUtf16) {
+    const bom = Buffer.from([0xFF, 0xFE]);
+    fs.writeFileSync(filePath, Buffer.concat([bom, Buffer.from(outText, 'utf16le')]));
+  } else {
+    fs.writeFileSync(filePath, outText, 'utf8');
+  }
 }
 
 function oneGuiFormatContext(expr) {
@@ -2852,16 +3142,27 @@ function oneGuiExtractHotstringBody(line, afterIdx) {
   return tail.length > 75 ? `${tail.slice(0, 72)}...` : tail;
 }
 
+const ONEGUI_IGNORED_DIRS = new Set(['.git', 'config', 'webui', 'docs', 'node_modules', 'assets']);
+
 function oneGuiGetSuiteScriptPaths() {
   const paths = [];
   const mainFile = path.join(SUITE_DIR, 'Main.ahk');
   if (fs.existsSync(mainFile)) paths.push(mainFile);
-  for (const sub of ['core', 'modules', 'private']) {
+  const dirsToScan = ['core', 'modules', 'private'];
+  try {
+    for (const ent of fs.readdirSync(SUITE_DIR, { withFileTypes: true })) {
+      if (!ent.isDirectory()) continue;
+      const low = ent.name.toLowerCase();
+      if (ONEGUI_IGNORED_DIRS.has(low) || dirsToScan.includes(low)) continue;
+      dirsToScan.push(ent.name);
+    }
+  } catch {}
+  for (const sub of dirsToScan) {
     const dir = path.join(SUITE_DIR, sub);
     if (!fs.existsSync(dir)) continue;
     try {
       const files = fs.readdirSync(dir)
-        .filter(f => f.toLowerCase().endsWith('.ahk') && !ONEGUI_EXCLUSIONS.has(f))
+        .filter(f => f.toLowerCase().endsWith('.ahk') && !f.toLowerCase().endsWith('.example.ahk') && !ONEGUI_EXCLUSIONS.has(f))
         .sort((a, b) => a.localeCompare(b));
       for (const f of files) paths.push(path.join(dir, f));
     } catch {}
@@ -2884,7 +3185,7 @@ function oneGuiGetFolderInfo(fullPath) {
 }
 
 function oneGuiParseScriptFile(filePath, moduleName, folderLabel, statsMap) {
-  let currentGroup = 'Senza gruppo';
+  let currentGroup = 'General';
   let currentContext = 'Global';
   const list = [];
   let raw = '';
@@ -2924,7 +3225,7 @@ function oneGuiParseScriptFile(filePath, moduleName, folderLabel, statsMap) {
       const afterIdx = hsm[0].length;
       info = oneGuiExtractComment(line, afterIdx);
       hsBody = oneGuiExtractHotstringBody(line, afterIdx);
-      if (!info) info = hsBody ? `Espande → ${hsBody}` : 'Hotstring automatica';
+      if (!info) info = hsBody ? `Expands → ${hsBody}` : 'Auto hotstring';
     } else {
       const hkm = line.match(/^\s*([^;\s"':()=\[\]{},.]+?(?:\s*&\s*[^;\s"':()=\[\]{},.]+)?)::/);
       if (hkm) {
@@ -2935,7 +3236,8 @@ function oneGuiParseScriptFile(filePath, moduleName, folderLabel, statsMap) {
     }
 
     if (hkRaw) {
-      const uses = parseInt(statsMap[hkRaw] || '0', 10) || 0;
+      const hkCanonTmp = oneGuiCanonicalizeRaw(hkRaw);
+      const uses = parseInt(statsMap[hkRaw] || statsMap[hkRaw.toLowerCase()] || statsMap['__c:' + hkCanonTmp] || '0', 10) || 0;
       list.push({
         id: `${moduleName}:${lineNum}`,
         hk_raw: hkRaw,
@@ -2945,7 +3247,7 @@ function oneGuiParseScriptFile(filePath, moduleName, folderLabel, statsMap) {
         hs_body: hsBody,
         isHotstring: isHS,
         dupStatus: '',
-        info: info || '(Nessuna descrizione)',
+        info: info || '(No description)',
         rawInfo: info,
         lineNum,
         group: currentGroup,
@@ -2962,7 +3264,16 @@ function oneGuiParseScriptFile(filePath, moduleName, folderLabel, statsMap) {
 
 function getOneGuiSnapshot() {
   const statsIni = readSimpleIni(ONEGUI_STATS_INI);
-  const statsMap = statsIni.Stats || {};
+  const rawStatsSec = statsIni.Stats || statsIni.stats || {};
+  const statsMap = {};
+  for (const [k, v] of Object.entries(rawStatsSec)) {
+    const n = parseInt(v, 10) || 0;
+    if (!n) continue;
+    statsMap[k] = Math.max(statsMap[k] || 0, n);
+    statsMap[k.toLowerCase()] = Math.max(statsMap[k.toLowerCase()] || 0, n);
+    const ck = oneGuiCanonicalizeRaw(k);
+    if (ck) statsMap['__c:' + ck] = Math.max(statsMap['__c:' + ck] || 0, n);
+  }
   const cfgIni = readSimpleIni(ONEGUI_CONFIG_INI);
   const ogSec = cfgIni.OneGui || {};
   const collapsedSec = cfgIni.CollapsedGroups || {};
@@ -2990,7 +3301,7 @@ function getOneGuiSnapshot() {
     const moduleName = path.basename(fullPath, '.ahk');
     const fInfo = oneGuiGetFolderInfo(fullPath);
     const parsed = oneGuiParseScriptFile(fullPath, moduleName, fInfo.label, statsMap);
-    if (parsed.length === 0) continue;
+    if (parsed.length === 0 && (fInfo.label === 'Core' || fInfo.label === 'Root')) continue;
 
     totalScripts++;
     let mtime = 0;
@@ -3077,7 +3388,7 @@ function isInsideSuiteDir(targetPath) {
 
 function oneGuiEditDescription(filePath, lineNum, newDesc) {
   if (!isInsideSuiteDir(filePath) || !fs.existsSync(filePath)) return { ok: false, error: 'File .ahk non valido' };
-  const raw = fs.readFileSync(filePath, 'utf8');
+  const { text: raw } = readTextAutoEncoding(filePath);
   const lines = raw.split(/\r?\n/);
   const idx = Number(lineNum) - 1;
   if (idx < 0 || idx >= lines.length) return { ok: false, error: 'Numero riga non valido' };
@@ -3108,7 +3419,7 @@ function oneGuiRebindLine(filePath, lineNum, newCombo, isHotstring) {
   const val = String(newCombo || '').trim();
   if (!val) return { ok: false, error: 'Scorciatoia vuota' };
 
-  const raw = fs.readFileSync(filePath, 'utf8');
+  const { text: raw } = readTextAutoEncoding(filePath);
   const lines = raw.split(/\r?\n/);
   const idx = Number(lineNum) - 1;
   if (idx < 0 || idx >= lines.length) return { ok: false, error: 'Numero riga non valido' };
@@ -3134,7 +3445,7 @@ function oneGuiRebindLine(filePath, lineNum, newCombo, isHotstring) {
 
 function oneGuiDisableLine(filePath, lineNum) {
   if (!isInsideSuiteDir(filePath) || !fs.existsSync(filePath)) return { ok: false, error: 'File .ahk non valido' };
-  const raw = fs.readFileSync(filePath, 'utf8');
+  const { text: raw } = readTextAutoEncoding(filePath);
   const lines = raw.split(/\r?\n/);
   const idx = Number(lineNum) - 1;
   if (idx < 0 || idx >= lines.length) return { ok: false, error: 'Numero riga non valido' };
@@ -3391,7 +3702,8 @@ const server = http.createServer(async (req, res) => {
         if (b.taskTitle !== undefined) t.taskTitle = String(b.taskTitle);
         if (b.note !== undefined) t.note = String(b.note);
         loggedSess = logFocusSessionRecord(data, t, elapsed, 'partial');
-        data.cycleCount = (data.cycleCount || 0) + 1;
+        data.cycleDate = todayISO();
+      data.cycleCount = (data.cycleCount || 0) + 1;
       }
       const { breakMin } = startBreakAfterFocus(data, t, data.autoStartBreak);
       saveFocusData(data);
@@ -3424,6 +3736,7 @@ const server = http.createServer(async (req, res) => {
       if (b.taskTitle !== undefined) t.taskTitle = String(b.taskTitle);
       if (b.note !== undefined) t.note = String(b.note);
       const sess = logFocusSessionRecord(data, t, elapsed, 'saved');
+      data.cycleDate = todayISO();
       data.cycleCount = (data.cycleCount || 0) + 1;
 
       if (t.engine === 'countdown' && b.startBreak) {
@@ -3476,6 +3789,10 @@ const server = http.createServer(async (req, res) => {
       saveFocusData(data); return sendJson(res, 200, { ok: true, data: buildFocusPayload(data) });
     }
     if (method === 'POST' && pathname === '/api/focus/export-obsidian') return sendJson(res, 200, exportFocusToObsidian((await readJsonBody(req)).mode || 'inbox'));
+    if (method === 'POST' && pathname === '/api/obsidian/capture') { const b = await readJsonBody(req); return sendJson(res, 200, obsidianQuickCapture(b.text, b.tags)); }
+    if (method === 'POST' && pathname === '/api/obsidian/daily-log') { const b = await readJsonBody(req); return sendJson(res, 200, obsidianDailyLog(b.entry, b.category)); }
+    if (method === 'POST' && pathname === '/api/obsidian/study-note') { const b = await readJsonBody(req); return sendJson(res, 200, obsidianCreateStudyNote(b.topic, b.body, b.open !== false)); }
+    if (method === 'GET' && pathname === '/api/obsidian/snippets') { return sendJson(res, 200, obsidianGetSnippets()); }
     if (method === 'POST' && pathname === '/api/export/obsidian') { const b = await readJsonBody(req); return sendJson(res, 200, exportObsidian(b.kind || 'tasks', b.listId || '')); }
 
     if (method === 'GET' && pathname === '/api/media') {
@@ -3826,6 +4143,8 @@ const server = http.createServer(async (req, res) => {
       if (b.includePrivate !== undefined) cfg.includePrivate = Boolean(b.includePrivate);
       if (b.gdriveEnabled !== undefined) cfg.gdriveEnabled = Boolean(b.gdriveEnabled);
       if (b.gdriveRemote !== undefined) cfg.gdriveRemote = String(b.gdriveRemote).trim();
+      if (b.filePrefix !== undefined) cfg.filePrefix = String(b.filePrefix).replace(/[\\/:*?"<>|]/g, '').trim() || 'InfaHub-AHK_backup';
+      if (b.dateFormat !== undefined && ['YYYY-MM-DD_HH-mm-ss', 'YYYY-MM-DD', 'DD-MM-YYYY_HH-mm', 'YYYYMMDD_HHmmss'].includes(b.dateFormat)) cfg.dateFormat = b.dateFormat;
       saveBackupConfig(cfg);
       const { merged, driveReachable } = await listMergedBackups(cfg);
       return sendJson(res, 200, { ok: true, config: cfg, backups: merged, driveReachable });
@@ -3845,7 +4164,7 @@ const server = http.createServer(async (req, res) => {
     if (method === 'POST' && pathname === '/api/backup/download') {
       const b = await readJsonBody(req);
       const fn = String(b.filename || '');
-      if (!/^AHK-Backup-[A-Za-z0-9_-]+\.zip$/i.test(fn)) return sendJson(res, 400, { ok: false, error: 'Nome file non valido' });
+      if (!/^[A-Za-z0-9._ -]+\.zip$/i.test(fn) || fn.includes('..')) return sendJson(res, 400, { ok: false, error: 'Nome file non valido' });
       const cfg = loadBackupConfig();
       const dl = await downloadBackupFromDrive(cfg, fn);
       const { merged, driveReachable } = await listMergedBackups(cfg);
@@ -3867,7 +4186,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (method === 'DELETE' && pathname.startsWith('/api/backup/')) {
       const fn = decodeURIComponent(pathname.slice('/api/backup/'.length));
-      if (!/^AHK-Backup-[A-Za-z0-9_-]+\.zip$/i.test(fn)) return sendJson(res, 400, { ok: false, error: 'Nome file non valido' });
+      if (!/^[A-Za-z0-9._ -]+\.zip$/i.test(fn) || fn.includes('..')) return sendJson(res, 400, { ok: false, error: 'Nome file non valido' });
       const scope = parsedUrl.searchParams.get('scope') || 'both';
       const cfg = loadBackupConfig();
       if (scope === 'both' || scope === 'local') {
@@ -4103,7 +4422,15 @@ const server = http.createServer(async (req, res) => {
         });
       });
     }
-    if (method === 'POST' && pathname === '/api/pc/tool') {
+    if (method === 'GET' && pathname === '/api/pc/processes') {
+      const sortBy = parsedUrl.searchParams.get('sort') || 'mem';
+      return sendJson(res, 200, await getTopProcesses(sortBy, 45));
+    }
+    if (method === 'POST' && pathname === '/api/pc/processes/kill') {
+      const b = await readJsonBody(req);
+      return sendJson(res, 200, killPcProcess(b.pid));
+    }
+        if (method === 'POST' && pathname === '/api/pc/tool') {
       const b = await readJsonBody(req);
       return sendJson(res, 200, await runPcQuickTool(String(b.tool || '')));
     }
@@ -4151,6 +4478,65 @@ const server = http.createServer(async (req, res) => {
     }
     if (method === 'POST' && pathname === '/api/onegui/reload') {
       return sendJson(res, 200, sendAhkBridgeCommand({ action: 'reload' }));
+    }
+    if (method === 'POST' && pathname === '/api/onegui/create-script') {
+      const b = await readJsonBody(req);
+      const rawFolder = String(b.folder || 'modules').replace(/[\\/:*?"<>|]/g, '').trim();
+      const rawName = String(b.fileName || '').replace(/[\\/:*?"<>|]/g, '').trim();
+      const groupName = String(b.groupName || '').trim();
+      if (!rawFolder) return sendJson(res, 400, { ok: false, error: 'Folder name is required' });
+      const lowFolder = rawFolder.toLowerCase();
+      if (lowFolder === 'core' || ONEGUI_IGNORED_DIRS.has(lowFolder)) {
+        return sendJson(res, 400, { ok: false, error: `Folder "${rawFolder}" is reserved and cannot be modified.` });
+      }
+      if (!rawName) return sendJson(res, 400, { ok: false, error: 'File name is required' });
+      const fileName = rawName.toLowerCase().endsWith('.ahk') ? rawName : `${rawName}.ahk`;
+      const targetDir = path.join(SUITE_DIR, rawFolder);
+      ensureDir(targetDir);
+      const destFile = path.join(targetDir, fileName);
+      if (fs.existsSync(destFile)) {
+        return sendJson(res, 409, { ok: false, error: `File "${fileName}" already exists in ${rawFolder}/` });
+      }
+      const grp = groupName || path.basename(fileName, '.ahk');
+      const starter = [
+        '; ==============================================================================',
+        `; ${path.basename(fileName, '.ahk').toUpperCase()} — Custom InfaHub-AHK Module`,
+        '; ==============================================================================',
+        '',
+        `; GROUP: ${grp}`,
+        `; Example hotkey (uncomment to activate):`,
+        `; ^!1::Toast("Hello from ${fileName}!") ; Sample custom shortcut`,
+        ''
+      ].join('\r\n');
+      fs.writeFileSync(destFile, starter, 'utf8');
+
+      const autoInclude = b.autoInclude !== false;
+      if (autoInclude) {
+        const mainFile = path.join(SUITE_DIR, 'Main.ahk');
+        const relInc = `${rawFolder}\\${fileName}`;
+        const incLine = lowFolder === 'private' ? `#Include *i "${relInc}"` : `#Include "${relInc}"`;
+        if (fs.existsSync(mainFile)) {
+          const mRaw = fs.readFileSync(mainFile, 'utf8');
+          if (!mRaw.toLowerCase().includes(relInc.toLowerCase())) {
+            fs.appendFileSync(mainFile, `\r\n${incLine}\r\n`, 'utf8');
+          }
+        }
+      }
+      if (b.openInCode) {
+        try { spawn('code', ['-g', `${destFile}:6`], { shell: true, detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {}
+      }
+      if (autoInclude && b.reloadAfter !== false) {
+        sendAhkBridgeCommand({ action: 'reload_suite' });
+      }
+      return sendJson(res, 200, { ok: true, filePath: destFile, relPath: `${rawFolder}\\${fileName}`, snapshot: getOneGuiSnapshot() });
+    }
+    if (method === 'POST' && pathname === '/api/onegui/import-ahk') {
+      sendAhkBridgeCommand({ action: 'import_ahk' });
+      return sendJson(res, 200, { ok: true });
+    }
+    if (method === 'POST' && pathname === '/api/onegui/shutdown-all') {
+      sendAhkBridgeCommand({ action: 'shutdown_all' });
+      return sendJson(res, 200, { ok: true });
     }
     if (method === 'POST' && pathname === '/api/onegui/open-classic') {
       return sendJson(res, 200, sendAhkBridgeCommand({ action: 'open_classic' }));
@@ -4211,4 +4597,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, HOST, () => console.log(`AHK Command Hub Server v${VERSION} listening on http://${HOST}:${PORT}`));
+server.listen(PORT, HOST, () => console.log(`InfaHub-AHK Server v${VERSION} listening on http://${HOST}:${PORT}`));

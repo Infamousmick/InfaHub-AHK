@@ -1,36 +1,35 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en" translate="no" class="notranslate">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AHK Command Hub</title>
+  <meta name="google" content="notranslate" />
+  <title>InfaHub-AHK</title>
   <link rel="icon" type="image/png" sizes="256x256" href="/icon-hub.png" />
   <link rel="shortcut icon" href="/favicon.ico" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="stylesheet" href="/shared.css" />
   <link rel="stylesheet" href="/hub.css" />
 </head>
-<body>
+<body translate="no" class="notranslate">
   <div class="hub-root">
     <!-- UNIFIED TOP NAVBAR (Switch instantaneo senza aprire nuove finestre!) -->
     <nav class="hub-navbar">
       <div class="hub-brand">
         <img src="/icon-hub.png" alt="Hub" />
         <div>
-          <div class="hub-brand-name">AHK Command Hub</div>
+          <div class="hub-brand-name">InfaHub-AHK</div>
           <div class="hub-brand-ver" data-i18n="brand.sub">Suite Modulare AHK v2</div>
         </div>
       </div>
 
       <div class="hub-tabs" id="hubTabs">
-        <button class="hub-tab" data-app="onegui">⚡ <span data-i18n="tab.onegui">OneGUI</span> <span class="hub-tab-count" id="tabCntOneGui">0</span></button>
-        <button class="hub-tab active" data-app="tasks">✅ <span data-i18n="tab.tasks">Tasks</span> <span class="hub-tab-count" id="tabCntTasks">0</span></button>
-        <button class="hub-tab" data-app="watchlist">📺 <span data-i18n="tab.watchlist">Watchlist</span> <span class="hub-tab-count" id="tabCntWatch">0</span></button>
-        <button class="hub-tab" data-app="focus">⏱️ <span data-i18n="tab.focus">Focus</span> <span class="hub-tab-count" id="tabCntFocus">0m</span></button>
+        <button class="hub-tab active" data-app="onegui">⚡ <span data-i18n="tab.onegui">Comandi</span> <span class="hub-tab-count" id="tabCntOneGui">0</span></button>
+        <button class="hub-tab" data-app="productivity">✅ <span data-i18n="tab.productivity">Produttività</span> <span class="hub-tab-count" id="tabCntProd">0</span></button>
         <button class="hub-tab" data-app="media">🎧 <span data-i18n="tab.media">Media</span> <span class="hub-tab-count" id="tabCntMedia">0</span></button>
-        <button class="hub-tab" data-app="dev">🖥️ <span data-i18n="tab.dev">Dev & Servizi</span> <span class="hub-tab-count" id="tabCntDev">0</span></button>
+        <button class="hub-tab" data-app="dev">🖥️ <span data-i18n="tab.dev">Dispositivi</span> <span class="hub-tab-count" id="tabCntDev">0</span></button>
         <button class="hub-tab" data-app="shell">💻 <span data-i18n="tab.shell">Shell & SSH</span> <span class="hub-tab-count" id="tabCntShell">0</span></button>
-        <button class="hub-tab" data-app="pc">🔋 <span data-i18n="tab.pc">PC & Batteria</span> <span class="hub-tab-count" id="tabCntPc">--%</span></button>
+        <button class="hub-tab" data-app="pc">🔋 <span data-i18n="tab.pc">PC & Dischi</span> <span class="hub-tab-count" id="tabCntPc">--%</span></button>
         <button class="hub-tab" data-app="settings">⚙️ <span data-i18n="tab.settings">Config</span></button>
       </div>
 
@@ -39,14 +38,27 @@
           <span class="live-dot"></span>
           <span id="liveTimerText">25:00</span>
         </button>
+        <button class="lang-pill-btn" id="btnQuickTheme" title="Toggle Dark / Light Theme">🌙</button>
         <button class="lang-pill-btn" id="btnQuickLang" title="Switch Language (IT / EN)">🇮🇹 IT</button>
       </div>
     </nav>
 
+
+    <!-- PRODUCTIVITY SUB-NAVIGATION BAR (Tasks | Watchlist | Focus | Obsidian) -->
+    <div class="prod-subbar" id="prodSubbar">
+      <div class="segmented" id="prodSubSwitch">
+        <button data-psub="tasks" class="active">✅ <span data-i18n="tab.tasks">Tasks</span> (<span id="tabCntTasks">0</span>)</button>
+        <button data-psub="watchlist">📺 <span data-i18n="tab.watchlist">Watchlist</span> (<span id="tabCntWatch">0</span>)</button>
+        <button data-psub="focus">⏱️ <span data-i18n="tab.focus">Focus</span> (<span id="tabCntFocus">0m</span>)</button>
+        <button data-psub="obsidian">📓 <span data-i18n="tab.obsidian">Obsidian</span></button>
+      </div>
+      <span style="font-size:11.5px; color:var(--muted);" data-i18n="prod.subHint">Alt+Shift+P Tasks • Win+Alt+Y Watchlist • Ctrl+Shift+T Focus • Win+Alt+I Obsidian</span>
+    </div>
+
     <div class="hub-views">
 
       <!-- ===================================================================
-           VIEW 0: THE ONE GUI WEB EDITION (Ctrl+Win+Alt+A)
+           VIEW 0: INFAHUB-AHK COMMAND PALETTE (Ctrl+Win+Alt+A)
            =================================================================== -->
       <section class="hub-view" id="viewOneGui">
         <div class="og-shell">
@@ -72,12 +84,15 @@
           <div class="og-main">
             <header class="og-topbar">
               <div>
-                <div class="view-heading">⚡ The One GUI <span class="pill pill-accent" id="ogActiveNodePill">Tutti</span></div>
+                <div class="view-heading">⚡ InfaHub-AHK <span class="pill pill-accent" id="ogActiveNodePill">Tutti</span></div>
                 <div style="font-size:12px; color:var(--muted); margin-top:2px;" id="ogSubtitle">Caricamento comandi della suite...</div>
               </div>
               <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
                 <button class="btn btn-sm" id="btnOgConflicts">✅ 0 Conflitti</button>
-                <button class="btn btn-sm" id="btnOgReload" title="Ricarica Main.ahk (F5)">🔄 Ricarica</button>
+                <button class="btn btn-primary btn-sm" id="btnOgNewScript" data-i18n="og.newScript" title="Create a new .ahk module inside a folder">＋ New .ahk</button>
+                <button class="btn btn-sm" id="btnOgImportAhk" data-i18n="og.importAhk" title="Import external .ahk script (Ctrl+Win+I)">📥 Import .ahk</button>
+                <button class="btn btn-sm" id="btnOgReload" data-i18n="og.reload">🔄 Ricarica</button>
+                <button class="btn btn-danger btn-sm" id="btnOgShutdownAll" data-i18n="og.exitAll" title="Close AHK + WebUI + Server (Ctrl+Win+Alt+Q)">⏻ Exit</button>
                 <button class="btn btn-ghost btn-sm" id="btnOgDocs" title="Documentazione AutoHotkey v2">📖 Docs</button>
                 <button class="btn btn-ghost btn-sm" id="btnOgClassic" title="Apri la vecchia finestra nativa AHK (fallback)">🪟</button>
               </div>
@@ -178,9 +193,9 @@
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
                 <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="chkHideDone" /> Nascondi completati
+                  <input type="checkbox" id="chkHideDone" /> <span data-i18n="prod.hideDone">Nascondi completati</span>
                 </label>
-                <button class="btn btn-ghost btn-sm" id="btnCleanDone">🧹 Pulisci completati</button>
+                <button class="btn btn-ghost btn-sm" id="btnCleanDone" data-i18n="prod.cleanDone">🧹 Pulisci completati</button>
               </div>
             </div>
 
@@ -198,11 +213,11 @@
             <!-- Left: Interactive Timer (Focus + Auto-Break + Skip + Sounds) -->
             <div class="focus-timer-card" id="focusTimerCard">
               <div style="display:flex; align-items:center; justify-content:space-between; width:100%; gap:6px; flex-wrap:wrap;">
-                <span style="font-size:11.5px; font-weight:700; letter-spacing:0.7px; color:var(--muted);">⏱️ FOCUS TIMER</span>
+                <span style="font-size:11.5px; font-weight:700; letter-spacing:0.7px; color:var(--muted);" data-i18n="focus.title">⏱️ FOCUS TIMER</span>
                 <div style="display:flex; align-items:center; gap:5px;">
                   <div class="segmented" id="focusEngineSwitch">
-                    <button data-fengine="countdown" class="active">⏳ Timer</button>
-                    <button data-fengine="stopwatch">⏱ Cronometro</button>
+                    <button data-fengine="countdown" class="active" data-i18n="focus.timer">⏳ Timer</button>
+                    <button data-fengine="stopwatch" data-i18n="focus.stopwatch">⏱ Cronometro</button>
                   </div>
                   <button class="btn btn-ghost btn-icon" id="btnFocusSoundToggle" title="Attiva / Disattiva suoni Focus">🔊</button>
                   <button class="btn btn-ghost btn-icon" id="btnFocusSettings" title="Impostazioni Pomodoro, Riposo e Suoni">⚙️</button>
@@ -297,9 +312,9 @@
 
               <div class="chart-card">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                  <strong>📊 Andamento Ultimi 7 Giorni (minuti)</strong>
+                  <strong data-i18n="focus.chartTitle">📊 Andamento Ultimi 7 Giorni (minuti)</strong>
                   <div style="display:flex; gap:6px; align-items:center;">
-                    <button class="btn btn-ghost btn-sm" id="btnEditGoal">⚙️ Opzioni Focus</button>
+                    <button class="btn btn-ghost btn-sm" id="btnEditGoal" data-i18n="focus.options">⚙️ Opzioni Focus</button>
                     <button class="btn btn-sm" id="btnFocusExpJournal" title="Appende il log di oggi al tuo Daily Journal di Obsidian">📓 Daily Journal</button>
                     <button class="btn btn-sm" id="btnFocusExpInbox" title="Esporta storico in 00 - Inbox\Focus_Tracker_Log.md">📥 Inbox</button>
                   </div>
@@ -309,7 +324,7 @@
 
               <div class="chart-card">
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
-                  <strong>🕒 Cronologia Sessioni (Live)</strong>
+                  <strong data-i18n="focus.history">🕒 Cronologia Sessioni (Live)</strong>
                   <select class="select" id="focusHistFilter" style="width:135px;">
                     <option value="all">Tutte</option>
                     <option value="today">Solo oggi</option>
@@ -320,6 +335,137 @@
                   </select>
                 </div>
                 <div id="focusHistoryList" style="max-height:260px; overflow-y:auto;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ===================================================================
+           VIEW 2B: OBSIDIAN NOTES, SNIPPETS & ADVANCED POMODORO SETUP
+           =================================================================== -->
+      <section class="hub-view" id="viewObsidian">
+        <div class="obs-view">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div>
+              <div class="view-heading" data-i18n="obs.title">📓 Obsidian Notes, Snippets & Setup</div>
+              <div style="font-size:12px; color:var(--muted);" data-i18n="obs.subtitle">Quick Capture (Win+Alt+I) • Daily Logger (Ctrl+Alt+J) • Study Note (Ctrl+Alt+N) • Pomodoro Export Config</div>
+            </div>
+            <button class="btn btn-sm" id="btnObsRefreshSnips" data-i18n="common.refresh">🔄 Aggiorna</button>
+          </div>
+
+          <div class="obs-grid-2">
+            <!-- Left: Quick Capture + Daily Logger + Study Note -->
+            <div style="display:flex; flex-direction:column; gap:14px;">
+              <div class="dev-panel">
+                <div class="dev-panel-head">
+                  <div class="dev-panel-title" data-i18n="obs.captureTitle">📥 Quick Capture → Inbox.md</div>
+                  <span class="pill">Win+Alt+I</span>
+                </div>
+                <textarea class="textarea" id="obsCapText" style="min-height:66px;" placeholder="Write a quick note, idea, or link..."></textarea>
+                <div style="display:flex; gap:8px;">
+                  <input type="text" class="input" id="obsCapTags" style="flex:1;" autocomplete="off" placeholder="#tags (optional, e.g. dev, idea)" />
+                  <button class="btn btn-primary btn-sm" id="btnObsCaptureSend" data-i18n="obs.sendInbox">📥 Save to Inbox</button>
+                </div>
+              </div>
+
+              <div class="dev-panel">
+                <div class="dev-panel-head">
+                  <div class="dev-panel-title" data-i18n="obs.dailyTitle">📓 Daily Work / Study Logger</div>
+                  <span class="pill">Ctrl+Alt+J</span>
+                </div>
+                <div style="display:flex; gap:8px;">
+                  <select class="select" id="obsDailyCat" style="width:152px;">
+                    <option value="Work/Study">💻 Work/Study</option>
+                    <option value="Dev">⚡ Dev</option>
+                    <option value="Reading">📚 Reading</option>
+                    <option value="Personal">✨ Personal</option>
+                  </select>
+                  <input type="text" class="input" id="obsDailyText" style="flex:1;" autocomplete="off" placeholder="What did you accomplish?" />
+                  <button class="btn btn-primary btn-sm" id="btnObsDailySend" data-i18n="obs.appendLog">➕ Log</button>
+                </div>
+              </div>
+
+              <div class="dev-panel">
+                <div class="dev-panel-head">
+                  <div class="dev-panel-title" data-i18n="obs.studyTitle">📚 Create New Study Note</div>
+                  <span class="pill">Ctrl+Alt+N</span>
+                </div>
+                <input type="text" class="input" id="obsStudyTopic" autocomplete="off" placeholder="Topic title (e.g. TypeScript Generics, React Hooks)" />
+                <textarea class="textarea" id="obsStudyBody" style="min-height:60px;" placeholder="Optional initial notes..."></textarea>
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+                    <input type="checkbox" id="obsStudyOpen" checked /> <span data-i18n="obs.openAfter">Open in Obsidian after creating</span>
+                  </label>
+                  <button class="btn btn-primary btn-sm" id="btnObsStudyCreate" data-i18n="obs.createNote">📝 Create Note</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Advanced Obsidian & Pomodoro Export Setup + Snippet Library -->
+            <div style="display:flex; flex-direction:column; gap:14px;">
+              <div class="dev-panel">
+                <div class="dev-panel-head">
+                  <div class="dev-panel-title" data-i18n="obs.advSetup">⚙️ Obsidian & Pomodoro Setup</div>
+                  <button class="btn btn-sm" id="btnObsDetectAdv" data-i18n="set.obsDetect">🔍 Auto-Detect Vault</button>
+                </div>
+                <div class="field-row">
+                  <div class="field" style="margin:0;"><label data-i18n="set.obsVault">Vault Name</label><input type="text" class="input" id="obsAdvVault" autocomplete="off" /></div>
+                  <div class="field" style="margin:0;"><label data-i18n="set.obsRoot">Vault Root Path</label><input type="text" class="input" id="obsAdvRoot" autocomplete="off" /></div>
+                </div>
+                <div class="field-row">
+                  <div class="field" style="margin:0;"><label data-i18n="set.obsInbox">Inbox Folder</label><input type="text" class="input" id="obsAdvInbox" autocomplete="off" /></div>
+                  <div class="field" style="margin:0;"><label data-i18n="set.obsJournal">Daily Journal Folder</label><input type="text" class="input" id="obsAdvJournal" autocomplete="off" /></div>
+                </div>
+                <div class="field-row">
+                  <div class="field" style="margin:0;"><label data-i18n="obs.studyFolder">Study Folder (rel or full path)</label><input type="text" class="input" id="obsAdvStudy" autocomplete="off" placeholder="02 - Study or C:\..." /></div>
+                  <div class="field" style="margin:0;"><label data-i18n="obs.snipsFile">Snippets File (rel or full path)</label><input type="text" class="input" id="obsAdvSnips" autocomplete="off" placeholder="03 - Resources\Snippets.md" /></div>
+                </div>
+                <div class="field-row">
+                  <div class="field" style="margin:0;"><label data-i18n="obs.focusFile">Focus Log File / Path</label><input type="text" class="input" id="obsAdvFocusFile" autocomplete="off" placeholder="Focus_Tracker_Log.md" /></div>
+                  <div class="field" style="margin:0;">
+                    <label data-i18n="obs.focusFmt">Export Format</label>
+                    <select class="select" id="obsAdvFocusFmt">
+                      <option value="bullet">• Bullet List</option>
+                      <option value="table">📊 Markdown Table</option>
+                      <option value="checklist">☑️ Task Checklist (- [x])</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field-row">
+                  <div class="field" style="margin:0;">
+                    <label data-i18n="obs.focusTarget">⏱️ Save Pomodoro / Focus Logs To</label>
+                    <select class="select" id="obsAdvFocusTarget">
+                      <option value="journal">📓 Daily Journal (YYYY-MM-DD.md)</option>
+                      <option value="inbox">📥 Inbox (Focus_Tracker_Log.md)</option>
+                      <option value="dedicated">📄 Dedicated File (Vault Root)</option>
+                    </select>
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label data-i18n="obs.focusHeading">Section Heading</label>
+                    <input type="text" class="input" id="obsAdvFocusHeading" autocomplete="off" placeholder="## ⏱️ Focus Log" />
+                  </div>
+                </div>
+                <div style="display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:10px; padding-top:4px; border-top:1px solid var(--border);">
+                  <div style="display:flex; flex-direction:column; gap:6px;">
+                    <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+                      <input type="checkbox" id="obsAdvFocusAuto" /> <span data-i18n="obs.focusAuto">Auto-export completed Pomodoro sessions</span>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+                      <input type="checkbox" id="obsAdvFocusNotes" checked /> <span data-i18n="obs.focusNotes">Include task & session notes</span>
+                    </label>
+                  </div>
+                  <button class="btn btn-primary btn-sm" id="btnObsSaveAdv" data-i18n="set.saveAll">💾 Save Settings</button>
+                </div>
+              </div>
+
+              <div class="dev-panel">
+                <div class="dev-panel-head">
+                  <div class="dev-panel-title" data-i18n="obs.snipsTitle">📋 Snippet Library (Snippets.md)</div>
+                  <input type="text" class="input" id="obsSnipSearch" style="width:180px; padding:4px 8px; font-size:12px;" autocomplete="off" placeholder="🔍 Filter snippets..." />
+                </div>
+                <div id="obsSnipsList" style="max-height:220px; overflow-y:auto;"></div>
               </div>
             </div>
           </div>
@@ -443,19 +589,18 @@
       </section>
 
       <!-- ===================================================================
-           VIEW 4: MULTI-DEVICE, SERVICES & CLOUD BACKUP MONITOR (Alt+Shift+D)
+           VIEW 4: MULTI-DEVICE & SERVICES MONITOR (Alt+Shift+D)
            =================================================================== -->
       <section class="hub-view" id="viewDev">
         <div class="dev-shell">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
             <div>
-              <div class="view-heading" data-i18n="dev.title">🖥️ Dispositivi, Servizi & Backup</div>
-              <div style="font-size:12px; color:var(--muted);" data-i18n="dev.subtitle">Monitora dispositivi (Android, Linux, Windows, Router) • Porte Dev Locali • Backup Locale & Cloud (rclone)</div>
+              <div class="view-heading" data-i18n="dev.title">🖥️ Dispositivi & Servizi</div>
+              <div style="font-size:12px; color:var(--muted);" data-i18n="dev.subtitle">Monitora dispositivi (Android, Linux, Windows, Router) • Servizi Self-Hosted • Porte Dev Locali</div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button class="btn btn-primary btn-sm" id="btnAddDeviceTop" data-i18n="dev.addDevice">＋ Aggiungi Dispositivo</button>
               <button class="btn btn-sm" id="btnDevRefreshAll" data-i18n="dev.refreshAll">🔄 Aggiorna Tutto</button>
-              <button class="btn btn-sm" id="btnBackupNowTop" data-i18n="dev.backupNow">💾 Backup Ora</button>
             </div>
           </div>
 
@@ -496,89 +641,6 @@
             </div>
           </div>
 
-          <!-- UNIVERSAL BACKUP & CLOUD SYNC (RCLONE — USER CREDENTIALS ONLY) -->
-          <div class="dev-panel">
-            <div class="dev-panel-head">
-              <div class="dev-panel-title" data-i18n="dev.backupTitle">💾 Backup Suite & Cloud Sync (rclone)</div>
-              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-                <span class="pill" id="lblDriveStatus">☁️ Cloud: ...</span>
-                <span class="pill" id="lblLastBackup">...</span>
-                <button class="btn btn-ghost btn-sm" id="btnBackupGuide" data-i18n="dev.backupGuide">📖 Guida Cloud / rclone</button>
-                <button class="btn btn-primary btn-sm" id="btnBackupNow" data-i18n="dev.backupNow">💾 Backup Ora</button>
-                <button class="btn btn-sm" id="btnSyncDriveNow">☁️ Sync</button>
-                <button class="btn btn-sm" id="btnOpenBackupDir">📂</button>
-                <button class="btn btn-sm" id="btnOpenBackupDrive" title="Open Cloud Folder">🌐</button>
-              </div>
-            </div>
-
-            <div class="backup-grid">
-              <div style="display:flex; flex-direction:column; gap:10px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; background:var(--surface-2); padding:10px 12px; border-radius:10px; border:1px solid var(--border);">
-                  <div>
-                    <div style="font-weight:600; font-size:13px;" data-i18n="dev.autoBackup">Backup Automatico Periodico</div>
-                    <div style="font-size:11.5px; color:var(--muted);" data-i18n="dev.autoBackupSub">Crea uno .zip della suite e sincronizza opzionalmente su Cloud via rclone</div>
-                  </div>
-                  <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
-                    <input type="checkbox" id="chkBackupEnabled" checked /> <span data-i18n="dev.active">Attivo</span>
-                  </label>
-                </div>
-
-                <div class="field-row">
-                  <div class="field" style="margin:0;">
-                    <label data-i18n="dev.frequency">Frequenza</label>
-                    <select class="select" id="selBackupInterval">
-                      <option value="12">12h</option>
-                      <option value="24" selected>24h (Daily)</option>
-                      <option value="72">3 days</option>
-                      <option value="168">7 days (Weekly)</option>
-                    </select>
-                  </div>
-                  <div class="field" style="margin:0;">
-                    <label data-i18n="dev.rotation">Rotazione (mantieni ultimi N)</label>
-                    <input type="number" min="1" max="100" class="input" id="inpBackupKeep" value="10" />
-                  </div>
-                </div>
-
-                <div class="field" style="margin:0;">
-                  <label data-i18n="dev.localDir">Cartella Locale Backup</label>
-                  <input type="text" class="input" id="inpBackupDir" autocomplete="off" />
-                </div>
-
-                <div class="field-row" style="align-items:end;">
-                  <div class="field" style="margin:0;">
-                    <label data-i18n="dev.cloudRemote">☁️ Remote Cloud (rclone — es. gdrive:Backup/AHK-Suite)</label>
-                    <input type="text" class="input" id="inpBackupRemote" autocomplete="off" placeholder="gdrive:Backup/AHK-Suite" />
-                  </div>
-                  <div style="display:flex; align-items:center; justify-content:space-between; height:34px; padding:0 8px; background:var(--surface-2); border-radius:8px; border:1px solid var(--border);">
-                    <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
-                      <input type="checkbox" id="chkBackupDrive" /> <span data-i18n="dev.autoSync">Auto-Sync Cloud</span>
-                    </label>
-                  </div>
-                </div>
-
-                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <button class="btn btn-sm" id="btnTestRcloneRemote" data-i18n="dev.testRemote">🧪 Test Remote</button>
-                  <button class="btn btn-sm" id="btnRunRcloneConfig" data-i18n="dev.rcloneConfig">⚙️ rclone config</button>
-                  <span style="font-size:11.5px; color:var(--muted);" id="lblRcloneDetected"></span>
-                </div>
-
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                  <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer; color:var(--text-2);">
-                    <input type="checkbox" id="chkBackupPrivate" checked /> <span data-i18n="dev.includePrivate">Includi private\Personal.ahk</span>
-                  </label>
-                  <button class="btn btn-primary btn-sm" id="btnSaveBackupCfg" data-i18n="dev.saveBackupCfg">💾 Salva Impostazioni</button>
-                </div>
-              </div>
-
-              <div>
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-                  <span style="font-size:12px; font-weight:600; color:var(--text-2);" data-i18n="dev.archives">📦 Archivi Backup (Locale & Cloud)</span>
-                  <button class="btn btn-ghost btn-sm" id="btnRefreshBackups" style="padding:2px 7px;">🔄</button>
-                </div>
-                <div id="backupFilesList" style="max-height:265px; overflow-y:auto;"></div>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -594,11 +656,11 @@
             </div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <div class="segmented" id="shellSubSwitch">
-                <button data-shsub="ps" class="active">⚡ PowerShell $PROFILE</button>
-                <button data-shsub="ssh">🔑 SSH Config</button>
-                <button data-shsub="presets">✨ Comandi Consigliati</button>
+                <button data-shsub="ps" class="active" data-i18n="shell.subPs">⚡ PowerShell $PROFILE</button>
+                <button data-shsub="ssh" data-i18n="shell.subSsh">🔑 SSH Config</button>
+                <button data-shsub="presets" data-i18n="shell.subPresets">✨ Comandi Consigliati</button>
               </div>
-              <button class="btn btn-sm" id="btnShellRefresh">🔄 Ricarica</button>
+              <button class="btn btn-sm" id="btnShellRefresh" data-i18n="shell.refresh">🔄 Ricarica</button>
             </div>
           </div>
 
@@ -606,14 +668,14 @@
           <div id="shellPanePs" style="display:flex; flex-direction:column; gap:14px;">
             <div class="dev-panel">
               <div class="dev-panel-head">
-                <div class="dev-panel-title">⚡ Funzioni & Script di Sistema ($PROFILE)</div>
+                <div class="dev-panel-title" data-i18n="shell.psHead">⚡ Funzioni & Script di Sistema ($PROFILE)</div>
                 <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
                   <select class="select" id="selPsEdition" style="width:190px; padding:5px 8px; font-size:12px;"></select>
                   <div class="segmented" id="psModeSwitch">
-                    <button data-psmode="cards" class="active">🧩 Schede</button>
-                    <button data-psmode="raw">📝 File Completo</button>
+                    <button data-psmode="cards" class="active" data-i18n="shell.cards">🧩 Schede</button>
+                    <button data-psmode="raw" data-i18n="shell.raw">📝 File Completo</button>
                   </div>
-                  <button class="btn btn-primary btn-sm" id="btnAddPsFunc">＋ Nuova Funzione</button>
+                  <button class="btn btn-primary btn-sm" id="btnAddPsFunc" data-i18n="shell.newFunc">＋ Nuova Funzione</button>
                 </div>
               </div>
 
@@ -632,8 +694,10 @@
               <div class="shell-info-banner">
                 <strong style="color:var(--text);" data-i18n="shell.sectionGuideTitle">💡 Come funzionano le sezioni nel tuo $PROFILE</strong>
                 <div data-i18n-html="shell.sectionGuideBody">Le funzioni del tuo file <code>$PROFILE</code> vengono raggruppate automaticamente leggendo i commenti che iniziano con <code>## Nome Sezione</code> (es. <code>## Git</code>, <code>## Servers</code>, <code>## Dev</code>). <b>È totalmente opzionale:</b> se il tuo profilo non usa commenti <code>##</code>, tutte le funzioni compariranno normalmente sotto <code>Generale</code>.</div>
-              </div>
-
+              </div>
+
+
+
               <div class="shell-warn-banner" id="psDoubleIexBanner">
                 <span>⚠️ Rilevato un doppio <code>| Invoke-Expression | Invoke-Expression</code> nella riga di Oh My Posh (può rallentare l'avvio del terminale).</span>
                 <button class="btn btn-sm" id="btnFixDoubleIex">✨ Correggi in 1 click</button>
@@ -669,7 +733,7 @@
                     <button data-sshmode="cards" class="active">🧩 Host</button>
                     <button data-sshmode="raw">📝 File Completo</button>
                   </div>
-                  <button class="btn btn-primary btn-sm" id="btnAddSshHost">＋ Nuovo Host</button>
+                  <button class="btn btn-primary btn-sm" id="btnAddSshHost" data-i18n="shell.newHost">＋ Nuovo Host</button>
                 </div>
               </div>
 
@@ -701,7 +765,7 @@
           <div id="shellPanePresets" style="display:none; flex-direction:column; gap:14px;">
             <div class="dev-panel">
               <div class="dev-panel-head">
-                <div class="dev-panel-title">✨ Libreria Comandi PowerShell Consigliati</div>
+                <div class="dev-panel-title" data-i18n="shell.presetsHead">✨ Libreria Comandi PowerShell Universali</div>
                 <span style="font-size:12px; color:var(--muted);">Aggiungi al tuo <code>$PROFILE</code> con 1 click (puoi personalizzarli dopo)</span>
               </div>
               <div class="preset-grid" id="psPresetsGrid"></div>
@@ -717,13 +781,14 @@
         <div class="pc-view">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
             <div>
-              <div class="view-heading">🔋 PC & Battery Health</div>
-              <div style="font-size:12px; color:var(--muted);">Battery Report • Sleep Study • Calibrazione Batteria • Risorse & Diagnostica Windows (Alt+Shift+H)</div>
+              <div class="view-heading" data-i18n="pc.title">🔋 PC, Processi, Dischi & Batteria</div>
+              <div style="font-size:12px; color:var(--muted);" data-i18n="pc.subtitle">Salute Batteria • Gestione Processi • Pulizia & Ottimizzazione Dischi • Partizioni & Diagnostica (Alt+Shift+H)</div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-sm" id="btnPcRefresh">🔄 Aggiorna</button>
+              <button class="btn btn-sm" id="btnPcRefresh" data-i18n="pc.refresh">🔄 Aggiorna</button>
               <button class="btn btn-primary btn-sm" id="btnPcGenBatteryTop">📊 Battery Report</button>
-              <button class="btn btn-sm" id="btnPcGenSleepTop" title="Richiede conferma UAC Amministratore">🌙 Sleep Study</button>
+              <button class="btn btn-sm" id="btnPcGenSleepTop" title="Requires UAC Admin">🌙 Sleep Study</button>
+              <button class="btn btn-sm" id="btnPcGenEnergyTop" title="powercfg /energy (60s • UAC Admin)">⚡ Energy Report</button>
             </div>
           </div>
 
@@ -732,7 +797,7 @@
             <!-- Left: Live Battery & Capacity Health -->
             <div class="bat-hero-card">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                <strong style="font-size:14.5px;">🔋 Stato & Salute Batteria</strong>
+                <strong style="font-size:14.5px;" data-i18n="pc.batStatus">🔋 Stato & Salute Batteria</strong>
                 <span class="pill" id="pcBatStatusPill">Rilevamento...</span>
               </div>
 
@@ -788,8 +853,8 @@
             <!-- Right: Calibration Tracker + Windows Powercfg Reports -->
             <div class="dev-panel">
               <div class="dev-panel-head">
-                <div class="dev-panel-title">🎯 Calibrazione Batteria & Report Windows</div>
-                <button class="btn btn-ghost btn-sm" id="btnCalibGuide">📖 Guida Calibrazione</button>
+                <div class="dev-panel-title" data-i18n="pc.calibTitle">🎯 Calibrazione Batteria & Report Windows</div>
+                <button class="btn btn-ghost btn-sm" id="btnCalibGuide" data-i18n="pc.calibGuide">📖 Guida Calibrazione</button>
               </div>
 
               <!-- Calibration Status Box -->
@@ -804,8 +869,8 @@
 
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                   <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button class="btn btn-primary btn-sm" id="btnCalibToday">✅ Fatta Oggi</button>
-                    <button class="btn btn-sm" id="btnCalibCustom">📅 Registra Data / Nota</button>
+                    <button class="btn btn-primary btn-sm" id="btnCalibToday" data-i18n="pc.calibDoneToday">✅ Fatta Oggi</button>
+                    <button class="btn btn-sm" id="btnCalibCustom" data-i18n="pc.calibCustom">📅 Registra Data / Nota</button>
                   </div>
                   <div style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-2);">
                     <span>Promemoria:</span>
@@ -850,7 +915,7 @@
 
                 <div class="report-row">
                   <div style="min-width:0;">
-                    <div style="font-weight:600; font-size:13px;">⚡ Energy Efficiency (15s) <span class="pill" style="font-size:10px;">UAC Admin</span></div>
+                    <div style="font-weight:600; font-size:13px;">⚡ Energy Report (60s) <span class="pill" style="font-size:10px;">UAC Admin</span></div>
                     <div style="font-size:11px; color:var(--muted);" id="lblRepEnergy">Desktop\energy-report.html • non generato</div>
                   </div>
                   <div style="display:flex; gap:6px;">
@@ -902,11 +967,11 @@
             <!-- Right: Power Plan Switcher + Useful PC Quick Tools -->
             <div class="dev-panel">
               <div class="dev-panel-head">
-                <div class="dev-panel-title">🛠️ Piano Energetico & Strumenti PC</div>
+                <div class="dev-panel-title" data-i18n="pc.powerTools">🛠️ Piano Energetico & Diagnostica Rapida</div>
               </div>
 
               <div class="field" style="margin:0;">
-                <label>⚡ Piano Energetico Windows Attivo</label>
+                <label data-i18n="pc.powerPlanLbl">⚡ Piano Energetico Windows Attivo</label>
                 <div style="display:flex; gap:8px;">
                   <select class="select" id="selPcPowerPlan" style="flex:1;"></select>
                   <button class="btn btn-primary btn-sm" id="btnApplyPowerPlan">Applica</button>
@@ -914,7 +979,7 @@
               </div>
 
               <div>
-                <div style="font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:8px;">🧰 Diagnostica & Scorciatoie Sistema</div>
+                <div style="font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:8px;" data-i18n="pc.diagTitle">🧰 Diagnostica & Impostazioni Sistema</div>
                 <div class="pc-tools-grid">
                   <button class="btn btn-sm" data-pctool="wake_diag" title="Controlla lastwake, waketimers e dispositivi che svegliano il PC">🔍 Chi ha svegliato il PC?</button>
                   <button class="btn btn-sm" data-pctool="flushdns">🧹 Svuota Cache DNS</button>
@@ -928,8 +993,49 @@
               </div>
             </div>
           </div>
+
+          <!-- ROW 3: LIVE PROCESS MANAGER + CLEANUP, DISK OPTIMIZATION & PARTITIONS (v4.0.0) -->
+          <div class="pc-grid-2">
+            <!-- Left: Live Process Manager -->
+            <div class="dev-panel">
+              <div class="dev-panel-head">
+                <div class="dev-panel-title" data-i18n="pc.procTitle">📈 Gestione Processi Live</div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <button class="btn btn-sm" data-pctool="open_taskmgr" data-i18n="pc.openTaskMgr" title="Ctrl+Win+P">📈 Gestione Attività</button>
+                  <button class="btn btn-ghost btn-sm" id="btnRefreshProcs">🔄</button>
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <input type="text" class="input" id="pcProcSearch" autocomplete="off" style="flex:1; min-width:150px;" data-i18n-ph="pc.procSearchPh" placeholder="🔍 Filtra processo o finestra..." />
+                <select class="select" id="pcProcSort" style="width:128px;">
+                  <option value="mem">RAM (↓)</option>
+                  <option value="cpu">CPU (↓)</option>
+                  <option value="name">Name (A-Z)</option>
+                </select>
+              </div>
+              <div class="proc-list-wrap" id="pcProcsList"></div>
+            </div>
+
+            <!-- Right: Cleanup, Disk Optimization & System Partitions -->
+            <div class="dev-panel">
+              <div class="dev-panel-head">
+                <div class="dev-panel-title" data-i18n="pc.cleanupTitle">🧹 Pulizia PC, Ottimizzazione Dischi & Partizioni</div>
+              </div>
+              <div style="font-size:12px; color:var(--muted);" data-i18n="pc.cleanupHint">Scorciatoia globale menu manutenzione: Ctrl+Win+M</div>
+              <div class="cleanup-grid">
+                <button class="btn btn-primary btn-sm" data-pctool="clean_temp" data-i18n="pc.btnCleanTemp">🧹 Pulisci %TEMP% (1-click)</button>
+                <button class="btn btn-sm" data-pctool="empty_recycle" data-i18n="pc.btnRecycle">🗑️ Svuota Cestino</button>
+                <button class="btn btn-sm" data-pctool="open_cleanmgr" data-i18n="pc.btnCleanMgr">🧼 Pulizia Disco (Ctrl+Win+X)</button>
+                <button class="btn btn-sm" data-pctool="open_defrag" data-i18n="pc.btnDefrag">⚡ Ottimizza Dischi / TRIM (Ctrl+Win+U)</button>
+                <button class="btn btn-sm" data-pctool="open_diskmgmt" data-i18n="pc.btnDiskMgmt">💽 Partizioni & Dischi (Ctrl+Win+D)</button>
+                <button class="btn btn-sm" data-pctool="open_storage" data-i18n="pc.btnStorageSense">💾 Archiviazione Windows</button>
+                <button class="btn btn-sm" data-pctool="run_sfc_dism" data-i18n="pc.btnSfcDism" style="grid-column:1/-1;">🛠️ Ripara Sistema (DISM + SFC)</button>
+              </div>
+            </div>
+          </div>
         </div>
-      </section>
+      </section>
+
 
       <!-- ===================================================================
            VIEW 7: SETTINGS, CONFIGURATION & ABOUT (Alt+Shift+C)
@@ -938,8 +1044,8 @@
         <div class="settings-view">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
             <div>
-              <div class="view-heading" data-i18n="set.title">⚙️ Impostazioni, Configurazione & Info</div>
-              <div style="font-size:12px; color:var(--muted);" data-i18n="set.subtitle">Personalizza lingua, integrazione Obsidian, Media Server, dipendenze di sistema e crediti progetto (Alt+Shift+C)</div>
+              <div class="view-heading" data-i18n="set.title">⚙️ Impostazioni, Backup & Info</div>
+              <div style="font-size:12px; color:var(--muted);" data-i18n="set.subtitle">Lingua, Tema, Obsidian, Backup Suite & Cloud Sync (rclone), dipendenze e crediti (Alt+Shift+C)</div>
             </div>
             <button class="btn btn-primary btn-sm" id="btnSaveAppSettingsTop" data-i18n="set.saveAll">💾 Salva Impostazioni</button>
           </div>
@@ -961,9 +1067,17 @@
                   </select>
                 </div>
                 <div class="field" style="margin:0;">
-                  <label data-i18n="set.mediaSrvName">Nome Server Media (es. Jellyfin, Plex, Emby)</label>
-                  <input type="text" class="input" id="setMediaSrvName" autocomplete="off" placeholder="Jellyfin" />
+                  <label data-i18n="set.themeLbl">Tema Interfaccia (WebUI + Popup AHK)</label>
+                  <select class="select" id="setThemeSel">
+                    <option value="dark" data-i18n="set.themeDark">🌙 Scuro (Dark Obsidian — Default)</option>
+                    <option value="light" data-i18n="set.themeLight">☀️ Chiaro (Light Modern)</option>
+                  </select>
                 </div>
+              </div>
+
+              <div class="field" style="margin:0;">
+                <label data-i18n="set.mediaSrvName">Nome Server Media (es. Jellyfin, Plex, Emby)</label>
+                <input type="text" class="input" id="setMediaSrvName" autocomplete="off" placeholder="Jellyfin" />
               </div>
 
               <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px; background:var(--surface-2); padding:9px 12px; border-radius:9px; border:1px solid var(--border);">
@@ -1023,7 +1137,7 @@
                     <img src="/icon-hub.png" alt="Hub" style="width:38px; height:38px; border-radius:10px;" />
                     <div>
                       <div style="font-size:16px; font-weight:700;" data-i18n="set.aboutTitle">⚡ Informazioni sul Progetto & Crediti</div>
-                      <div style="font-size:12px; color:var(--text-2);">AHK Command Hub <span class="pill pill-accent" id="lblHubVersion">v4.0</span></div>
+                      <div style="font-size:12px; color:var(--text-2);">InfaHub-AHK <span class="pill pill-accent" id="lblHubVersion">v4.0.0</span></div>
                     </div>
                   </div>
                   <span class="pill pill-low">MIT Open Source</span>
@@ -1056,11 +1170,115 @@
               </div>
             </div>
           </div>
+
+          <!-- UNIVERSAL BACKUP & CLOUD SYNC (RCLONE — USER CREDENTIALS ONLY) -->
+          <div class="dev-panel">
+            <div class="dev-panel-head">
+              <div class="dev-panel-title" data-i18n="dev.backupTitle">💾 Backup Suite & Cloud Sync (rclone)</div>
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                <span class="pill" id="lblDriveStatus">☁️ Cloud: ...</span>
+                <span class="pill" id="lblLastBackup">...</span>
+                <button class="btn btn-ghost btn-sm" id="btnBackupGuide" data-i18n="dev.backupGuide">📖 Guida Cloud / rclone</button>
+                <button class="btn btn-primary btn-sm" id="btnBackupNow" data-i18n="dev.backupNow">💾 Backup Ora</button>
+                <button class="btn btn-sm" id="btnSyncDriveNow">☁️ Sync</button>
+                <button class="btn btn-sm" id="btnOpenBackupDir">📂</button>
+                <button class="btn btn-sm" id="btnOpenBackupDrive" title="Open Cloud Folder">🌐</button>
+              </div>
+            </div>
+
+            <div class="backup-grid">
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; background:var(--surface-2); padding:10px 12px; border-radius:10px; border:1px solid var(--border);">
+                  <div>
+                    <div style="font-weight:600; font-size:13px;" data-i18n="dev.autoBackup">Backup Automatico Periodico</div>
+                    <div style="font-size:11.5px; color:var(--muted);" data-i18n="dev.autoBackupSub">Crea uno .zip della suite e sincronizza opzionalmente su Cloud via rclone</div>
+                  </div>
+                  <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
+                    <input type="checkbox" id="chkBackupEnabled" checked /> <span data-i18n="dev.active">Attivo</span>
+                  </label>
+                </div>
+
+                <div class="field-row">
+                  <div class="field" style="margin:0;">
+                    <label data-i18n="dev.frequency">Frequenza</label>
+                    <select class="select" id="selBackupInterval">
+                      <option value="12">12h</option>
+                      <option value="24" selected>24h (Daily)</option>
+                      <option value="72">3 days</option>
+                      <option value="168">7 days (Weekly)</option>
+                    </select>
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label data-i18n="dev.rotation">Rotazione (mantieni ultimi N)</label>
+                    <input type="number" min="1" max="100" class="input" id="inpBackupKeep" value="10" />
+                  </div>
+                </div>
+
+                <div class="field-row">
+                  <div class="field" style="margin:0;">
+                    <label data-i18n="dev.filePrefix">Nome File Backup (Prefisso)</label>
+                    <input type="text" class="input" id="inpBackupPrefix" autocomplete="off" value="InfaHub-AHK_backup" placeholder="InfaHub-AHK_backup" />
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label data-i18n="dev.dateFormat">Formato Data nel Nome File</label>
+                    <select class="select" id="selBackupDateFmt">
+                      <option value="YYYY-MM-DD_HH-mm-ss">YYYY-MM-DD_HH-mm-ss</option>
+                      <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                      <option value="DD-MM-YYYY_HH-mm">DD-MM-YYYY_HH-mm</option>
+                      <option value="YYYYMMDD_HHmmss">YYYYMMDD_HHmmss</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="font-size:11.5px; color:var(--muted);">📦 <span data-i18n="dev.filePreview">Anteprima file:</span> <code id="lblBackupPreview">InfaHub-AHK_backup_2026-12-11_10-00-00.zip</code></div>
+
+                <div class="field" style="margin:0;">
+                  <label data-i18n="dev.localDir">Cartella Locale Backup</label>
+                  <input type="text" class="input" id="inpBackupDir" autocomplete="off" />
+                </div>
+
+                <div class="field-row" style="align-items:end;">
+                  <div class="field" style="margin:0;">
+                    <label data-i18n="dev.cloudRemote">☁️ Remote Cloud (rclone — es. gdrive:Backup/InfaHub-AHK)</label>
+                    <input type="text" class="input" id="inpBackupRemote" autocomplete="off" placeholder="gdrive:Backup/InfaHub-AHK" />
+                  </div>
+                  <div style="display:flex; align-items:center; justify-content:space-between; height:34px; padding:0 8px; background:var(--surface-2); border-radius:8px; border:1px solid var(--border);">
+                    <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
+                      <input type="checkbox" id="chkBackupDrive" /> <span data-i18n="dev.autoSync">Auto-Sync Cloud</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <button class="btn btn-sm" id="btnTestRcloneRemote" data-i18n="dev.testRemote">🧪 Test Remote</button>
+                  <button class="btn btn-sm" id="btnRunRcloneConfig" data-i18n="dev.rcloneConfig">⚙️ rclone config</button>
+                  <span style="font-size:11.5px; color:var(--muted);" id="lblRcloneDetected"></span>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                  <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer; color:var(--text-2);">
+                    <input type="checkbox" id="chkBackupPrivate" checked /> <span data-i18n="dev.includePrivate">Includi private\Personal.ahk</span>
+                  </label>
+                  <button class="btn btn-primary btn-sm" id="btnSaveBackupCfg" data-i18n="dev.saveBackupCfg">💾 Salva Impostazioni</button>
+                </div>
+              </div>
+
+              <div>
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                  <span style="font-size:12px; font-weight:600; color:var(--text-2);" data-i18n="dev.archives">📦 Archivi Backup (Locale & Cloud)</span>
+                  <button class="btn btn-ghost btn-sm" id="btnRefreshBackups" style="padding:2px 7px;">🔄</button>
+                </div>
+                <div id="backupFilesList" style="max-height:265px; overflow-y:auto;"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
-    </div>
-  </div>
-
+    </div>
+
+  </div>
+
+
+
   <!-- SLIDE-OVER TASK DETAIL DRAWER -->
   <div class="drawer-backdrop" id="taskDrawerBackdrop">
     <div class="drawer">
@@ -1745,8 +1963,52 @@
     </div>
   </div>
 
+
+  <!-- MODAL: CREATE NEW .AHK SCRIPT INSIDE FOLDER (AUTO-IMPORTED IN Main.ahk) -->
+  <div class="modal-backdrop" id="ogNewScriptModal">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header">
+        <div class="modal-title" data-i18n="og.newScriptTitle">＋ New .ahk Script Module</div>
+        <button class="btn btn-ghost btn-icon" data-close="ogNewScriptModal">✕</button>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label data-i18n="og.nsFolder">Target Folder (Core excluded)</label>
+          <select class="select" id="nsFolderSel"></select>
+        </div>
+        <div class="field">
+          <label data-i18n="og.nsNewFolder">Or New Folder (optional)</label>
+          <input type="text" class="input" id="nsNewFolderIn" autocomplete="off" placeholder="e.g. custom" />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label data-i18n="og.nsFileName">Script Filename (.ahk)</label>
+          <input type="text" class="input" id="nsFileNameIn" autocomplete="off" placeholder="e.g. MyShortcuts.ahk" />
+        </div>
+        <div class="field">
+          <label data-i18n="og.nsGroup">Initial ; GROUP: Name</label>
+          <input type="text" class="input" id="nsGroupIn" autocomplete="off" placeholder="e.g. My Shortcuts" />
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px; background:var(--surface-2); padding:9px 11px; border-radius:9px; border:1px solid var(--border);">
+        <label style="display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer;">
+          <input type="checkbox" id="nsAutoIncludeChk" checked /> <span data-i18n="og.nsAutoInc">Auto-add #Include in Main.ahk & reload suite</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer;">
+          <input type="checkbox" id="nsOpenCodeChk" checked /> <span data-i18n="og.nsOpenCode">Open immediately in VS Code</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="ogNewScriptModal" data-i18n="common.cancel">Cancel</button>
+        <button class="btn btn-primary" id="btnOgCreateScriptSave" data-i18n="og.nsCreate">✨ Create & Import</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
-  <script src="/i18n.js"></script>
+  <script src="/i18n.js"></script>
+
   <script src="/hub.js"></script>
 </body>
 </html>

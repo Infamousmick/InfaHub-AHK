@@ -4,13 +4,13 @@
 
 #HotIf WinActive("ahk_exe Code.exe")
 
-; GROUP: Solo VS Code
-^!l:: ; Commenta rapidamente i "console.log" nella selezione
+; GROUP: VS Code
+^!l:: ; Quickly comment out "console.log" calls in selection
 {
     TransformSelection((txt) => StrReplace(txt, "console.log", "// console.log"))
 }
 
-; GROUP: Solo VS Code
+; GROUP: VS Code
 ^+r:: ; React Component Generator (JS / TypeScript .tsx)
 {
     RCGui := Gui("+AlwaysOnTop -MinimizeBox", "React Component Builder")
@@ -18,16 +18,17 @@
     RCGui.SetFont("s9", "Segoe UI")
     RCGui.OnEvent("Escape", (*) => RCGui.Destroy())
 
-    RCGui.Add("Text", , "Nome Componente:")
+    RCGui.Add("Text", , L("Nome Componente:", "Component Name:"))
     InpNome := RCGui.Add("Edit", "w260 vCompName", "MyComponent")
 
     ChkTS := RCGui.Add("Checkbox", "xm y+10 Checked", "TypeScript (.tsx + interface Props)")
-    ChkState := RCGui.Add("Checkbox", "xm y+6", "Includi useState")
-    ChkEffect := RCGui.Add("Checkbox", "xm y+6", "Includi useEffect")
-    ChkCSS := RCGui.Add("Checkbox", "xm y+6", "Importa CSS Module")
+    ChkState := RCGui.Add("Checkbox", "xm y+6", L("Includi useState", "Include useState"))
+    ChkEffect := RCGui.Add("Checkbox", "xm y+6", L("Includi useEffect", "Include useEffect"))
+    ChkCSS := RCGui.Add("Checkbox", "xm y+6", L("Importa CSS Module", "Import CSS Module"))
 
-    BtnGen := RCGui.Add("Button", "xm y+14 w260 h35 Default", "Genera e Incolla")
+    BtnGen := RCGui.Add("Button", "xm y+14 w260 h35 Default", L("Genera e Incolla", "Generate & Paste"))
     BtnGen.OnEvent("Click", GeneraReact)
+    InfaGui_ThemeAll(RCGui)
     RCGui.Show()
 
     GeneraReact(*) {
@@ -80,10 +81,10 @@
     }
 }
 
-; GROUP: Solo VS Code
-^#!WheelUp:: ; Vai al simbolo ¤ successivo nel file
-; GROUP: Solo VS Code
-^#!WheelDown:: ; Vai al simbolo ¤ precedente nel file
+; GROUP: VS Code
+^#!WheelUp:: ; Jump to next ¤ marker in file
+; GROUP: VS Code
+^#!WheelDown:: ; Jump to previous ¤ marker in file
 {
     SendMode("Event")
     SetKeyDelay(25)
@@ -93,8 +94,8 @@
     Send("{Esc}")
 }
 
-; GROUP: Solo VS Code
-^!g:: ; Git Committer Visuale (esegue git in background senza sporcare il terminale)
+; GROUP: VS Code
+^!g:: ; Visual Git Committer (runs git in background cleanly)
 {
     vscodeHwnd := WinExist("A")
     detectedRepo := GetVSCodeProjectPath(vscodeHwnd)
@@ -104,9 +105,9 @@
     GitGui.SetFont("s9", "Segoe UI")
     GitGui.OnEvent("Escape", (*) => GitGui.Destroy())
 
-    GitGui.Add("Text", , "Cartella Repository:")
+    GitGui.Add("Text", , L("Cartella Repository:", "Repository Folder:"))
     InpRepo := GitGui.Add("Edit", "xm y+4 w270", detectedRepo)
-    BtnBrowse := GitGui.Add("Button", "x+6 yp-1 w74 h24", "Sfoglia...")
+    BtnBrowse := GitGui.Add("Button", "x+6 yp-1 w74 h24", L("Sfoglia...", "Browse..."))
     BrowseRepo(*) {
         picked := DirSelect("*" InpRepo.Value, 3, "Seleziona cartella Git")
         if (picked != "")
@@ -114,7 +115,7 @@
     }
     BtnBrowse.OnEvent("Click", BrowseRepo)
 
-    GitGui.Add("Text", "xm y+12", "Tipo di Commit:")
+    GitGui.Add("Text", "xm y+12", L("Tipo di Commit:", "Commit Type:"))
     DropTipo := GitGui.Add("DropDownList", "xm y+4 w350 Choose1", [
         "feat (Nuova funzionalità o componente)",
         "fix (Risoluzione di un bug)",
@@ -125,14 +126,15 @@
         "test (Aggiunta o modifica test)"
     ])
 
-    GitGui.Add("Text", "xm y+10", "Messaggio del Commit:")
+    GitGui.Add("Text", "xm y+10", L("Messaggio del Commit:", "Commit Message:"))
     InpMessaggio := GitGui.Add("Edit", "xm y+4 w350 r2")
 
-    ChkPush := GitGui.Add("Checkbox", "xm y+10 Checked", "Esegui anche git push dopo il commit")
+    ChkPush := GitGui.Add("Checkbox", "xm y+10 Checked", L("Esegui anche git push dopo il commit", "Also run git push after commit"))
     BtnRun := GitGui.Add("Button", "xm y+14 w350 h36 Default", "🚀 Add, Commit & Push")
     BtnRun.OnEvent("Click", EseguiGit)
     ChkPush.OnEvent("Click", (*) => BtnRun.Text := ChkPush.Value ? "🚀 Add, Commit & Push" : "✅ Add & Commit (solo locale)")
 
+    InfaGui_ThemeAll(GitGui)
     GitGui.Show()
     InpMessaggio.Focus()
 
@@ -143,11 +145,11 @@
         tipo := StrSplit(DropTipo.Text, " ")[1]
 
         if (repoDir = "" || !DirExist(repoDir)) {
-            MsgBox("⚠️ Specifica una cartella repository valida!", "Errore", "Icon!")
+            MsgBox(L("⚠️ Specifica una cartella repository valida!", "⚠️ Specify a valid repository folder!"), "Errore", "Icon!")
             return
         }
         if (msg = "") {
-            MsgBox("⚠️ Inserisci un messaggio di commit!", "Errore", "Icon!")
+            MsgBox(L("⚠️ Inserisci un messaggio di commit!", "⚠️ Enter a commit message!"), "Errore", "Icon!")
             return
         }
 
@@ -185,8 +187,8 @@
     }
 }
 
-; GROUP: Solo VS Code
-^!x:: ; Avvia Backend + Frontend in split pane con Windows Terminal
+; GROUP: VS Code
+^!x:: ; Start Backend + Frontend in Windows Terminal split pane
 {
     vscodeHwnd := WinExist("A")
     projDir := GetVSCodeProjectPath(vscodeHwnd)
@@ -210,8 +212,8 @@
     Run('wt.exe -d "' beDir '" cmd /k "npm run dev" ' Chr(59) ' split-pane -d "' feDir '" cmd /k "npm run dev"')
     Toast("🚀 Backend & Frontend avviati in Windows Terminal!")
 }
-; GROUP: Solo VS Code
-^!p:: ; console.log intelligente della variabile selezionata (riga sotto)
+; GROUP: VS Code
+^!p:: ; Smart console.log for selected variable (next line)
 {
     if !CopySelectedText(&sel) {
         Toast("⚠️ Seleziona prima una variabile!")
@@ -226,8 +228,8 @@
     PasteTextClean(logLine)
 }
 
-; GROUP: Solo VS Code
-^!o:: ; Apri il repository corrente su GitHub nel browser
+; GROUP: VS Code
+^!o:: ; Open current Git repository on GitHub in browser
 {
     vscodeHwnd := WinExist("A")
     projDir := GetVSCodeProjectPath(vscodeHwnd)
@@ -252,8 +254,8 @@
     Toast("🌐 Apro repository: " url, 2200)
 }
 
-; GROUP: Solo VS Code
-^!s:: ; Peek rapido di git status + ultimi 3 commit (senza aprire il terminale)
+; GROUP: VS Code
+^!s:: ; Quick Git Status + last 3 commits peek
 {
     vscodeHwnd := WinExist("A")
     projDir := GetVSCodeProjectPath(vscodeHwnd)
@@ -285,11 +287,12 @@
     StGui.Add("Edit", "w540 h280 ReadOnly Multi VScroll Background181825", report)
 
     StGui.SetFont("s9 cCDD6F4", "Segoe UI")
-    BtnCommit := StGui.Add("Button", "xm y+10 w160 h30 Default", "🚀 Apri Git Committer")
-    BtnClose := StGui.Add("Button", "x+8 w110 h30", "Chiudi (Esc)")
+    BtnCommit := StGui.Add("Button", "xm y+10 w160 h30 Default", L("🚀 Apri Git Committer", "🚀 Open Git Committer"))
+    BtnClose := StGui.Add("Button", "x+8 w110 h30", L("Chiudi (Esc)", "Close (Esc)"))
 
     BtnCommit.OnEvent("Click", (*) => (StGui.Destroy(), WinActivate("ahk_id " vscodeHwnd), Sleep(100), SendLevel(1), SendEvent("^!g"), SendLevel(0)))
     BtnClose.OnEvent("Click", (*) => StGui.Destroy())
+    InfaGui_ThemeAll(StGui)
     StGui.Show()
 }
 

@@ -6,8 +6,8 @@
 ; RICERCA WEB
 ; ==============================================================================
 
-; GROUP: Ricerca Web
-^+m:: ; Cerca il testo selezionato su MDN Web Docs
+; GROUP: Web Search
+^+m:: ; Search selected text on MDN Web Docs
 {
     if !CopySelectedText(&sel) {
         Toast("⚠️ Nessun testo selezionato!")
@@ -16,8 +16,8 @@
     Run("https://developer.mozilla.org/it/search?q=" UriEncode(Trim(sel)))
 }
 
-; GROUP: Ricerca Web
-^+s:: ; Cerca il testo selezionato su StackOverflow
+; GROUP: Web Search
+^+s:: ; Search selected text on StackOverflow
 {
     if !CopySelectedText(&sel) {
         Toast("⚠️ Nessun testo selezionato!")
@@ -26,10 +26,10 @@
     Run("https://stackoverflow.com/search?q=" UriEncode(Trim(sel)))
 }
 
-; GROUP: Ricerca Web
-#Space:: ; Barra di Ricerca Globale (prefissi: npm, yt, git, mdn, so)
+; GROUP: Web Search
+#Space:: ; Global Search Bar (prefixes: npm, yt, git, mdn, so)
 {
-    Query := InputBox("Prefissi: 'npm ', 'yt ', 'git ', 'mdn ', 'so ' oppure cerca su Google", "Cerca Ovunque", "w440 h110")
+    Query := InfaGui_InputBox(L("Prefissi: 'npm ', 'yt ', 'git ', 'mdn ', 'so ' oppure cerca su Google:", "Prefixes: 'npm ', 'yt ', 'git ', 'mdn ', 'so ' or search Google:"), L("🔍 Cerca Ovunque — InfaHub-AHK", "🔍 Search Everywhere — InfaHub-AHK"), "", 460)
     if (Query.Result = "Cancel" || Trim(Query.Value) = "")
         return
 
@@ -53,7 +53,7 @@
 ; ==============================================================================
 
 ; GROUP: Dev Tools
-#^l:: ; Smart Localhost (rileva porte dev attive 5173/3000/8000/8080)
+#^l:: ; Smart Localhost (auto-detects active dev ports 5173/3000/8000/8080)
 {
     devPorts := Map("3000", 1, "3001", 1, "4000", 1, "4173", 1, "5000", 1, "5173", 1, "5174", 1, "5500", 1, "8000", 1, "8080", 1, "8888", 1)
     res := RunCmdCapture("netstat -ano -p tcp")
@@ -94,8 +94,8 @@
         LMenu.Add(label, Dev_MakeOpenUrlFn("http://localhost:" portCopy))
     }
     LMenu.Add()
-    LMenu.Add("⚡ Apri comunque localhost:5173", (*) => Run("http://localhost:5173"))
-    LMenu.Show()
+    LMenu.Add(L("⚡ Apri comunque localhost:5173", "⚡ Open localhost:5173 anyway"), (*) => Run("http://localhost:5173"))
+    InfaMenu_Show(LMenu)
 }
 
 Dev_MakeOpenUrlFn(url) {
@@ -103,7 +103,7 @@ Dev_MakeOpenUrlFn(url) {
 }
 
 ; GROUP: Dev Tools
-#!v:: ; Incolla come testo puro (senza formattazione HTML/font)
+#!v:: ; Paste as plain text (strips HTML/font formatting)
 {
     if (A_Clipboard = "")
         return
@@ -118,7 +118,7 @@ Dev_MakeOpenUrlFn(url) {
 }
 
 ; GROUP: Dev Tools
-^#c:: ; Color Picker HEX (Click sinistro copia, Click destro/Esc annulla)
+^#c:: ; HEX Color Picker (Left-click copies, Right-click/Esc cancels)
 {
     CoordMode("Mouse", "Screen")
     CoordMode("Pixel", "Screen")
@@ -159,7 +159,7 @@ Dev_RestoreCursor() {
 }
 
 ; GROUP: Dev Tools
-^+k:: ; Converte testo selezionato tra kebab-case e camelCase
+^+k:: ; Toggle selected text between kebab-case and camelCase
 {
     TransformSelection(ConvertCase, "🔄 Convertito: ")
 
@@ -176,26 +176,26 @@ Dev_RestoreCursor() {
 }
 
 ; GROUP: Dev Tools
-!u:: ; Alterna testo selezionato tra MAIUSCOLO e minuscolo
+!u:: ; Toggle selected text between UPPERCASE and lowercase
 {
     TransformSelection((txt) => (txt == StrUpper(txt)) ? StrLower(txt) : StrUpper(txt))
 }
 
 ; GROUP: Dev Tools
-!\:: ; Smart Window Switcher (cicla tra finestre della stessa app)
+!\:: ; Smart Window Switcher (cycles windows of the active app)
 {
     AppName := WinGetProcessName("A")
     WinActivateBottom("ahk_exe " AppName)
 }
 
 ; GROUP: Dev Tools
-^!b:: ; Avvolgi testo selezionato in `${...}`
+^!b:: ; Wrap selected text in `${...}`
 {
     TransformSelection((txt) => "``${" txt "}``")
 }
 
 ; GROUP: Dev Tools
-^!f:: ; JSON Pretty-Print / Minify sulla selezione (usa Node.js)
+^!f:: ; JSON Pretty-Print / Minify on selection (via Node.js)
 {
     savedClip := ClipboardAll()
     A_Clipboard := ""
@@ -238,9 +238,9 @@ Dev_RestoreCursor() {
 }
 
 ; GROUP: Dev Tools
-^!k:: ; Port Killer Selettivo (mostra porte in ascolto + kill selettivo o tutti Node.js)
+^!k:: ; Selective Port Killer (list open ports & kill specific PID or Node.js)
 {
-    PKGui := Gui("+AlwaysOnTop -MinimizeBox", "Port Killer Selettivo")
+    PKGui := Gui("+AlwaysOnTop -MinimizeBox", L("Port Killer Selettivo", "Selective Port Killer"))
     PKGui.MarginX := 14, PKGui.MarginY := 14
     PKGui.SetFont("s9", "Segoe UI")
     PKGui.OnEvent("Escape", (*) => PKGui.Destroy())
@@ -319,11 +319,12 @@ Dev_RestoreCursor() {
     LV_Ports.OnEvent("DoubleClick", KillSelected)
 
     LoadPorts()
+    InfaGui_ThemeAll(PKGui)
     PKGui.Show()
 }
 
 ; GROUP: Dev Tools
-^!c:: ; Calcolatore CSS clamp()
+^!c:: ; CSS clamp() Calculator
 {
     ClampGui := Gui("+AlwaysOnTop -MinimizeBox", "CSS Clamp Calculator")
     ClampGui.MarginX := 15, ClampGui.MarginY := 15
@@ -342,8 +343,9 @@ Dev_RestoreCursor() {
     ClampGui.Add("Text", "xm w125", "Max Font (px):")
     InMaxF := ClampGui.Add("Edit", "x+10 w80", "24")
 
-    BtnCalc := ClampGui.Add("Button", "xm y+12 w215 h35 Default", "Calcola e Copia")
+    BtnCalc := ClampGui.Add("Button", "xm y+12 w215 h35 Default", L("Calcola e Copia", "Calculate & Copy"))
     BtnCalc.OnEvent("Click", CalcolaClamp)
+    InfaGui_ThemeAll(ClampGui)
     ClampGui.Show()
 
     CalcolaClamp(*) {
@@ -351,11 +353,11 @@ Dev_RestoreCursor() {
             MinW := Float(InMinW.Value), MaxW := Float(InMaxW.Value)
             MinF := Float(InMinF.Value), MaxF := Float(InMaxF.Value)
         } catch {
-            MsgBox("Inserisci solo valori numerici validi.", "Errore", "Icon!")
+            MsgBox(L("Inserisci solo valori numerici validi.", "Enter valid numeric values only."), "Errore", "Icon!")
             return
         }
         if (MinW = MaxW) {
-            MsgBox("Le larghezze non possono essere identiche.", "Errore", "Icon!")
+            MsgBox(L("Le larghezze non possono essere identiche.", "Widths cannot be identical."), "Errore", "Icon!")
             return
         }
 
@@ -374,7 +376,7 @@ Dev_RestoreCursor() {
 }
 
 ; GROUP: Dev Tools
-^!z:: ; Smart Zip cartella (esclude node_modules, .git e dist)
+^!z:: ; Smart Folder Zip (excludes node_modules, .git & dist)
 {
     folderPath := ""
     if WinActive("ahk_class CabinetWClass") {
@@ -404,7 +406,7 @@ Dev_RestoreCursor() {
     Toast("✅ Cartella zippata:`n" zipPath, 3000)
 }
 ; GROUP: Dev Tools
-#!j:: ; JWT Decoder istantaneo (Header, Payload e data scadenza exp)
+#!j:: ; Instant JWT Decoder (Header, Payload & expiration date)
 {
     if !CopySelectedText(&sel) {
         Toast("⚠️ Seleziona prima un token JWT!")
@@ -473,17 +475,18 @@ Dev_RestoreCursor() {
     EdtJwt := JwtGui.Add("Edit", "w540 h360 ReadOnly Multi VScroll Background181825", decodedOut)
 
     JwtGui.SetFont("s9 cCDD6F4", "Segoe UI")
-    BtnCopy := JwtGui.Add("Button", "xm y+10 w160 h30 Default", "📋 Copia Tutto")
-    BtnClose := JwtGui.Add("Button", "x+8 w110 h30", "Chiudi (Esc)")
+    BtnCopy := JwtGui.Add("Button", "xm y+10 w160 h30 Default", L("📋 Copia Tutto", "📋 Copy All"))
+    BtnClose := JwtGui.Add("Button", "x+8 w110 h30", L("Chiudi (Esc)", "Close (Esc)"))
 
     BtnCopy.OnEvent("Click", (*) => (A_Clipboard := decodedOut, Toast("📋 JWT decodificato copiato!", 1600)))
     BtnClose.OnEvent("Click", (*) => JwtGui.Destroy())
 
+    InfaGui_ThemeAll(JwtGui)
     JwtGui.Show()
 }
 
 ; GROUP: Dev Tools
-#!r:: ; Convertitore px <-> rem sulla selezione (base 16px)
+#!r:: ; Convert px <-> rem on selection (16px base)
 {
     TransformSelection(ConvertPxRem, "📐 Convertito: ")
 
@@ -526,15 +529,15 @@ Dev_RestoreCursor() {
 }
 
 ; GROUP: Dev Tools
-#!g:: ; Menu Generatori Dev al cursore (UUID v4, JWT Secret, ISO Date, Unix Timestamp)
+#!g:: ; Dev Generators Menu (UUID v4, JWT Secret, ISO Date, Unix Timestamp)
 {
     GenMenu := Menu()
     GenMenu.Add("🆔 UUID v4", (*) => Dev_GenerateAndPaste("uuid"))
-    GenMenu.Add("🔐 Segreto 64-hex (.env / JWT)", (*) => Dev_GenerateAndPaste("secret"))
-    GenMenu.Add("📅 Data ISO 8601 (UTC)", (*) => Dev_GenerateAndPaste("iso"))
-    GenMenu.Add("⏱️ Timestamp Unix (secondi)", (*) => Dev_GenerateAndPaste("unix"))
-    GenMenu.Add("📝 Lorem Ipsum breve", (*) => Dev_GenerateAndPaste("lorem"))
-    GenMenu.Show()
+    GenMenu.Add(L("🔐 Segreto 64-hex (.env / JWT)", "🔐 64-hex Secret (.env / JWT)"), (*) => Dev_GenerateAndPaste("secret"))
+    GenMenu.Add(L("📅 Data ISO 8601 (UTC)", "📅 ISO 8601 Date (UTC)"), (*) => Dev_GenerateAndPaste("iso"))
+    GenMenu.Add(L("⏱️ Timestamp Unix (secondi)", "⏱️ Unix Timestamp (seconds)"), (*) => Dev_GenerateAndPaste("unix"))
+    GenMenu.Add(L("📝 Lorem Ipsum breve", "📝 Short Lorem Ipsum"), (*) => Dev_GenerateAndPaste("lorem"))
+    InfaMenu_Show(GenMenu)
 }
 
 Dev_GenerateAndPaste(kind) {
@@ -572,7 +575,7 @@ Dev_GenerateAndPaste(kind) {
 }
 
 ; GROUP: Dev Tools
-^!u:: ; URL Encode / Decode automatico sulla selezione
+^!u:: ; Auto URL Encode / Decode on selection
 {
     TransformSelection(ToggleUrlCodec, "🔗 URL: ")
 
@@ -591,7 +594,7 @@ global g_ScratchEdit := ""
 global g_ScratchSaveFn := ""
 
 ; GROUP: Dev Tools
-!+n::DevTools_ToggleScratchpad() ; Quick Scratchpad fluttuante (autosalvataggio locale)
+!+n::DevTools_ToggleScratchpad() ; Floating Quick Scratchpad (local auto-save)
 
 DevTools_ToggleScratchpad() {
     global g_ScratchGui, g_ScratchEdit, g_ScratchSaveFn, g_ScratchpadFile, g_ObsidianRoot
@@ -619,11 +622,11 @@ DevTools_ToggleScratchpad() {
     SGui.MarginX := 10, SGui.MarginY := 10
 
     SGui.SetFont("s9 cCDD6F4", "Segoe UI")
-    BtnCopy  := SGui.Add("Button", "xm y8 w95 h25", "📋 Copia")
-    BtnClear := SGui.Add("Button", "x+6 yp w85 h25", "🧹 Pulisci")
-    BtnInbox := SGui.Add("Button", "x+6 yp w135 h25", "📥 Invia a Obsidian")
+    BtnCopy  := SGui.Add("Button", "xm y8 w95 h25", L("📋 Copia", "📋 Copy"))
+    BtnClear := SGui.Add("Button", "x+6 yp w85 h25", L("🧹 Pulisci", "🧹 Clear"))
+    BtnInbox := SGui.Add("Button", "x+6 yp w135 h25", L("📥 Invia a Obsidian", "📥 Send to Obsidian"))
     ChkPin   := SGui.Add("Checkbox", "x+10 yp+4 Checked", "📌 Pin")
-    LblStat  := SGui.Add("Text", "x+10 yp w85 c8990A8 Right", "Salvato")
+    LblStat  := SGui.Add("Text", "x+10 yp w85 c8990A8 Right", L("Salvato", "Saved"))
 
     SGui.SetFont("s10 cCDD6F4", "Consolas")
     Edt := SGui.Add("Edit", "xm y+10 w520 h320 Multi VScroll HScroll WantTab Background181825", initialText)
@@ -690,12 +693,13 @@ DevTools_ToggleScratchpad() {
     SGui.OnEvent("Escape", OnCloseScratch)
     SGui.OnEvent("Size", OnResizeScratch)
 
+    InfaGui_ThemeAll(SGui)
     SGui.Show("w540 h380")
     Edt.Focus()
 }
 
 ; GROUP: Dev Tools
-#!o:: ; OCR rapido da schermo (Windows 11 nativo -> copia testo negli appunti)
+#!o:: ; Quick Screen OCR (native Windows 11 -> copies text to clipboard)
 {
     CoordMode("Mouse", "Screen")
     Dev_SetCrosshairCursor()
@@ -825,22 +829,16 @@ DevTools_ToggleScratchpad() {
     Toast("✅ OCR copiato negli appunti:`n" preview, 3000)
 }
 ; ==============================================================================
-; DEV & SERVER MONITOR + BACKUP 1-CLICK (AHK Command Hub)
+; DEVICES & SERVICES MONITOR + BACKUP HELPERS (InfaHub-AHK)
 ; ==============================================================================
 
-; GROUP: Dev Tools
-!+s::Dev_ShowShellHub() ; Apri AHK Command Hub -> Shell & SSH Manager (PowerShell $PROFILE + ~/.ssh/config)
 
 Dev_ShowShellHub() {
     sse := '{"app":"shell"}'
     WebUi_OpenHub("shell", "", sse)
 }
 
-; GROUP: Dev Tools
-!+d::Dev_ShowMonitorHub() ; Apri AHK Command Hub -> Dev & Server Monitor (Porte, Servizi, Backup)
 
-; GROUP: Dev Tools
-!+b::Dev_RunManualBackup() ; Esegui Backup 1-Click dei dati e configurazioni (.zip)
 
 Dev_ShowMonitorHub() {
     sse := '{"app":"dev"}'

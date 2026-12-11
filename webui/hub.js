@@ -33,11 +33,11 @@
   function formatDateHuman(iso) {
     if (!iso) return '';
     const today = todayISO();
-    if (iso === today) return 'Oggi';
-    if (iso === offsetISO(1)) return 'Domani';
-    if (iso === offsetISO(-1)) return 'Ieri';
+    if (iso === today) return isIt() ? 'Oggi' : 'Today';
+    if (iso === offsetISO(1)) return isIt() ? 'Domani' : 'Tomorrow';
+    if (iso === offsetISO(-1)) return isIt() ? 'Ieri' : 'Yesterday';
     const [y, m, d] = iso.split('-');
-    const months = ['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'];
+    const months = isIt() ? ['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'] : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const yr = Number(y) !== new Date().getFullYear() ? ` ${y}` : '';
     return `${Number(d)} ${months[Number(m) - 1] || m}${yr}`;
   }
@@ -53,8 +53,8 @@
   }
 
   function priRank(p) { return p === 'high' ? 1 : (p === 'medium' ? 2 : 3); }
-  function priLabel(p) { return p === 'high' ? '🔴 Alta' : (p === 'low' ? '🟢 Bassa' : '🟡 Media'); }
-  function recLabel(r) { return r === 'daily' ? '🔁 Ogni giorno' : (r === 'weekly' ? '🔁 Settimanale' : (r === 'monthly' ? '🔁 Mensile' : '')); }
+  function priLabel(p) { return isIt() ? (p === 'high' ? '🔴 Alta' : (p === 'low' ? '🟢 Bassa' : '🟡 Media')) : (p === 'high' ? '🔴 High' : (p === 'low' ? '🟢 Low' : '🟡 Medium')); }
+  function recLabel(r) { return isIt() ? (r === 'daily' ? '🔁 Ogni giorno' : (r === 'weekly' ? '🔁 Settimanale' : (r === 'monthly' ? '🔁 Mensile' : ''))) : (r === 'daily' ? '🔁 Daily' : (r === 'weekly' ? '🔁 Weekly' : (r === 'monthly' ? '🔁 Monthly' : ''))); }
 
   async function api(url, opts = {}) {
     const res = await fetch(url, {
@@ -167,6 +167,7 @@
     },
     settings: {
       language: 'auto',
+      theme: 'dark',
       obsidianVault: '',
       obsidianRoot: '',
       obsidianInboxSub: '00 - Inbox',
@@ -220,7 +221,10 @@
     },
     pc: {
       snapshot: null,
-      loading: false
+      loading: false,
+      processes: [],
+      procSort: 'mem',
+      procSearch: ''
     },
     media: {
       jellyfin: { lanUrl: '', tailscaleUrl: '', apiKey: '', musicLibraryUrl: '', playlistsLibraryUrl: '', mode: 'auto', openMode: 'app-window' },
@@ -240,12 +244,22 @@
   // TOP APP SWITCHER (Zero nuove finestre!)
   // ==========================================================================
   function switchApp(appName) {
+    if (appName === 'productivity') appName = appState.lastProdSub || 'tasks';
+    const isProdGroup = ['tasks', 'watchlist', 'focus', 'obsidian'].includes(appName);
+    if (isProdGroup) appState.lastProdSub = appName;
     appState.activeApp = appName;
-    $$('#hubTabs .hub-tab').forEach(b => b.classList.toggle('active', b.dataset.app === appName));
+
+    const topActive = isProdGroup ? 'productivity' : appName;
+    $$('#hubTabs .hub-tab').forEach(b => b.classList.toggle('active', b.dataset.app === topActive));
+
+    const subbar = $('#prodSubbar');
+    if (subbar) subbar.classList.toggle('visible', isProdGroup);
+    $$('#prodSubSwitch button').forEach(b => b.classList.toggle('active', b.dataset.psub === appName));
 
     $('#viewOneGui').classList.toggle('active', appName === 'onegui');
     $('#viewProd').classList.toggle('active', appName === 'tasks' || appName === 'watchlist');
     $('#viewFocus').classList.toggle('active', appName === 'focus');
+    $('#viewObsidian').classList.toggle('active', appName === 'obsidian');
     $('#viewMedia').classList.toggle('active', appName === 'media');
     $('#viewDev').classList.toggle('active', appName === 'dev');
     $('#viewShell').classList.toggle('active', appName === 'shell');
@@ -261,6 +275,9 @@
     } else if (appName === 'focus') {
       populateFocusTaskDropdown();
       loadFocusData();
+    } else if (appName === 'obsidian') {
+      syncObsidianAdvForm();
+      loadObsidianSnippets();
     } else if (appName === 'media') {
       renderJellyfin();
       renderPlaylists();
@@ -271,9 +288,11 @@
       loadShellAll();
     } else if (appName === 'pc') {
       loadPcStatus(false);
+      loadPcProcesses();
     } else if (appName === 'settings') {
       loadAppSettings();
       loadSystemDeps();
+      loadBackupStatus();
     } else if (appName === 'onegui') {
       loadOneGuiData();
       setTimeout(() => { try { $('#ogSearch').focus(); } catch {} }, 40);
@@ -291,6 +310,7 @@
         .reduce((a, s) => a + (s.durationSec || 0), 0) / 60
     );
     $('#tabCntOneGui').textContent = appState.onegui.entries.length;
+    $('#tabCntProd').textContent = activeTasks + watchPending;
     $('#tabCntTasks').textContent = activeTasks;
     $('#tabCntWatch').textContent = watchPending;
     $('#tabCntFocus').textContent = `${todayMin}m`;
@@ -393,12 +413,12 @@
     const watchPending = p.data.watchlist.filter(w => !w.done).length;
 
     const smartItems = [
-      { id: 'all', icon: '📥', label: 'Tutti i Task', count: activeTasks.length },
-      { id: 'today', icon: '☀️', label: 'Oggi & Scaduti', count: todayCount, warn: overdueCount > 0 },
-      { id: 'week', icon: '📅', label: 'Prossimi 7 giorni', count: weekCount },
-      { id: 'high', icon: '🔥', label: 'Priorità Alta', count: highCount },
-      { id: 'watchlist', icon: '📺', label: 'Watchlist & Ricerche', count: watchPending },
-      { id: 'stats', icon: '📊', label: 'Statistiche', count: p.data.tasks.filter(t => t.status === 'done').length }
+      { id: 'all', icon: '📥', label: isIt() ? 'Tutti i Task' : 'All Tasks', count: activeTasks.length },
+      { id: 'today', icon: '☀️', label: isIt() ? 'Oggi & Scaduti' : 'Today & Overdue', count: todayCount, warn: overdueCount > 0 },
+      { id: 'week', icon: '📅', label: isIt() ? 'Prossimi 7 giorni' : 'Next 7 Days', count: weekCount },
+      { id: 'high', icon: '🔥', label: isIt() ? 'Priorità Alta' : 'High Priority', count: highCount },
+      { id: 'watchlist', icon: '📺', label: isIt() ? 'Watchlist & Ricerche' : 'Watchlist & Research', count: watchPending },
+      { id: 'stats', icon: '📊', label: isIt() ? 'Statistiche' : 'Statistics', count: p.data.tasks.filter(t => t.status === 'done').length }
     ];
 
     $('#smartNav').innerHTML = smartItems.map(it => `
@@ -461,12 +481,12 @@
     const isStats = p.activeNav === 'stats';
 
     const titles = {
-      all: '📥 Tutti i Task',
-      today: '☀️ Oggi & Scaduti',
-      week: '📅 Prossimi 7 giorni',
-      high: '🔥 Priorità Alta',
-      watchlist: '📺 Watchlist Video & Ricerche',
-      stats: '📊 Panoramica & Statistiche'
+      all: isIt() ? '📥 Tutti i Task' : '📥 All Tasks',
+      today: isIt() ? '☀️ Oggi & Scaduti' : '☀️ Today & Overdue',
+      week: isIt() ? '📅 Prossimi 7 giorni' : '📅 Next 7 Days',
+      high: isIt() ? '🔥 Priorità Alta' : '🔥 High Priority',
+      watchlist: isIt() ? '📺 Watchlist Video & Ricerche' : '📺 Video & Research Watchlist',
+      stats: isIt() ? '📊 Panoramica & Statistiche' : '📊 Overview & Statistics'
     };
     if (p.activeNav.startsWith('list:')) {
       const l = getListById(p.activeNav.slice(5));
@@ -522,7 +542,7 @@
       const defaultDate = p.activeNav === 'today' ? todayISO() : '';
       const defaultPri = p.activeNav === 'high' ? 'high' : 'medium';
       $('#quickBar').innerHTML = `
-        <input type="text" class="input title-in" id="qbTaskTitle" autocomplete="off" placeholder="Nuovo task... (supporta #tag, !alta, @oggi, @domani)" />
+        <input type="text" class="input title-in" id="qbTaskTitle" autocomplete="off" placeholder="${isIt() ? 'Nuovo task... (supporta #tag, !alta, @oggi, @domani)' : 'New task... (supports #tag, !high, @today, @tomorrow)'}" />
         <input type="date" class="input date-in" id="qbTaskDue" value="${defaultDate}" title="Data scadenza" />
         <select class="select" id="qbTaskPri" style="width:108px;">
           <option value="high" ${defaultPri === 'high' ? 'selected' : ''}>🔴 Alta</option>
@@ -532,7 +552,7 @@
         <select class="select" id="qbTaskList" style="width:155px;">
           ${p.data.lists.map(l => `<option value="${l.id}" ${l.id === activeListId ? 'selected' : ''}>${esc(l.icon)} ${esc(l.name)}</option>`).join('')}
         </select>
-        <button class="btn btn-primary" id="btnQbTaskAdd">＋ Aggiungi</button>
+        <button class="btn btn-primary" id="btnQbTaskAdd">＋ ${isIt() ? 'Aggiungi' : 'Add'}</button>
       `;
       const addT = async () => {
         const raw = $('#qbTaskTitle').value;
@@ -570,7 +590,7 @@
       const done = p.data.watchlist.filter(w => w.done).length;
       const pct = total ? Math.round((done / total) * 100) : 0;
       $('#progressFill').style.width = `${pct}%`;
-      $('#progressText').textContent = `Da vedere: ${total - done} • Completati: ${done} (${pct}%)`;
+      $('#progressText').textContent = isIt() ? `Da vedere: ${total - done} • Completati: ${done} (${pct}%)` : `To watch: ${total - done} • Completed: ${done} (${pct}%)`;
       return;
     }
     const base = p.activeNav.startsWith('list:')
@@ -580,7 +600,7 @@
     const done = base.filter(t => t.status === 'done').length;
     const pct = total ? Math.round((done / total) * 100) : 0;
     $('#progressFill').style.width = `${pct}%`;
-    $('#progressText').textContent = `${done} / ${total} completati (${pct}%)`;
+    $('#progressText').textContent = isIt() ? `${done} / ${total} completati (${pct}%)` : `${done} / ${total} completed (${pct}%)`;
   }
 
   function taskCardHtml(t, compact = false) {
@@ -694,9 +714,9 @@
   function renderKanban(area) {
     const tasks = getFilteredTasks();
     const cols = [
-      { key: 'todo', title: '📋 Da Fare', items: tasks.filter(t => t.status === 'todo') },
-      { key: 'doing', title: '⚡ In Corso', items: tasks.filter(t => t.status === 'doing') },
-      { key: 'done', title: '✅ Completati', items: tasks.filter(t => t.status === 'done') }
+      { key: 'todo', title: isIt() ? '📋 Da Fare' : '📋 To Do', items: tasks.filter(t => t.status === 'todo') },
+      { key: 'doing', title: isIt() ? '⚡ In Corso' : '⚡ In Progress', items: tasks.filter(t => t.status === 'doing') },
+      { key: 'done', title: isIt() ? '✅ Completati' : '✅ Done', items: tasks.filter(t => t.status === 'done') }
     ];
     area.innerHTML = `
       <div class="kanban-grid">
@@ -1281,7 +1301,7 @@
 
     $('#focusClock').textContent = txt;
     $('#focusModeLbl').textContent = f.engine === 'stopwatch' ? 'Cronometro' : f.modeName;
-    $('#btnFocusStart').textContent = f.running ? '⏸ Pausa' : (f.elapsedSec > 0 ? '▶ Riprendi' : '▶ Avvia');
+    $('#btnFocusStart').textContent = f.running ? T('focus.pause', '⏸ Pause') : (f.elapsedSec > 0 ? T('focus.resume', '▶ Resume') : T('focus.start', '▶ Start'));
     $('#btnFocusSoundToggle').textContent = f.data.soundEnabled === false ? '🔇' : '🔊';
 
     // Aggiorna engine switch visuale
@@ -1297,19 +1317,19 @@
     const pPill = $('#focusPhasePill');
     if (f.engine === 'stopwatch') {
       pPill.className = 'pill pill-accent';
-      pPill.textContent = '⏱ CRONOMETRO';
+      pPill.textContent = isIt() ? '⏱ CRONOMETRO' : '⏱ STOPWATCH';
     } else if (isBreak) {
       pPill.className = 'pill pill-break';
-      pPill.textContent = '☕ FASE RIPOSO';
+      pPill.textContent = isIt() ? '☕ FASE RIPOSO' : '☕ BREAK PHASE';
     } else {
       pPill.className = f.running ? 'pill pill-low' : 'pill pill-accent';
-      pPill.textContent = f.running ? '🍅 FOCUS ATTIVO' : '🍅 FASE FOCUS';
+      pPill.textContent = isIt() ? (f.running ? '🍅 FOCUS ATTIVO' : '🍅 FASE FOCUS') : (f.running ? '🍅 FOCUS ACTIVE' : '🍅 FOCUS PHASE');
     }
 
     const totalCycles = Math.max(2, Number(f.data.cyclesBeforeLongBreak) || 4);
     const doneInSet = (f.data.cycleCount || 0) % totalCycles;
     const completedDisplay = (f.data.cycleCount > 0 && doneInSet === 0 && isBreak) ? totalCycles : doneInSet;
-    $('#focusCycleText').textContent = `Ciclo ${completedDisplay}/${totalCycles}`;
+    $('#focusCycleText').textContent = `${isIt() ? 'Ciclo' : 'Cycle'} ${completedDisplay}/${totalCycles}`;
     $('#focusCycleDots').innerHTML = Array.from({ length: totalCycles }, (_, i) => {
       const cls = i < completedDisplay ? 'done' : (i === completedDisplay && !isBreak ? 'current' : '');
       return `<span class="cycle-dot ${cls}"></span>`;
@@ -1321,7 +1341,7 @@
       skipBtn.style.display = 'none';
     } else {
       skipBtn.style.display = 'inline-flex';
-      skipBtn.textContent = isBreak ? '⏭️ Salta Riposo' : '⏭️ Riposo';
+      skipBtn.textContent = isBreak ? T('focus.skipBreak', '⏭️ Skip Break') : T('focus.toBreak', '⏭️ Break');
       skipBtn.title = isBreak
         ? 'Salta il riposo e torna subito al prossimo Focus'
         : 'Passa subito alla fase di riposo (se hai già lavorato puoi salvare i minuti)';
@@ -1349,7 +1369,7 @@
     pill.classList.toggle('running', f.running && !isBreak);
     pill.classList.toggle('break-mode', isBreak);
     $('#liveTimerText').textContent = `${isBreak ? '☕ ' : '🍅 '}${txt}`;
-    document.title = f.running ? `${isBreak ? '☕' : '🍅'} ${txt} • AHK Command Hub` : 'AHK Command Hub';
+    document.title = f.running ? `${isBreak ? '☕' : '🍅'} ${txt} • InfaHub-AHK` : 'InfaHub-AHK';
 
     // Real-time delta live su Oggi + Tab Badge mentre il Focus scorre!
     const liveFocusMin = (!isBreak && f.elapsedSec >= 60) ? Math.floor(f.elapsedSec / 60) : 0;
@@ -2131,7 +2151,7 @@
   });
 
   // ==========================================================================
-  // MODULE 4: MULTI-DEVICE MONITOR, SERVICES & UNIVERSAL CLOUD BACKUP (v4.0)
+  // MODULE 4: MULTI-DEVICE & SERVICES MONITOR (+ BACKUP HELPERS FOR SETTINGS)
   // ==========================================================================
   const DEVICE_ICONS = [
     { id: 'phone-pill',   label: 'Phone Pill', svg: `<svg viewBox="0 0 46 68" width="34" height="50"><rect x="3" y="2" width="40" height="64" rx="9" fill="#0d111d" stroke="#8b9aff" stroke-width="2.2"/><rect x="6" y="5" width="34" height="58" rx="6" fill="#151d33"/><rect x="26" y="8" width="11" height="4.2" rx="2.1" fill="#05070d"/><circle cx="29" cy="10.1" r="1.1" fill="#38bdf8"/><circle cx="34.5" cy="10.1" r="1.1" fill="#818cf8"/><rect x="10" y="22" width="26" height="3.5" rx="1.7" fill="#7c8cff"/><rect x="10" y="29" width="18" height="3" rx="1.5" fill="#34d399"/><rect x="10" y="36" width="22" height="3" rx="1.5" fill="#c084fc"/></svg>` },
@@ -2731,6 +2751,9 @@
     $('#selBackupInterval').value = String(cfg.intervalHours || 24);
     $('#inpBackupKeep').value = cfg.keepCount || 10;
     $('#inpBackupDir').value = cfg.destDir || '';
+    if ($('#inpBackupPrefix')) $('#inpBackupPrefix').value = cfg.filePrefix || 'InfaHub-AHK_backup';
+    if ($('#selBackupDateFmt')) $('#selBackupDateFmt').value = cfg.dateFormat || 'YYYY-MM-DD_HH-mm-ss';
+    updateBackupFilenamePreview();
     $('#inpBackupRemote').value = cfg.gdriveRemote || '';
     $('#chkBackupDrive').checked = Boolean(cfg.gdriveEnabled);
     $('#chkBackupPrivate').checked = Boolean(cfg.includePrivate);
@@ -2805,13 +2828,13 @@
         <div><strong>Sicurezza & Privacy:</strong> nessun token o credenziale viene mai salvato nella repository. Ogni utente collega il proprio account Google Drive, OneDrive, Dropbox o S3 localmente tramite <code>rclone</code>.</div>
         <div><strong>1. Installa rclone su Windows:</strong> apri PowerShell ed esegui:<br/><code style="display:block; padding:6px 10px; margin-top:4px; background:#090b10; border-radius:7px;">winget install Rclone.Rclone</code></div>
         <div><strong>2. Crea il tuo remote personale:</strong> clicca <b>⚙️ Apri rclone config</b> qui sotto (oppure esegui <code>rclone config</code>), scegli <code>n</code> (New remote), dagli un nome (es. <code>gdrive</code>), seleziona <b>Google Drive</b> (o OneDrive/Dropbox) e completa il login OAuth nel browser.</div>
-        <div><strong>3. Collega l'Hub:</strong> inserisci nel campo <b>Remote Cloud</b> il percorso desiderato, ad esempio <code>gdrive:Backup/AHK-Suite</code>, clicca <b>🧪 Test Remote</b>, attiva <b>Auto-Sync Cloud</b> e salva!</div>
+        <div><strong>3. Collega l'Hub:</strong> inserisci nel campo <b>Remote Cloud</b> il percorso desiderato, ad esempio <code>gdrive:Backup/InfaHub-AHK</code>, clicca <b>🧪 Test Remote</b>, attiva <b>Auto-Sync Cloud</b> e salva!</div>
       `
       : `
         <div><strong>Privacy First:</strong> zero cloud credentials are stored in this repository. Each user connects their own Google Drive, OneDrive, Dropbox, or S3 account locally via <code>rclone</code>.</div>
         <div><strong>1. Install rclone on Windows:</strong> open PowerShell and run:<br/><code style="display:block; padding:6px 10px; margin-top:4px; background:#090b10; border-radius:7px;">winget install Rclone.Rclone</code></div>
         <div><strong>2. Create your personal remote:</strong> click <b>⚙️ Open rclone config</b> below (or run <code>rclone config</code>), pick <code>n</code> (New remote), name it (e.g. <code>gdrive</code>), choose <b>Google Drive</b> (or OneDrive/Dropbox), and finish the browser OAuth login.</div>
-        <div><strong>3. Connect the Hub:</strong> enter your target path in <b>Cloud Remote</b> (e.g. <code>gdrive:Backup/AHK-Suite</code>), click <b>🧪 Test Remote</b>, enable <b>Auto-Sync Cloud</b>, and click Save!</div>
+        <div><strong>3. Connect the Hub:</strong> enter your target path in <b>Cloud Remote</b> (e.g. <code>gdrive:Backup/InfaHub-AHK</code>), click <b>🧪 Test Remote</b>, enable <b>Auto-Sync Cloud</b>, and click Save!</div>
       `;
     openModal('rcloneGuideModal');
   }
@@ -2844,7 +2867,6 @@
     setTimeout(loadDevPorts, 250);
   });
   $('#btnBackupNow').addEventListener('click', triggerManualBackupUI);
-  $('#btnBackupNowTop').addEventListener('click', triggerManualBackupUI);
   $('#btnBackupGuide').addEventListener('click', openRcloneGuideModal);
   $('#btnRunRcloneConfig').addEventListener('click', async () => { await api('/api/backup/rclone-config', { method: 'POST' }); toast('⚙️ rclone config opened'); });
   $('#btnGuideLaunchRclone').addEventListener('click', async () => { await api('/api/backup/rclone-config', { method: 'POST' }); toast('⚙️ rclone config opened'); });
@@ -2871,7 +2893,9 @@
         destDir: $('#inpBackupDir').value.trim(),
         gdriveEnabled: $('#chkBackupDrive').checked,
         gdriveRemote: $('#inpBackupRemote').value.trim(),
-        includePrivate: $('#chkBackupPrivate').checked
+        includePrivate: $('#chkBackupPrivate').checked,
+        filePrefix: $('#inpBackupPrefix')?.value.trim() || 'InfaHub-AHK_backup',
+        dateFormat: $('#selBackupDateFmt')?.value || 'YYYY-MM-DD_HH-mm-ss'
       }
     });
     if (res.ok) { appState.dev.backupConfig = res.config; appState.dev.backups = res.backups; appState.dev.driveReachable = Boolean(res.driveReachable); renderBackupPanel(); toast('✅ Backup settings saved!'); }
@@ -2971,7 +2995,7 @@
               <div class="ps-fn-code">${esc(fn.body)}</div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:auto;">
                 <div style="display:flex; gap:5px;">
-                  <button class="btn btn-primary btn-sm" data-ps-run="${esc(fn.name)}" data-ps-hasp="${fn.hasParams ? '1' : '0'}" title="Avvia in Windows Terminal">▶️ Esegui</button>
+                  <button class="btn btn-primary btn-sm" data-ps-run="${esc(fn.name)}" data-ps-hasp="${fn.hasParams ? '1' : '0'}" title="Avvia in Windows Terminal">▶️ ${isIt() ? 'Esegui' : 'Run'}</button>
                   <button class="btn btn-ghost btn-sm" data-ps-copy="${esc(fn.name)}" title="Copia nome comando">📋</button>
                 </div>
                 <div style="display:flex; gap:3px;">
@@ -3109,13 +3133,13 @@
         <div class="preset-card">
           <div class="ps-fn-head">
             <span class="ps-fn-name">${esc(p.name)}</span>
-            <span class="pill ${installed ? 'pill-low' : 'pill-accent'}">${installed ? '✅ Già nel profilo' : esc(p.badge)}</span>
+            <span class="pill ${installed ? 'pill-low' : 'pill-accent'}">${installed ? (isIt() ? '✅ Già nel profilo' : '✅ Installed') : esc(p.badge)}</span>
           </div>
           <div style="font-size:12px; color:var(--text-2);">${esc(isIt() ? p.desc : (p.descEn || p.desc))}</div>
           <div class="ps-fn-code">${esc(p.body)}</div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:auto;">
             <span class="pill">## ${esc(p.section)}</span>
-            <button class="btn ${installed ? '' : 'btn-primary'} btn-sm" data-add-preset="${esc(p.id)}">${installed ? '🔄 Aggiorna' : '＋ Aggiungi al $PROFILE'}</button>
+            <button class="btn ${installed ? '' : 'btn-primary'} btn-sm" data-add-preset="${esc(p.id)}">${installed ? (isIt() ? '🔄 Aggiorna' : '🔄 Update') : (isIt() ? '＋ Aggiungi al $PROFILE' : '＋ Add to $PROFILE')}</button>
           </div>
         </div>
       `;
@@ -3260,20 +3284,20 @@
       if (cal.due) {
         box.classList.add('due');
         badge.className = 'pill pill-medium';
-        badge.textContent = '⚠️ Consigliata ora';
+        badge.textContent = isIt() ? '⚠️ Consigliata ora' : '⚠️ Calibration due';
         $('#pcCalibSub').textContent = `Sono passati più di ${cal.calibrationIntervalDays} giorni dall'ultima calibrazione.`;
       } else {
         box.classList.remove('due');
         badge.className = 'pill pill-low';
-        badge.textContent = '✅ In regola';
+        badge.textContent = isIt() ? '✅ In regola' : '✅ Up to date';
         const rem = Math.max(1, cal.calibrationIntervalDays - (cal.daysSince || 0));
         $('#pcCalibSub').textContent = `Prossima calibrazione consigliata tra circa ${rem} giorni.`;
       }
     } else {
       box.classList.remove('due');
-      $('#pcCalibTitle').textContent = 'Ultima calibrazione: mai registrata';
+      $('#pcCalibTitle').textContent = isIt() ? 'Ultima calibrazione: mai registrata' : 'Last calibration: never logged';
       badge.className = 'pill';
-      badge.textContent = 'ℹ️ Non tracciata';
+      badge.textContent = isIt() ? 'ℹ️ Non tracciata' : 'ℹ️ Not tracked';
       $('#pcCalibSub').textContent = 'Premi "✅ Fatta Oggi" o "📅 Registra Data" per iniziare il monitoraggio.';
     }
 
@@ -3414,8 +3438,8 @@
       return `
         <div class="sys-meter-row">
           <div class="sys-meter-head">
-            <span>💾 Disco ${esc(d.letter)} ${d.label ? `(${esc(d.label)})` : ''}</span>
-            <strong>${d.usedGb} / ${d.totalGb} GB • ${d.freeGb} GB liberi</strong>
+            <span>💾 ${isIt() ? 'Disco' : 'Drive'} ${esc(d.letter)} ${d.label ? `(${esc(d.label)})` : ''}</span>
+            <strong>${d.usedGb} / ${d.totalGb} GB • ${d.freeGb} GB ${isIt() ? 'liberi' : 'free'}</strong>
           </div>
           <div class="sys-meter-track"><div class="sys-meter-fill ${cls}" style="width:${p}%"></div></div>
         </div>
@@ -3444,7 +3468,7 @@
     const msgs = {
       battery: '📊 Genero battery-report.html sul Desktop...',
       sleepstudy: '🌙 Genero sleepstudy-report.html (accetta eventuale UAC)...',
-      energy: '⚡ Analisi energetica 15s in corso (accetta eventuale UAC)...'
+      energy: isIt() ? '⚡ Energy Report (60s) in corso — accetta UAC e attendi...' : '⚡ Energy Report (60s) running — accept UAC and wait...'
     };
     toast(msgs[type] || '⏳ Generazione report...');
     const res = await api('/api/pc/report', { method: 'POST', body: { type, openAfter: true } });
@@ -3463,6 +3487,7 @@
   $('#btnPcRefresh').addEventListener('click', () => { toast('🔄 Aggiorno telemetria PC & Batteria...'); loadPcStatus(true); });
   $('#btnPcGenBatteryTop').addEventListener('click', () => triggerPcReport('battery'));
   $('#btnPcGenSleepTop').addEventListener('click', () => triggerPcReport('sleepstudy'));
+  $('#btnPcGenEnergyTop').addEventListener('click', () => triggerPcReport('energy'));
   $$('[data-gen-rep]').forEach(b => b.addEventListener('click', () => triggerPcReport(b.dataset.genRep)));
   $$('[data-open-rep]').forEach(b => b.addEventListener('click', async () => {
     const res = await api('/api/pc/report/open', { method: 'POST', body: { type: b.dataset.openRep } });
@@ -3534,8 +3559,66 @@
   }));
   $('#btnCopyPcDiag').addEventListener('click', () => {
     navigator.clipboard?.writeText($('#pcDiagOutput').textContent || '').catch(() => {});
-    toast('📋 Output diagnostica copiato!');
+    toast('📋 Copied!');
   });
+
+  async function loadPcProcesses() {
+    try {
+      const res = await api(`/api/pc/processes?sort=${encodeURIComponent(appState.pc.procSort || 'mem')}`);
+      if (res && res.ok) {
+        appState.pc.processes = res.processes || [];
+        renderPcProcesses();
+      }
+    } catch {}
+  }
+
+  function renderPcProcesses() {
+    const box = $('#pcProcsList');
+    if (!box) return;
+    const q = (appState.pc.procSearch || '').trim().toLowerCase();
+    const list = (appState.pc.processes || []).filter(p => {
+      if (!q) return true;
+      return `${p.name} ${p.title || ''} ${p.pid}`.toLowerCase().includes(q);
+    });
+    if (list.length === 0) {
+      box.innerHTML = `<div style="color:var(--muted); font-size:12px; text-align:center; padding:18px;">${isIt() ? 'Nessun processo trovato.' : 'No processes found.'}</div>`;
+      return;
+    }
+    box.innerHTML = list.map(p => `
+      <div class="proc-row">
+        <div style="min-width:0;">
+          <div class="proc-name" title="${esc(p.name)}">${esc(p.name)}.exe <span style="font-size:10.5px; color:var(--muted); font-weight:400;">PID ${p.pid}</span></div>
+          ${p.title ? `<div class="proc-sub" title="${esc(p.title)}">${esc(p.title)}</div>` : ''}
+        </div>
+        <div class="proc-mem">${p.memMb.toFixed(1)} MB</div>
+        <div class="proc-cpu">${p.cpuSec.toFixed(0)}s</div>
+        <div>
+          ${p.protected
+            ? `<span class="pill" style="font-size:10px;" title="Protected">🔒</span>`
+            : `<button class="btn btn-danger btn-sm" style="padding:2px 7px;" data-kill-pcproc="${p.pid}" data-proc-name="${esc(p.name)}" title="Kill Process">💀</button>`
+          }
+        </div>
+      </div>
+    `).join('');
+
+    box.querySelectorAll('[data-kill-pcproc]').forEach(b => b.addEventListener('click', async () => {
+      const pid = Number(b.dataset.killPcproc);
+      const pname = b.dataset.procName;
+      if (!confirm(isIt() ? `Terminare il processo "${pname}.exe" (PID ${pid})?` : `Terminate process "${pname}.exe" (PID ${pid})?`)) return;
+      const res = await api('/api/pc/processes/kill', { method: 'POST', body: { pid } });
+      if (res && res.ok) {
+        toast(`💀 ${pname}.exe (PID ${pid}) terminated`);
+        setTimeout(loadPcProcesses, 300);
+      } else {
+        toast(`⚠️ ${(res && res.error) || 'Error'}`);
+      }
+    }));
+  }
+
+  $('#btnRefreshProcs').addEventListener('click', () => { toast('🔄 Refreshing processes...'); loadPcProcesses(); });
+  $('#pcProcSort').addEventListener('change', e => { appState.pc.procSort = e.target.value; loadPcProcesses(); });
+  $('#pcProcSearch').addEventListener('input', e => { appState.pc.procSearch = e.target.value; renderPcProcesses(); });
+
 
 
   // ==========================================================================
@@ -3690,28 +3773,28 @@
 
   function renderOneGuiHeader() {
     const og = appState.onegui;
-    const badgeTxt = og.conflictsCount > 0 ? `⚠️ ${og.conflictsCount} conflitti` : '✅ 0 conflitti';
-    const ovTxt = og.overlapsCount > 0 ? ` • 🔀 ${og.overlapsCount} condivise` : '';
-    $('#ogSubtitle').textContent = `${og.entries.length} comandi in ${og.totalScripts} file (${og.folders.length} cartelle) • ${og.totalAllUses} utilizzi • ${badgeTxt}${ovTxt}`;
-    $('#ogActiveNodePill').textContent = og.activeNode.label || 'Tutti';
+    const badgeTxt = og.conflictsCount > 0 ? `⚠️ ${og.conflictsCount} ${isIt() ? 'conflitti' : 'conflicts'}` : (isIt() ? '✅ 0 conflitti' : '✅ 0 conflicts');
+    const ovTxt = og.overlapsCount > 0 ? ` • 🔀 ${og.overlapsCount} ${isIt() ? 'condivise' : 'shared'}` : '';
+    $('#ogSubtitle').textContent = isIt() ? `${og.entries.length} comandi in ${og.totalScripts} file (${og.folders.length} cartelle) • ${og.totalAllUses} utilizzi • ${badgeTxt}${ovTxt}` : `${og.entries.length} commands across ${og.totalScripts} files (${og.folders.length} folders) • ${og.totalAllUses} total uses • ${badgeTxt}${ovTxt}`;
+    $('#ogActiveNodePill').textContent = (og.activeNode.kind === 'all') ? (isIt() ? 'Tutti' : 'All') : (og.activeNode.label || 'All');
 
     const cb = $('#btnOgConflicts');
     if (og.conflictsCount > 0) {
       cb.className = 'btn btn-danger btn-sm';
-      cb.textContent = `⚠️ Conflitti (${og.conflictsCount})`;
+      cb.textContent = isIt() ? `⚠️ Conflitti (${og.conflictsCount})` : `⚠️ Conflicts (${og.conflictsCount})`;
     } else if (og.overlapsCount > 0) {
       cb.className = 'btn btn-sm';
-      cb.textContent = `🔀 Condivise (${og.overlapsCount})`;
+      cb.textContent = isIt() ? `🔀 Condivise (${og.overlapsCount})` : `🔀 Shared (${og.overlapsCount})`;
     } else {
       cb.className = 'btn btn-sm';
-      cb.textContent = '✅ 0 Conflitti';
+      cb.textContent = isIt() ? '✅ 0 Conflitti' : '✅ 0 Conflicts';
     }
 
     $('#ogTreeSort').value = String(og.prefs.treeSort || 1);
     $('#ogCmdSort').value = String(og.prefs.cmdSort || 1);
     $('#btnOgSortDir').textContent = og.prefs.cmdSortDesc ? '↓ Desc' : '↑ Asc';
     const grpBtn = $('#btnOgGroupToggle');
-    grpBtn.textContent = og.prefs.groupView ? '📂 Gruppi ON' : '📂 Gruppi OFF';
+    grpBtn.textContent = og.prefs.groupView ? T('og.groupsOn', '📂 Groups ON') : T('og.groupsOff', '📂 Groups OFF');
     grpBtn.className = og.prefs.groupView ? 'btn btn-primary btn-sm' : 'btn btn-sm';
   }
 
@@ -3720,9 +3803,9 @@
     const ts = og.prefs.treeSort || 1;
 
     const smarts = [
-      { kind: 'all', key: 'all', icon: '🌐', label: 'Tutti i Comandi', count: og.entries.length, warn: false },
-      ...(og.conflictsCount > 0 ? [{ kind: 'conflicts', key: 'conflicts', icon: '⚠️', label: 'Conflitti', count: og.conflictsCount, warn: true }] : []),
-      ...(og.overlapsCount > 0 ? [{ kind: 'overlaps', key: 'overlaps', icon: '🔀', label: 'Condivise', count: og.overlapsCount, warn: false }] : [])
+      { kind: 'all', key: 'all', icon: '🌐', label: isIt() ? 'Tutti i Comandi' : 'All Commands', count: og.entries.length, warn: false },
+      ...(og.conflictsCount > 0 ? [{ kind: 'conflicts', key: 'conflicts', icon: '⚠️', label: isIt() ? 'Conflitti' : 'Conflicts', count: og.conflictsCount, warn: true }] : []),
+      ...(og.overlapsCount > 0 ? [{ kind: 'overlaps', key: 'overlaps', icon: '🔀', label: isIt() ? 'Condivise' : 'Shared', count: og.overlapsCount, warn: false }] : [])
     ];
 
     $('#ogSmartNav').innerHTML = smarts.map(s => `
@@ -3765,14 +3848,19 @@
 
       return `
         <div class="og-tree-folder">
-          <button class="og-folder-row ${og.activeNode.key === fKey ? 'active' : ''}" data-og-folder="${esc(f.label)}" data-og-fkey="${esc(fKey)}">
-            <span class="nav-item-left">
-              <span data-og-ftoggle="${esc(fKey)}" style="opacity:0.7; width:12px;">${isCol ? '▶' : '▼'}</span>
-              <span>📁</span>
-              <span class="nav-item-label">${esc(f.label)}</span>
-            </span>
-            <span class="nav-badge">${f.entryCount}</span>
-          </button>
+          <div class="og-folder-wrap">
+            <button class="og-folder-row ${og.activeNode.key === fKey ? 'active' : ''}" data-og-folder="${esc(f.label)}" data-og-fkey="${esc(fKey)}">
+              <span class="nav-item-left">
+                <span data-og-ftoggle="${esc(fKey)}" style="opacity:0.7; width:12px;">${isCol ? '▶' : '▼'}</span>
+                <span>📁</span>
+                <span class="nav-item-label">${esc(f.label)}</span>
+              </span>
+              <span class="nav-badge">${f.entryCount}</span>
+            </button>
+            ${f.label.toLowerCase() !== 'core' && f.label.toLowerCase() !== 'root'
+              ? `<button class="og-folder-add" data-og-newin="${esc(f.label)}" title="${isIt() ? `Crea nuovo file .ahk in ${f.label}` : `Create new .ahk file in ${f.label}`}">＋</button>`
+              : ''}
+          </div>
           ${isCol ? '' : `
             <div class="og-file-children">
               ${sortedScripts.map(sc => `
@@ -3794,6 +3882,7 @@
       og.collapsedFolders[fk] = !og.collapsedFolders[fk];
       renderOneGuiSidebar();
     }));
+    treeEl.querySelectorAll('[data-og-newin]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); openOgNewScriptModal(b.dataset.ogNewin); }));
     treeEl.querySelectorAll('[data-og-folder]').forEach(b => b.addEventListener('click', () => {
       og.activeNode = { kind: 'folder', key: b.dataset.ogFkey, label: `📁 ${b.dataset.ogFolder}`, folderLabel: b.dataset.ogFolder };
       renderOneGuiAll();
@@ -3811,7 +3900,7 @@
     const dupBadge = e.dupStatus === 'conflict'
       ? `<span class="pill pill-high">⚠️ Conflitto</span>`
       : (e.dupStatus === 'overlap' ? `<span class="pill pill-medium">🔀 Condivisa</span>` : '');
-    const fileLabel = isSingleFile ? `Riga ${e.lineNum}` : `${e.moduleName}.ahk:${e.lineNum}`;
+    const fileLabel = isSingleFile ? `${isIt() ? 'Riga' : 'Line'} ${e.lineNum}` : `${e.moduleName}.ahk:${e.lineNum}`;
     const ctxCls = ogContextPillClass(e.context);
 
     return `
@@ -3850,7 +3939,7 @@
     const filtered = base.filter(e => ogMatchesSearch(e, sObj));
 
     const container = $('#ogListContainer');
-    $('#ogFooterCount').textContent = `Mostrati: ${filtered.length} / ${base.length} comandi`;
+    $('#ogFooterCount').textContent = isIt() ? `Mostrati: ${filtered.length} / ${base.length} comandi` : `Showing: ${filtered.length} / ${base.length} commands`;
 
     if (filtered.length === 0) {
       og.visibleEntries = [];
@@ -4156,10 +4245,65 @@
 
   $('#btnOgConflicts').addEventListener('click', () => { renderOgConflictsModal(); openModal('ogConflictsModal'); });
   $('#chkOgShowOverlaps').addEventListener('change', renderOgConflictsModal);
-  $('#btnOgConfReload').addEventListener('click', async () => { toast('🔄 Ricarico AHK Suite...'); await api('/api/onegui/reload', { method: 'POST' }); setTimeout(loadOneGuiData, 800); });
-  $('#btnOgReload').addEventListener('click', async () => { toast('🔄 Ricarico AHK Suite...'); await api('/api/onegui/reload', { method: 'POST' }); setTimeout(loadOneGuiData, 800); });
+  $('#btnOgConfReload').addEventListener('click', async () => { toast('🔄 Ricarico InfaHub-AHK...'); await api('/api/onegui/reload', { method: 'POST' }); setTimeout(loadOneGuiData, 800); });
+  $('#btnOgReload').addEventListener('click', async () => { toast(isIt() ? '🔄 Ricarico InfaHub-AHK...' : '🔄 Reloading InfaHub-AHK...'); await api('/api/onegui/reload', { method: 'POST' }); setTimeout(loadOneGuiData, 800); });
+
+  function openOgNewScriptModal(preFolder = 'modules') {
+    const existing = new Set(['modules', 'private']);
+    for (const f of (appState.onegui.folders || [])) {
+      const low = String(f.label || '').toLowerCase();
+      if (low && low !== 'core' && low !== 'root') existing.add(low === 'modules' ? 'modules' : (low === 'private' ? 'private' : f.label));
+    }
+    const sel = $('#nsFolderSel');
+    const preLow = String(preFolder || 'modules').toLowerCase();
+    const targetVal = preLow === 'modules' ? 'modules' : (preLow === 'private' ? 'private' : preFolder);
+    if (targetVal && targetVal.toLowerCase() !== 'core') existing.add(targetVal);
+    sel.innerHTML = Array.from(existing).map(f => `<option value="${esc(f)}" ${f.toLowerCase() === preLow ? 'selected' : ''}>📁 ${esc(f)}</option>`).join('');
+    $('#nsNewFolderIn').value = '';
+    $('#nsFileNameIn').value = '';
+    $('#nsGroupIn').value = '';
+    $('#nsAutoIncludeChk').checked = true;
+    $('#nsOpenCodeChk').checked = true;
+    openModal('ogNewScriptModal');
+    setTimeout(() => $('#nsFileNameIn').focus(), 40);
+  }
+
+  $('#btnOgNewScript')?.addEventListener('click', () => openOgNewScriptModal('modules'));
+  $('#nsFileNameIn')?.addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnOgCreateScriptSave').click(); });
+  $('#btnOgCreateScriptSave')?.addEventListener('click', async () => {
+    const customFolder = $('#nsNewFolderIn').value.trim();
+    const folder = customFolder || $('#nsFolderSel').value || 'modules';
+    const fileName = $('#nsFileNameIn').value.trim();
+    if (!fileName) return toast(isIt() ? '⚠️ Inserisci il nome del file .ahk' : '⚠️ Enter a script filename');
+    if (folder.toLowerCase() === 'core') return toast(isIt() ? '⚠️ La cartella Core è protetta!' : '⚠️ The Core folder is protected!');
+    const res = await api('/api/onegui/create-script', {
+      method: 'POST',
+      body: {
+        folder,
+        fileName,
+        groupName: $('#nsGroupIn').value.trim(),
+        autoInclude: $('#nsAutoIncludeChk').checked,
+        openInCode: $('#nsOpenCodeChk').checked,
+        reloadAfter: $('#nsAutoIncludeChk').checked
+      }
+    });
+    if (res && res.ok) {
+      if (res.snapshot) applyOneGuiSnapshot(res.snapshot);
+      closeModal('ogNewScriptModal');
+      toast(isIt() ? `✅ Creato e importato: ${res.relPath}` : `✅ Created & imported: ${res.relPath}`);
+    } else {
+      toast(`⚠️ ${(res && res.error) || 'Error creating script'}`);
+    }
+  });
+
+  $('#btnOgImportAhk')?.addEventListener('click', async () => { toast(isIt() ? '📥 Seleziona lo script .ahk...' : '📥 Select an .ahk script...'); await api('/api/onegui/import-ahk', { method: 'POST' }); });
+  $('#btnOgShutdownAll')?.addEventListener('click', async () => {
+    if (!confirm(isIt() ? 'Chiudere completamente InfaHub-AHK (AHK + WebUI + Server)?' : 'Shut down InfaHub-AHK completely (AHK + WebUI + Server)?')) return;
+    await api('/api/onegui/shutdown-all', { method: 'POST' });
+    window.close();
+  });
   $('#btnOgDocs').addEventListener('click', () => api('/api/open', { method: 'POST', body: { url: 'https://www.autohotkey.com/docs/v2' } }));
-  $('#btnOgClassic').addEventListener('click', () => { toast('🪟 Apro OneGUI Classica...'); api('/api/onegui/open-classic', { method: 'POST' }); });
+  $('#btnOgClassic').addEventListener('click', () => { toast(isIt() ? '🪟 Apro InfaHub-AHK Classica...' : '🪟 Opening InfaHub-AHK Classic...'); api('/api/onegui/open-classic', { method: 'POST' }); });
 
   $('#ogRbInput').addEventListener('input', checkOgRebindConflictLive);
   $('#ogRbInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnOgRbSave').click(); });
@@ -4266,15 +4410,31 @@
         if (res.author) appState.author = res.author;
         if (res.version && $('#lblHubVersion')) $('#lblHubVersion').textContent = `v${res.version}`;
         if (window.HubI18n) window.HubI18n.setLang(appState.settings.language || 'auto');
+        applyAppTheme(appState.settings.theme || 'dark');
         applySettingsForm();
         renderJellyfin();
       }
     } catch {}
   }
 
+  function applyAppTheme(theme) {
+    const t = (theme === 'light') ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    const btn = $('#btnQuickTheme');
+    if (btn) {
+      btn.textContent = t === 'light' ? '☀️' : '🌙';
+      btn.title = t === 'light'
+        ? (isIt() ? 'Tema Chiaro attivo — clicca per Scuro' : 'Light Theme active — click for Dark')
+        : (isIt() ? 'Tema Scuro attivo — clicca per Chiaro' : 'Dark Theme active — click for Light');
+    }
+    const sel = $('#setThemeSel');
+    if (sel) sel.value = t;
+  }
+
   function applySettingsForm() {
     const s = appState.settings;
     if ($('#setLangSel')) $('#setLangSel').value = s.language || 'auto';
+    if ($('#setThemeSel')) $('#setThemeSel').value = s.theme || 'dark';
     if ($('#setMediaSrvName')) $('#setMediaSrvName').value = s.mediaServerName || 'Jellyfin';
     if ($('#setShowMediaSrv')) $('#setShowMediaSrv').checked = s.showMediaServerCard !== false;
     if ($('#setObsVault')) $('#setObsVault').value = s.obsidianVault || '';
@@ -4283,9 +4443,23 @@
     if ($('#setObsJournal')) $('#setObsJournal').value = s.obsidianJournalSub || '05 - Journal\\Day Notes';
   }
 
+  function reRenderAllViewsForLanguage() {
+    if (window.HubI18n) window.HubI18n.applyDomI18n();
+    try { renderOneGuiAll(); } catch {}
+    try { renderProdAll(); } catch {}
+    try { renderFocusAll(); } catch {}
+    try { renderStreamDock(); renderJellyfin(); renderPlaylists(); } catch {}
+    try { renderDevPorts(); renderDevDevices(); renderServiceGroupGrid($('#devOtherServicesGrid'), '', appState.dev.sortOther || 'manual'); renderBackupPanel(); } catch {}
+    try { renderPsProfile(); renderSshConfig(); renderPsPresets(); } catch {}
+    try { renderPcPanel(); renderPcProcesses(); } catch {}
+    try { loadSystemDeps(); } catch {}
+    if (window.HubI18n) window.HubI18n.applyDomI18n();
+  }
+
   async function saveAppSettingsFromUI() {
     const body = {
       language: $('#setLangSel').value,
+      theme: $('#setThemeSel') ? $('#setThemeSel').value : (appState.settings.theme || 'dark'),
       mediaServerName: $('#setMediaSrvName').value.trim() || 'Jellyfin',
       showMediaServerCard: $('#setShowMediaSrv').checked,
       obsidianVault: $('#setObsVault').value.trim(),
@@ -4297,13 +4471,8 @@
     if (res && res.ok) {
       appState.settings = res.settings;
       if (window.HubI18n) window.HubI18n.setLang(appState.settings.language || 'auto');
-      renderStreamDock();
-      renderJellyfin();
-      renderPlaylists();
-      renderDevDevices();
-      renderBackupPanel();
-      renderPsPresets();
-      loadSystemDeps();
+      applyAppTheme(appState.settings.theme || 'dark');
+      reRenderAllViewsForLanguage();
       toast(isIt() ? '✅ Impostazioni salvate!' : '✅ Settings saved!');
     }
   }
@@ -4335,18 +4504,23 @@
     } catch {}
   }
 
+  $('#btnQuickTheme').addEventListener('click', async () => {
+    const next = (appState.settings.theme === 'light') ? 'dark' : 'light';
+    appState.settings.theme = next;
+    applyAppTheme(next);
+    await api('/api/settings', { method: 'PUT', body: { ...appState.settings, theme: next } });
+    toast(next === 'light'
+      ? (isIt() ? '☀️ Tema Chiaro attivato (WebUI + Popup AHK)' : '☀️ Light Theme enabled (WebUI + AHK Popups)')
+      : (isIt() ? '🌙 Tema Scuro attivato (WebUI + Popup AHK)' : '🌙 Dark Theme enabled (WebUI + AHK Popups)'));
+  });
+
   $('#btnQuickLang').addEventListener('click', async () => {
     const next = isIt() ? 'en' : 'it';
     appState.settings.language = next;
     if (window.HubI18n) window.HubI18n.setLang(next);
     applySettingsForm();
     await api('/api/settings', { method: 'PUT', body: { ...appState.settings, language: next } });
-    renderStreamDock();
-    renderJellyfin();
-    renderPlaylists();
-    renderDevDevices();
-    renderBackupPanel();
-    renderPsPresets();
+    reRenderAllViewsForLanguage();
     toast(next === 'it' ? '🇮🇹 Lingua impostata: Italiano' : '🇬🇧 Language set to English');
   });
 
@@ -4420,9 +4594,123 @@
     } catch {}
   });
 
+
+  $$('#prodSubSwitch button').forEach(b => b.addEventListener('click', () => switchApp(b.dataset.psub)));
+
+  function updateBackupFilenamePreview() {
+    const pre = ($('#inpBackupPrefix')?.value || 'InfaHub-AHK_backup').trim() || 'InfaHub-AHK_backup';
+    const df = $('#selBackupDateFmt')?.value || 'YYYY-MM-DD_HH-mm-ss';
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    const Y = d.getFullYear(), Mo = pad(d.getMonth()+1), D = pad(d.getDate()), H = pad(d.getHours()), Mi = pad(d.getMinutes()), S = pad(d.getSeconds());
+    const ts = df === 'YYYY-MM-DD' ? `${Y}-${Mo}-${D}` : (df === 'DD-MM-YYYY_HH-mm' ? `${D}-${Mo}-${Y}_${H}-${Mi}` : (df === 'YYYYMMDD_HHmmss' ? `${Y}${Mo}${D}_${H}${Mi}${S}` : `${Y}-${Mo}-${D}_${H}-${Mi}-${S}`));
+    if ($('#lblBackupPreview')) $('#lblBackupPreview').textContent = `${pre}_${ts}.zip`;
+  }
+  $('#inpBackupPrefix')?.addEventListener('input', updateBackupFilenamePreview);
+  $('#selBackupDateFmt')?.addEventListener('change', updateBackupFilenamePreview);
+
+  let obsSnippetsCache = [];
+  function syncObsidianAdvForm() {
+    const s = appState.settings || {};
+    if ($('#obsAdvVault')) $('#obsAdvVault').value = s.obsidianVault || '';
+    if ($('#obsAdvRoot')) $('#obsAdvRoot').value = s.obsidianRoot || '';
+    if ($('#obsAdvInbox')) $('#obsAdvInbox').value = s.obsidianInboxSub || '00 - Inbox';
+    if ($('#obsAdvJournal')) $('#obsAdvJournal').value = s.obsidianJournalSub || '05 - Journal\\Day Notes';
+    if ($('#obsAdvStudy')) $('#obsAdvStudy').value = s.obsidianStudySub || '02 - Study';
+    if ($('#obsAdvSnips')) $('#obsAdvSnips').value = s.obsidianSnippetsFile || 'Snippets.md';
+    if ($('#obsAdvFocusTarget')) $('#obsAdvFocusTarget').value = s.obsidianFocusTarget || 'journal';
+    if ($('#obsAdvFocusHeading')) $('#obsAdvFocusHeading').value = s.obsidianFocusHeading || '## ⏱️ Focus Log';
+    if ($('#obsAdvFocusAuto')) $('#obsAdvFocusAuto').checked = Boolean(s.obsidianFocusAutoExport);
+    if ($('#obsAdvFocusFile')) $('#obsAdvFocusFile').value = s.obsidianFocusFile || 'Focus_Tracker_Log.md';
+    if ($('#obsAdvFocusFmt')) $('#obsAdvFocusFmt').value = s.obsidianFocusFormat || 'bullet';
+    if ($('#obsAdvFocusNotes')) $('#obsAdvFocusNotes').checked = s.obsidianFocusIncludeNotes !== false;
+  }
+  function renderObsidianSnippets() {
+    const box = $('#obsSnipsList');
+    if (!box) return;
+    const q = ($('#obsSnipSearch')?.value || '').trim().toLowerCase();
+    const list = obsSnippetsCache.filter(s => !q || `${s.title} ${s.lang} ${s.code}`.toLowerCase().includes(q));
+    if (!list.length) {
+      box.innerHTML = `<div style="color:var(--muted); font-size:12px; text-align:center; padding:16px;">${isIt() ? 'Nessuno snippet trovato in Snippets.md.' : 'No snippets found in Snippets.md.'}</div>`;
+      return;
+    }
+    box.innerHTML = list.map((s, idx) => `
+      <div class="obs-snip-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <strong style="font-size:13px;">${esc(s.title)}</strong>
+          <div style="display:flex; gap:5px; align-items:center;">
+            ${s.lang ? `<span class="pill">${esc(s.lang)}</span>` : ''}
+            <button class="btn btn-sm" data-copy-obsnip="${idx}">📋</button>
+          </div>
+        </div>
+        <pre style="margin:0; font-size:11.5px; max-height:80px; overflow:auto; font-family:Consolas,monospace; color:var(--text-2);">${esc(s.code)}</pre>
+      </div>
+    `).join('');
+    box.querySelectorAll('[data-copy-obsnip]').forEach(b => b.addEventListener('click', () => {
+      const item = list[Number(b.dataset.copyObsnip)];
+      if (item) { navigator.clipboard?.writeText(item.code).catch(() => {}); toast(`📋 Copied: ${item.title}`); }
+    }));
+  }
+  async function loadObsidianSnippets() {
+    try {
+      const res = await api('/api/obsidian/snippets');
+      obsSnippetsCache = (res && res.snippets) || [];
+      renderObsidianSnippets();
+    } catch {}
+  }
+  $('#obsSnipSearch')?.addEventListener('input', renderObsidianSnippets);
+  $('#btnObsRefreshSnips')?.addEventListener('click', loadObsidianSnippets);
+  $('#btnObsCaptureSend')?.addEventListener('click', async () => {
+    const text = $('#obsCapText').value.trim();
+    if (!text) return toast('⚠️ Write a note first');
+    const res = await api('/api/obsidian/capture', { method: 'POST', body: { text, tags: $('#obsCapTags').value.trim() } });
+    if (res.ok) { $('#obsCapText').value = ''; $('#obsCapTags').value = ''; toast('📥 Saved to Obsidian Inbox!'); }
+    else toast(`⚠️ ${res.error}`);
+  });
+  $('#btnObsDailySend')?.addEventListener('click', async () => {
+    const entry = $('#obsDailyText').value.trim();
+    if (!entry) return toast('⚠️ Enter a log message');
+    const res = await api('/api/obsidian/daily-log', { method: 'POST', body: { entry, category: $('#obsDailyCat').value } });
+    if (res.ok) { $('#obsDailyText').value = ''; toast('📓 Appended to Daily Journal!'); }
+    else toast(`⚠️ ${res.error}`);
+  });
+  $('#btnObsStudyCreate')?.addEventListener('click', async () => {
+    const topic = $('#obsStudyTopic').value.trim();
+    if (!topic) return toast('⚠️ Enter a topic title');
+    const res = await api('/api/obsidian/study-note', { method: 'POST', body: { topic, body: $('#obsStudyBody').value.trim(), open: $('#obsStudyOpen').checked } });
+    if (res.ok) { $('#obsStudyTopic').value = ''; $('#obsStudyBody').value = ''; toast('📚 Study Note created!'); }
+    else toast(`⚠️ ${res.error}`);
+  });
+  $('#btnObsDetectAdv')?.addEventListener('click', async () => {
+    const res = await api('/api/settings/detect-obsidian', { method: 'POST' });
+    if (res && res.ok && res.root) {
+      $('#obsAdvVault').value = res.vault || '';
+      $('#obsAdvRoot').value = res.root || '';
+      toast(`✅ Found vault: ${res.vault}`);
+    } else toast('ℹ️ No vault detected in Documents\\Obsidian');
+  });
+  $('#btnObsSaveAdv')?.addEventListener('click', async () => {
+    const body = {
+      ...appState.settings,
+      obsidianVault: $('#obsAdvVault').value.trim(),
+      obsidianRoot: $('#obsAdvRoot').value.trim(),
+      obsidianInboxSub: $('#obsAdvInbox').value.trim() || '00 - Inbox',
+      obsidianJournalSub: $('#obsAdvJournal').value.trim() || '05 - Journal\\Day Notes',
+      obsidianStudySub: $('#obsAdvStudy').value.trim() || '02 - Study',
+      obsidianSnippetsFile: $('#obsAdvSnips').value.trim() || 'Snippets.md',
+      obsidianFocusTarget: $('#obsAdvFocusTarget').value,
+      obsidianFocusHeading: $('#obsAdvFocusHeading').value.trim() || '## ⏱️ Focus Log',
+      obsidianFocusAutoExport: $('#obsAdvFocusAuto').checked,
+      obsidianFocusFile: $('#obsAdvFocusFile')?.value.trim() || 'Focus_Tracker_Log.md',
+      obsidianFocusFormat: $('#obsAdvFocusFmt')?.value || 'bullet',
+      obsidianFocusIncludeNotes: $('#obsAdvFocusNotes') ? $('#obsAdvFocusNotes').checked : true
+    };
+    const res = await api('/api/settings', { method: 'PUT', body });
+    if (res && res.ok) { appState.settings = res.settings; applySettingsForm(); loadObsidianSnippets(); toast('✅ Obsidian setup saved!'); }
+  });
+
   // --- Boot ---
   const qs = new URLSearchParams(window.location.search);
-  const bootApp = qs.get('app') || 'tasks';
+  const bootApp = qs.get('app') || 'onegui';
   const bootAction = qs.get('action') || '';
 
   loadAppSettings().then(() => Promise.all([loadOneGuiData(), loadProdData(), loadFocusData(), loadMediaData(), loadDevPorts(), loadDevServices(), loadBackupStatus(), loadPsProfile(), loadPcStatus(false)])).then(async () => {
@@ -4433,6 +4721,7 @@
     } catch {}
 
     switchApp(bootApp);
+    if (window.HubI18n) window.HubI18n.applyDomI18n();
     if (bootAction === 'quick_task') {
       openQuickTaskModal({});
     } else if (bootAction === 'quick_watch') {

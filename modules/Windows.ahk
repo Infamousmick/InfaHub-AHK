@@ -2,8 +2,8 @@
 ; MODULO GESTIONE FINESTRE, TASKBAR VOLUME & WORKSPACE MANAGER v2
 ; ==============================================================================
 
-; GROUP: Gestione Finestre
-^Space:: ; Alterna lo stato "Sempre in primo piano" (Pin) della finestra attiva
+; GROUP: Window Management
+^Space:: ; Toggle "Always On Top" (Pin) for active window
 {
     WinSetAlwaysOnTop(-1, "A")
     nomeFinestra := WinGetTitle("A")
@@ -11,8 +11,8 @@
     Toast(isPinned ? "📌 PIN ATTIVATO`n" nomeFinestra : "❌ PIN DISATTIVATO`n" nomeFinestra)
 }
 
-; GROUP: Gestione Finestre
-#WheelDown:: ; Diminuisce l'opacità della finestra attiva (più trasparente)
+; GROUP: Window Management
+#WheelDown:: ; Decrease active window opacity (more transparent)
 {
     curr := WinGetTransparent("A")
     if (curr = "")
@@ -20,8 +20,8 @@
     WinSetTransparent(Max(30, curr - 15), "A")
 }
 
-; GROUP: Gestione Finestre
-#WheelUp:: ; Aumenta l'opacità della finestra attiva (più solida)
+; GROUP: Window Management
+#WheelUp:: ; Increase active window opacity (more opaque)
 {
     curr := WinGetTransparent("A")
     if (curr = "")
@@ -30,14 +30,14 @@
     WinSetTransparent(nextVal >= 255 ? "Off" : nextVal, "A")
 }
 
-; GROUP: Gestione Finestre
-#~LButton:: ; Ripristina opacità finestra al 100%
+; GROUP: Window Management
+#~LButton:: ; Reset active window opacity to 100%
 {
     WinSetTransparent("Off", "A")
 }
 
-; GROUP: Gestione Finestre
-^!Down:: ; Scorrimento rapido verso il basso
+; GROUP: Window Management
+^!Down:: ; Fast scroll down
 {
     Loop 60 {
         Send("{WheelDown}")
@@ -46,8 +46,8 @@
     Toast("🔽 Picchiata completata!", 1200)
 }
 
-; GROUP: Gestione Finestre
-^!Up:: ; Scorrimento rapido verso l'alto
+; GROUP: Window Management
+^!Up:: ; Fast scroll up
 {
     Loop 60 {
         Send("{WheelUp}")
@@ -56,8 +56,8 @@
     Toast("🔼 Risalita completata!", 1200)
 }
 
-; GROUP: Gestione Finestre
-#!c:: ; Centra e ridimensiona la finestra attiva all'80% del monitor corrente
+; GROUP: Window Management
+#!c:: ; Center & resize active window to 80% of current monitor
 {
     hwnd := WinExist("A")
     if !hwnd
@@ -75,8 +75,8 @@
     Toast("🪟 Finestra centrata (Monitor " monIdx ")", 1200)
 }
 
-; GROUP: Gestione Finestre
-#!m:: ; Sposta la finestra attiva sul monitor successivo
+; GROUP: Window Management
+#!m:: ; Move active window to next monitor
 {
     monCount := MonitorGetCount()
     if (monCount < 2) {
@@ -113,14 +113,14 @@
     Toast("🖥️ Spostata su Monitor " nextMon, 1200)
 }
 
-; GROUP: Gestione Finestre
-#!Left:: ; Affianca finestra attiva sul 65% sinistro del monitor corrente
+; GROUP: Window Management
+#!Left:: ; Snap active window to left 65% of current monitor
 {
     Windows_SnapSplit(0.0, 0.65, "⬅️ Split 65% Sinistra")
 }
 
-; GROUP: Gestione Finestre
-#!Right:: ; Affianca finestra attiva sul 35% destro del monitor corrente
+; GROUP: Window Management
+#!Right:: ; Snap active window to right 35% of current monitor
 {
     Windows_SnapSplit(0.65, 0.35, "➡️ Split 35% Destra")
 }
@@ -151,8 +151,8 @@ MouseIsOverTaskbar() {
 
 #HotIf MouseIsOverTaskbar()
 
-; GROUP: Gestione Finestre
-WheelUp:: ; Alza il volume scorrendo la rotellina sulla Taskbar
+; GROUP: Window Management
+WheelUp:: ; Increase volume by scrolling mouse wheel on Taskbar
 {
     try {
         if SoundGetMute()
@@ -164,8 +164,8 @@ WheelUp:: ; Alza il volume scorrendo la rotellina sulla Taskbar
     }
 }
 
-; GROUP: Gestione Finestre
-WheelDown:: ; Abbassa il volume scorrendo la rotellina sulla Taskbar
+; GROUP: Window Management
+WheelDown:: ; Decrease volume by scrolling mouse wheel on Taskbar
 {
     try {
         SoundSetVolume("-4")
@@ -175,8 +175,8 @@ WheelDown:: ; Abbassa il volume scorrendo la rotellina sulla Taskbar
     }
 }
 
-; GROUP: Gestione Finestre
-MButton:: ; Mute / Unmute cliccando la rotellina sulla Taskbar
+; GROUP: Window Management
+MButton:: ; Toggle audio Mute by middle-clicking Taskbar
 {
     try {
         SoundSetMute(-1)
@@ -227,7 +227,7 @@ GetSafeWindowBounds(hwnd) {
 ; ==============================================================================
 
 ; GROUP: Workspace Manager
-^#w::WorkspaceManager_Show() ; Apri Workspace Manager v2 (salva/modifica/avvia layout)
+^#w::WorkspaceManager_Show() ; Open Workspace Manager v2 (save/edit/launch multi-app layouts)
 
 ; Helper per leggere/scrivere la lista persistente di eseguibili esclusi
 Ws_GetExcludedExes() {
@@ -303,7 +303,7 @@ WorkspaceManager_Show() {
     MainGui.SetFont("s10", "Segoe UI")
     MainGui.OnEvent("Escape", (*) => MainGui.Destroy())
 
-    MainGui.Add("Text", "w330", "Seleziona un Workspace salvato:")
+    MainGui.Add("Text", "w330", L("Seleziona un Workspace salvato:", "Select a saved Workspace:"))
 
     arr_WsNames := []
     if FileExist(g_WsIniFile) {
@@ -318,20 +318,21 @@ WorkspaceManager_Show() {
     }
 
     ComboWs := MainGui.Add("ComboBox", "w330 Choose1", arr_WsNames)
-    ChkNewWin := MainGui.Add("Checkbox", "xm y+10 Checked", "Forza nuova finestra per Chrome/Edge/VS Code")
+    ChkNewWin := MainGui.Add("Checkbox", "xm y+10 Checked", L("Forza nuova finestra per Chrome/Edge/VS Code", "Force new window for Chrome/Edge/VS Code"))
 
     MainGui.Add("Text", "xm y+10 w330 h2 0x10")
 
-    BtnAvvia := MainGui.Add("Button", "xm y+10 w330 h40 Default", "🚀 AVVIA WORKSPACE")
-    BtnCrea := MainGui.Add("Button", "xm y+8 w160 h34", "➕ Crea Nuovo")
-    BtnModifica := MainGui.Add("Button", "x+10 w160 h34", "✏️ Modifica / Elimina")
-    BtnEsclusioni := MainGui.Add("Button", "xm y+8 w330 h28", "🚫 Gestisci App Escluse dallo Scan")
+    BtnAvvia := MainGui.Add("Button", "xm y+10 w330 h40 Default", L("🚀 AVVIA WORKSPACE", "🚀 LAUNCH WORKSPACE"))
+    BtnCrea := MainGui.Add("Button", "xm y+8 w160 h34", L("➕ Crea Nuovo", "➕ Create New"))
+    BtnModifica := MainGui.Add("Button", "x+10 w160 h34", L("✏️ Modifica / Elimina", "✏️ Edit / Delete"))
+    BtnEsclusioni := MainGui.Add("Button", "xm y+8 w330 h28", L("🚫 Gestisci App Escluse dallo Scan", "🚫 Manage Scan Exclusions"))
 
     BtnAvvia.OnEvent("Click", (*) => LaunchWorkspace(ComboWs.Text, ChkNewWin.Value = 1, MainGui))
     BtnCrea.OnEvent("Click", (*) => OpenWorkspaceEditor("", MainGui))
     BtnModifica.OnEvent("Click", (*) => OpenWorkspaceEditor(ComboWs.Text, MainGui))
     BtnEsclusioni.OnEvent("Click", (*) => OpenExclusionsGui())
 
+    InfaGui_ThemeAll(MainGui)
     MainGui.Show()
 
     ; ==========================================================================
@@ -343,14 +344,14 @@ WorkspaceManager_Show() {
         for k in exMap
             exText .= (exText != "" ? "`r`n" : "") k
 
-        ExGui := Gui("+AlwaysOnTop -MinimizeBox", "App Escluse dallo Scan")
+        ExGui := Gui("+AlwaysOnTop -MinimizeBox", L("App Escluse dallo Scan", "Scan Exclusions"))
         ExGui.MarginX := 14, ExGui.MarginY := 14
         ExGui.SetFont("s9", "Segoe UI")
         ExGui.OnEvent("Escape", (*) => ExGui.Destroy())
 
         ExGui.Add("Text", "w360", "Un eseguibile per riga (es. Spotify.exe, Discord.exe).`nQueste app non appariranno quando premi 'Rileva Finestre':")
         EdtEx := ExGui.Add("Edit", "xm y+8 w360 r12 Multi VScroll", exText)
-        BtnSaveEx := ExGui.Add("Button", "xm y+10 w360 h32 Default", "💾 Salva Lista Esclusioni")
+        BtnSaveEx := ExGui.Add("Button", "xm y+10 w360 h32 Default", L("💾 Salva Lista Esclusioni", "💾 Save Exclusion List"))
 
         SaveEx(*) {
             newMap := Map()
@@ -365,6 +366,7 @@ WorkspaceManager_Show() {
         }
 
         BtnSaveEx.OnEvent("Click", SaveEx)
+        InfaGui_ThemeAll(ExGui)
         ExGui.Show()
     }
 
@@ -388,12 +390,12 @@ WorkspaceManager_Show() {
         EdGui.OnEvent("Escape", (*) => EdGui.Destroy())
 
         ; Barra superiore
-        EdGui.Add("Text", "xm y15 w115", "Nome Workspace:")
+        EdGui.Add("Text", "xm y15 w115", L("Nome Workspace:", "Workspace Name:"))
         InpName := EdGui.Add("Edit", "x+6 yp-3 w230", isEdit ? existingWsName : "Workspace_" FormatTime(, "ddMM_HHmm"))
 
-        BtnScanReplace := EdGui.Add("Button", "x+12 yp-1 w155 h26", "🔍 Rileva Finestre Ora")
-        BtnScanAppend := EdGui.Add("Button", "x+6 yp w140 h26", "➕ Aggiungi Aperte")
-        BtnAddManual := EdGui.Add("Button", "x+6 yp w125 h26", "📝 Aggiungi App")
+        BtnScanReplace := EdGui.Add("Button", "x+12 yp-1 w155 h26", L("🔍 Rileva Finestre Ora", "🔍 Scan Open Windows"))
+        BtnScanAppend := EdGui.Add("Button", "x+6 yp w140 h26", L("➕ Aggiungi Aperte", "➕ Append Open"))
+        BtnAddManual := EdGui.Add("Button", "x+6 yp w125 h26", L("📝 Aggiungi App", "📝 Add App"))
 
         EdGui.Add("Text", "xm y+10 c666666", "Spunta le finestre da includere. Click destro su una riga per rimuoverla, testarla o escludere l'app per sempre.")
 
@@ -401,9 +403,9 @@ WorkspaceManager_Show() {
         LV.ModifyCol(1, 115), LV.ModifyCol(2, 165), LV.ModifyCol(3, 55), LV.ModifyCol(4, 50), LV.ModifyCol(5, 50), LV.ModifyCol(6, 50), LV.ModifyCol(7, 50), LV.ModifyCol(8, 265)
 
         ; --- Pannello Dettagli Riga Selezionata ---
-        EdGui.Add("GroupBox", "xm y+10 w820 h178", "Modifica Parametri Riga Selezionata")
+        EdGui.Add("GroupBox", "xm y+10 w820 h178", L("Modifica Parametri Riga Selezionata", "Edit Selected Row Parameters"))
 
-        EdGui.Add("Text", "xm+12 yp+24 w45", "Stato:")
+        EdGui.Add("Text", "xm+12 yp+24 w45", L("Stato:", "State:"))
         DropState := EdGui.Add("DropDownList", "x+4 yp-3 w85 Choose1", ["Normal", "Max"])
         EdGui.Add("Text", "x+14 yp+3 w16", "X:")
         EdtX := EdGui.Add("Edit", "x+4 yp-3 w55")
@@ -413,22 +415,22 @@ WorkspaceManager_Show() {
         EdtW := EdGui.Add("Edit", "x+4 yp-3 w55")
         EdGui.Add("Text", "x+10 yp+3 w18", "H:")
         EdtH := EdGui.Add("Edit", "x+4 yp-3 w55")
-        BtnSnapCurr := EdGui.Add("Button", "x+14 yp-1 w120 h24", "📐 Usa 80% Schermo")
-        BtnBrowseTarget := EdGui.Add("Button", "x+6 yp w115 h24", "📂 Sfoglia Cartella")
+        BtnSnapCurr := EdGui.Add("Button", "x+14 yp-1 w120 h24", L("📐 Usa 80% Schermo", "📐 Use 80% Screen"))
+        BtnBrowseTarget := EdGui.Add("Button", "x+6 yp w115 h24", L("📂 Sfoglia Cartella", "📂 Browse Folder"))
 
         EdGui.Add("Text", "xm+12 y+12 w790", "Target / URL Chrome (uno per riga) oppure Percorso Cartella VS Code / Esplora File:")
         EdtTargets := EdGui.Add("Edit", "xm+12 y+4 w660 h72 Multi VScroll WantReturn")
 
-        BtnApplyRow := EdGui.Add("Button", "x+10 yp w125 h34", "✅ Applica a Riga")
-        BtnTestRow := EdGui.Add("Button", "xp y+6 w125 h32", "▶️ Testa Solo Riga")
+        BtnApplyRow := EdGui.Add("Button", "x+10 yp w125 h34", L("✅ Applica a Riga", "✅ Apply to Row"))
+        BtnTestRow := EdGui.Add("Button", "xp y+6 w125 h32", L("▶️ Testa Solo Riga", "▶️ Test Row Only"))
 
         ; Barra inferiore
         EdGui.Add("Text", "xm y+22 w820 h2 0x10")
         BtnSalva := EdGui.Add("Button", "xm y+10 w250 h36 Default", isEdit ? "💾 Salva Modifiche" : "💾 Salva Nuovo Workspace")
-        BtnBack := EdGui.Add("Button", "x+10 yp w130 h36", "⬅️ Indietro")
+        BtnBack := EdGui.Add("Button", "x+10 yp w130 h36", L("⬅️ Indietro", "⬅️ Back"))
         BtnElimina := ""
         if isEdit
-            BtnElimina := EdGui.Add("Button", "x+280 yp w150 h36", "🗑️ Elimina Workspace")
+            BtnElimina := EdGui.Add("Button", "x+280 yp w150 h36", L("🗑️ Elimina Workspace", "🗑️ Delete Workspace"))
 
         ; --- Helper interni dell'Editor ---
         RebuildLV() {
@@ -555,6 +557,7 @@ WorkspaceManager_Show() {
                 rowsData.Push(item)
             }
 
+            InfaGui_ThemeAll(EdGui)
             EdGui.Show()
             RebuildLV()
             Toast("✅ Rilevate " scanned.Length " finestre!", 2000)
@@ -688,8 +691,8 @@ WorkspaceManager_Show() {
                 return
             d := rowsData[Item]
             ctx := Menu()
-            ctx.Add("▶️ Testa avvio di questa riga", (*) => LaunchSingleAppEntry(d, true))
-            ctx.Add("🗑️ Rimuovi riga da questo Workspace", (*) => RemoveRow(Item))
+            ctx.Add(L("▶️ Testa avvio di questa riga", "▶️ Test launch this row"), (*) => LaunchSingleAppEntry(d, true))
+            ctx.Add(L("🗑️ Rimuovi riga da questo Workspace", "🗑️ Remove row from Workspace"), (*) => RemoveRow(Item))
             ctx.Add()
             ctx.Add("🚫 Escludi sempre '" d.Exe "' dallo scan", (*) => ExcludeAppForever(Item))
             ctx.Show(X, Y)
@@ -755,7 +758,7 @@ WorkspaceManager_Show() {
         }
 
         OnDelete(*) {
-            if (MsgBox("Eliminare definitivamente '" existingWsName "'?", "Conferma", "YesNo Icon?") = "Yes") {
+            if (MsgBox(L("Eliminare definitivamente '" existingWsName "'?", "Permanently delete '" existingWsName "'?"), L("Conferma", "Confirm"), "YesNo Icon?") = "Yes") {
                 IniDelete(g_WsIniFile, existingWsName)
                 EdGui.Destroy()
                 Toast("🗑️ Workspace eliminato!", 1800)

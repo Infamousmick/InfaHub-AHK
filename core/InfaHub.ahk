@@ -1,5 +1,5 @@
 ; ==============================================================================
-; THE ONE GUI TO RULE THEM ALL ! (v6 Gestore Conflitti + Launch senza chiusura)
+; INFAHUB-AHK COMMAND PALETTE (Classic Fallback + Web Bridge) (v6 Gestore Conflitti + Launch senza chiusura)
 ; Modulo incluso da Main.ahk - Non avviare direttamente!
 ; Scorciatoia: Ctrl + Win + Alt + A
 ; ==============================================================================
@@ -11,8 +11,145 @@ global g_OneGuiCapturing := false
 global g_OneGuiCaptureHook := ""
 global g_OneGuiCapturedMouse := ""
 
-; GROUP: Core GUI
-^#!a::OneGui_ShowWeb() ; Apri "The One GUI to rule them all !" (WebUI moderna)
+; GROUP: InfaHub-AHK Core
+^#!a::OneGui_ShowWeb() ; Open InfaHub-AHK Command Center (Modern WebUI)
+^#a::OneGui_ShowWeb() ; Quick Open InfaHub-AHK -> Commands
+!+c::WebUi_OpenHub("settings", "", '{"app":"settings"}') ; Open InfaHub-AHK -> Settings & Backup
+!+b::Dev_RunManualBackup() ; Run 1-Click Suite Backup (.zip + optional Cloud sync)
+^#i::InfaHub_ImportAhkScript() ; Import an external .ahk script dynamically into InfaHub-AHK
+^!r::InfaHub_Reload() ; Reload InfaHub-AHK
+^#!Esc::InfaHub_ExitAhk() ; Exit InfaHub-AHK (AHK script only)
+^#!q::InfaHub_ShutdownAll() ; Full Shutdown InfaHub-AHK (AHK + WebUI window + local Node.js server)
+
+; GROUP: InfaHub-AHK Workspaces
+!+p::Prod_ShowHub("tasks") ; Open InfaHub-AHK -> Productivity: Tasks (List, Kanban, Calendar)
+#!y::Prod_ShowHub("watchlist") ; Open InfaHub-AHK -> Productivity: Watchlist & Research
+^+t::Focus_ShowHub() ; Open InfaHub-AHK -> Productivity: Focus Timer & Tracker
+!+m::Media_ShowHub() ; Open InfaHub-AHK -> Media & Streaming Hub
+!+d::Dev_ShowMonitorHub() ; Open InfaHub-AHK -> Devices & Services Monitor
+!+s::Dev_ShowShellHub() ; Open InfaHub-AHK -> Shell & SSH Manager ($PROFILE + ~/.ssh/config)
+!+h::System_ShowPcHub() ; Open InfaHub-AHK -> PC, Processes, Disks & Battery Health
+
+InfaHub_Reload() {
+    Toast(L("🔄 Ricarico InfaHub-AHK...", "🔄 Reloading InfaHub-AHK..."), 700)
+    Sleep(350)
+    Reload()
+}
+
+InfaHub_ExitAhk() {
+    if (MsgBox(L("Vuoi chiudere InfaHub-AHK?", "Close InfaHub-AHK?"), L("Conferma chiusura", "Confirm Exit"), "YesNo Icon? 262144") = "Yes")
+        ExitApp()
+}
+
+InfaHub_ShutdownAll(skipConfirm := false) {
+    if !skipConfirm {
+        ans := MsgBox(
+            L("Vuoi chiudere completamente InfaHub-AHK (AHK + finestra WebUI + server locale)?",
+              "Shut down InfaHub-AHK completely (AHK + WebUI window + local server)?"),
+            "InfaHub-AHK", "YesNo Icon? 262144"
+        )
+        if (ans != "Yes")
+            return
+    }
+    try WebUi_Http("POST", "/api/shutdown", "", 600)
+    try {
+        for hwnd in WinGetList() {
+            t := ""
+            try t := WinGetTitle("ahk_id " hwnd)
+            if (InStr(t, "InfaHub-AHK") && WinGetProcessName("ahk_id " hwnd) ~= "i)^(chrome|msedge|brave)\.exe$")
+                WinClose("ahk_id " hwnd)
+        }
+    }
+    ExitApp()
+}
+
+InfaHub_ImportAhkScript() {
+    srcFile := FileSelect(3, A_Desktop, L("Seleziona uno script .ahk da importare in InfaHub-AHK", "Select an .ahk script to import into InfaHub-AHK"), "AutoHotkey Scripts (*.ahk)")
+    if (srcFile = "")
+        return
+    SplitPath(srcFile, &fileName)
+
+    ; Scan existing subfolders inside InfaHub-AHK
+    folders := ["modules", "private"]
+    Loop Files, A_ScriptDir "\*", "D" {
+        fn := A_LoopFileName
+        if (fn ~= "i)^(\.git|config|webui|docs|node_modules|core)$")
+            continue
+        found := false
+        for ex in folders
+            if (StrLower(ex) = StrLower(fn))
+                found := true
+        if !found
+            folders.Push(fn)
+    }
+
+    IG := InfaGui_Create(L("📥 Importa Script .ahk — InfaHub-AHK", "📥 Import .ahk Script — InfaHub-AHK"), "+AlwaysOnTop -MinimizeBox", 18, 16)
+    IG.Add("Text", "xm w420", L("File selezionato: ", "Selected file: ") fileName)
+    IG.Add("Text", "xm y+10 w420", L("Cartella di destinazione (esistente):", "Destination folder (existing):"))
+    DDL := IG.Add("DropDownList", "xm y+4 w420 Choose1", folders)
+    IG.Add("Text", "xm y+10 w420", L("Oppure crea una nuova cartella (opzionale):", "Or create a new folder (optional):"))
+    EdtNew := IG.Add("Edit", "xm y+4 w420")
+    ChkInclude := IG.Add("Checkbox", "xm y+10 Checked", L("Aggiungi automaticamente #Include in Main.ahk e ricarica", "Automatically add #Include to Main.ahk and reload"))
+    BtnCancel := IG.Add("Button", "xm+196 y+14 w108 h30", L("Annulla", "Cancel"))
+    BtnImport := IG.Add("Button", "x+8 yp w108 h30 Default", L("📥 Importa", "📥 Import"))
+
+    DoImport(*) {
+        targetFolder := Trim(EdtNew.Value) != "" ? RegExReplace(Trim(EdtNew.Value), '[\\/:*?"<>|]', "") : DDL.Text
+        if (targetFolder = "")
+            return Toast(L("⚠️ Cartella non valida!", "⚠️ Invalid folder name!"), 1800)
+        destDir := A_ScriptDir "\" targetFolder
+        if !DirExist(destDir)
+            DirCreate(destDir)
+        if (StrLower(targetFolder) = "core") {
+            MsgBox(L("La cartella 'core' è riservata al sistema. Scegli un'altra cartella (es. modules o private).", "The 'core' folder is reserved for system files. Pick another folder (e.g. modules or private)."), "InfaHub-AHK", "Icon! 262144 Owner" IG.Hwnd)
+            return
+        }
+        destFile := destDir "\" fileName
+        isSameFile := (StrLower(RTrim(srcFile, "\")) = StrLower(RTrim(destFile, "\")))
+        if (!isSameFile) {
+            if FileExist(destFile) {
+                if (MsgBox(L("Il file '" fileName "' esiste già in '" targetFolder "'. Sovrascrivere?", "File '" fileName "' already exists in '" targetFolder "'. Overwrite?"), "InfaHub-AHK", "YesNo Icon! 262144 Owner" IG.Hwnd) != "Yes")
+                    return
+            }
+            try {
+                FileCopy(srcFile, destFile, 1)
+            } catch as err {
+                try {
+                    rawSrc := FileRead(srcFile, "UTF-8")
+                    if FileExist(destFile)
+                        FileDelete(destFile)
+                    FileAppend(rawSrc, destFile, "UTF-8")
+                } catch as err2 {
+                    MsgBox(L("Errore copia file:`n", "File copy error:`n") err2.Message, "InfaHub-AHK", "IconX 262144 Owner" IG.Hwnd)
+                    return
+                }
+            }
+        }
+        if (ChkInclude.Value) {
+            relInc := targetFolder "\" fileName
+            incLine := (StrLower(targetFolder) = "private") ? ('#Include *i "' relInc '"') : ('#Include "' relInc '"')
+            mainFile := A_ScriptDir "\Main.ahk"
+            mRaw := FileRead(mainFile, "UTF-8")
+            if !InStr(mRaw, relInc) {
+                FileAppend("`r`n" incLine "`r`n", mainFile, "UTF-8")
+            }
+        }
+        IG.Destroy()
+        Toast(L("✅ Importato " fileName " in " targetFolder "\! Ricarico...", "✅ Imported " fileName " into " targetFolder "\! Reloading..."), 2200)
+        if (ChkInclude.Value) {
+            Sleep(500)
+            Reload()
+        }
+    }
+
+    BtnImport.OnEvent("Click", DoImport)
+    BtnCancel.OnEvent("Click", (*) => IG.Destroy())
+    IG.OnEvent("Escape", (*) => IG.Destroy())
+    IG.OnEvent("Close", (*) => IG.Destroy())
+    InfaGui_ThemeAll(IG)
+    IG.Show()
+}
+
 
 ; Navigazione da tastiera attiva solo quando OneGui è in primo piano
 OneGui_IsActive() {
@@ -470,7 +607,7 @@ OneGui_ExtractHotstringBody(line, afterPos) {
     return Trim(body)
 }
 
-; Calcola il nome cartella relativo rispetto ad AHK-Suite (o esterni\ se fuori cartella)
+; Calcola il nome cartella relativo rispetto ad InfaHub-AHK (o esterni\ se fuori cartella)
 OneGui_GetFolderInfo(fullPath) {
     rootPrefix := StrLower(RTrim(A_ScriptDir, "\") "\")
     fullLow := StrLower(fullPath)
@@ -528,7 +665,7 @@ OneGui_SaveCollapsedState(stateKey, isCollapsed) {
     try IniWrite(isCollapsed ? "1" : "0", g_ConfigFile, "CollapsedGroups", stateKey)
 }
 
-; Apre The One GUI nella WebUI moderna dell'AHK Command Hub (con fallback automatico alla GUI classica)
+; Apre The One GUI nella WebUI moderna dell'InfaHub-AHK (con fallback automatico alla GUI classica)
 OneGui_ShowWeb() {
     sse := '{"app":"onegui","action":"focus_onegui"}'
     if !WebUi_OpenHub("onegui", "", sse)
@@ -633,7 +770,7 @@ OneGui_Show() {
     global g_OneGui, g_OneGuiState, g_OneGuiCollapsed, g_ConfigFile, g_StatsFile, g_SuppressAutoReload
     global g_LastExternalHwnd
 
-    var_GuiTitle := "The One GUI to rule them all !"
+    var_GuiTitle := "InfaHub-AHK — Commands"
     if IsObject(g_OneGui) && WinExist("ahk_id " g_OneGui.Hwnd) {
         if (WinGetMinMax("ahk_id " g_OneGui.Hwnd) = -1 || !WinActive("ahk_id " g_OneGui.Hwnd)) {
             g_OneGui.Restore()
@@ -1306,7 +1443,7 @@ OneGui_Show() {
         ans := MsgBox(
             "Vuoi disabilitare '" e.hk_display "' in " e.moduleName ".ahk (riga " e.lineNum ")?`nVerrà prefissata con ';;; '.",
             "Conferma Disabilitazione",
-            "YesNo Icon?"
+            "YesNo Icon? 262144"
         )
         if (ans != "Yes")
             return false

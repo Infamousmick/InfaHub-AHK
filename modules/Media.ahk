@@ -4,61 +4,59 @@
 
 ; --- Controlli Riproduzione & Volume Globali (Core Audio nativo) ---
 
-; GROUP: Controlli Media
-^!Space:: ; Media: Play / Pausa globale
+; GROUP: Media Controls
+^!Space:: ; Media: Global Play / Pause
 {
     Send("{Media_Play_Pause}")
     Toast("⏯️ Play / Pausa", 900)
 }
 
-; GROUP: Controlli Media
-^!Left:: ; Media: Traccia precedente
+; GROUP: Media Controls
+^!Left:: ; Media: Previous track
 {
     Send("{Media_Prev}")
     Toast("⏮️ Traccia precedente", 900)
 }
 
-; GROUP: Controlli Media
-^!Right:: ; Media: Traccia successiva
+; GROUP: Media Controls
+^!Right:: ; Media: Next track
 {
     Send("{Media_Next}")
     Toast("⏭️ Traccia successiva", 900)
 }
 
-; GROUP: Controlli Media
-^!BackSpace:: ; Media: Stop riproduzione globale
+; GROUP: Media Controls
+^!BackSpace:: ; Media: Global Stop
 {
     Send("{Media_Stop}")
     Toast("⏹️ Stop Media", 900)
 }
 
-; GROUP: Controlli Media
-^!9::Media_ChangeVolume("+5") ; Volume: Alza volume globale (+5%)
+; GROUP: Media Controls
+^!9::Media_ChangeVolume("+5") ; Volume: Increase global volume (+5%)
 
-; GROUP: Controlli Media
-^!8::Media_ChangeVolume("-5") ; Volume: Abbassa volume globale (-5%)
+; GROUP: Media Controls
+^!8::Media_ChangeVolume("-5") ; Volume: Decrease global volume (-5%)
 
-; GROUP: Controlli Media
-^!0::Media_ToggleMute() ; Volume: Mute / Unmute audio globale (Core Audio nativo)
+; GROUP: Media Controls
+^!0::Media_ToggleMute() ; Volume: Toggle global audio Mute (native Core Audio)
 
 ; --- Controlli Video & Musica Smart (anche su tab YouTube in background) ---
 
-; GROUP: Controlli Video
-!+j::Media_SmartSeek(-10) ; Media/Video: Indietro -10s (YouTube, Spotify, Jellyfin, VLC)
+; GROUP: Video Controls
+!+j::Media_SmartSeek(-10) ; Media/Video: Rewind -10s (YouTube, Spotify, Jellyfin, VLC)
 
-; GROUP: Controlli Video
-!+l::Media_SmartSeek(10) ; Media/Video: Avanti +10s (YouTube, Spotify, Jellyfin, VLC)
+; GROUP: Video Controls
+!+l::Media_SmartSeek(10) ; Media/Video: Forward +10s (YouTube, Spotify, Jellyfin, VLC)
 
-; GROUP: Controlli Video
-!+w::Media_ShowVideoRemoteMenu() ; Video: Menu telecomando rapido (Velocità, Mute, Fullscreen, Seek)
+; GROUP: Video Controls
+!+w::Media_ShowVideoRemoteMenu() ; Video: Quick Remote Control Menu (Speed, Mute, Fullscreen, Seek)
 
 ; --- Modern Media & Playlist Hub + Smart Playlist Capture ---
 
-; GROUP: Lettori Musicali
-!+m::Media_ShowHub() ; Apri Media & Playlist Hub moderno (Spotify & Jellyfin Dual LAN/Tailscale)
 
-; GROUP: Lettori Musicali
-#!z::Media_SmartCapturePlaylist() ; Cattura Smart Playlist dal Browser / Appunti -> Media Hub
+; GROUP: Media & Streaming Hub
+#!z::Media_SmartCapturePlaylist() ; Smart-Capture Playlist from Browser / Clipboard -> Media Hub
 
 ; ==============================================================================
 ; APERTURA MODERN MEDIA HUB & CATTURA SMART PLAYLIST
@@ -352,8 +350,8 @@ Media_SmartVideoAction(action) {
 Media_ShowVideoRemoteMenu() {
     VMenu := Menu()
     VMenu.Add("⏯️ Play / Pausa Video", (*) => Media_SmartVideoAction("pause"))
-    VMenu.Add("⏪ Indietro -10s (Alt+Shift+J)", (*) => Media_SmartSeek(-10))
-    VMenu.Add("⏩ Avanti +10s (Alt+Shift+L)", (*) => Media_SmartSeek(10))
+    VMenu.Add(L("⏪ Indietro -10s (Alt+Shift+J)", "⏪ Rewind -10s (Alt+Shift+J)"), (*) => Media_SmartSeek(-10))
+    VMenu.Add(L("⏩ Avanti +10s (Alt+Shift+L)", "⏩ Forward +10s (Alt+Shift+L)"), (*) => Media_SmartSeek(10))
     VMenu.Add("◀️ Indietro -5s", (*) => Media_SmartSeek(-5))
     VMenu.Add("▶️ Avanti +5s", (*) => Media_SmartSeek(5))
     VMenu.Add()
@@ -363,5 +361,5 @@ Media_ShowVideoRemoteMenu() {
     VMenu.Add("🖥️ Fullscreen Video", (*) => Media_SmartVideoAction("fullscreen"))
     VMenu.Add()
     VMenu.Add("🎵 Apri Media & Playlist Hub (Alt+Shift+M)", (*) => Media_ShowHub())
-    VMenu.Show()
+    InfaMenu_Show(VMenu)
 }
