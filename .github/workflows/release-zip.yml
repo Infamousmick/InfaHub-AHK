@@ -1,0 +1,79 @@
+name: Package & Upload Release ZIP
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to package (leave empty for latest release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  package_release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve Release Tag
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "release" ] && [ -n "$EVENT_TAG" ]; then
+            TAG="$EVENT_TAG"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG=$(gh release view -R "$GH_REPO" --json tagName -q .tagName)
+          fi
+          if [ -z "$TAG" ]; then
+            echo "Could not resolve a release tag."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: $TAG"
+
+      - name: Checkout Release Tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+
+      - name: Build Clean Release ZIP
+        id: pkg
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          ZIP_NAME="InfaHub-AHK-${TAG}.zip"
+          STAGE_DIR="/tmp/release-stage/InfaHub-AHK"
+          rm -rf /tmp/release-stage "$ZIP_NAME"
+          mkdir -p "$STAGE_DIR"
+
+          # Copy only runtime & user-facing suite files (exclude git metadata, CI workflows, README screenshots)
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='docs/' \
+            --exclude='backups/' \
+            --exclude='*.zip' \
+            ./ "$STAGE_DIR/"
+
+          (cd /tmp/release-stage && zip -r -q "$GITHUB_WORKSPACE/$ZIP_NAME" "InfaHub-AHK")
+          ls -lh "$ZIP_NAME"
+          echo "zip_name=$ZIP_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Upload ZIP Asset to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          ZIP_NAME: ${{ steps.pkg.outputs.zip_name }}
+        run: |
+          gh release upload "$TAG" "$ZIP_NAME" -R "$GH_REPO" --clobber
+          echo "Successfully uploaded $ZIP_NAME to release $TAG"
