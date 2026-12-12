@@ -38,8 +38,8 @@
           <span class="live-dot"></span>
           <span id="liveTimerText">25:00</span>
         </button>
-        <button class="lang-pill-btn" id="btnQuickTheme" title="Toggle Dark / Light Theme">🌙</button>
-        <button class="lang-pill-btn" id="btnQuickLang" title="Switch Language (IT / EN)">🇮🇹 IT</button>
+        <button class="lang-pill-btn" id="btnQuickTheme" data-i18n-title="nav.themeTitle" title="Toggle Dark / Light Theme">🌙</button>
+        <button class="lang-pill-btn" id="btnQuickLang" data-i18n-title="nav.langTitle" title="Switch Language (IT / EN)">🇮🇹 IT</button>
       </div>
     </nav>
 
@@ -89,12 +89,12 @@
               </div>
               <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
                 <button class="btn btn-sm" id="btnOgConflicts">✅ 0 Conflitti</button>
-                <button class="btn btn-primary btn-sm" id="btnOgNewScript" data-i18n="og.newScript" title="Create a new .ahk module inside a folder">＋ New .ahk</button>
-                <button class="btn btn-sm" id="btnOgImportAhk" data-i18n="og.importAhk" title="Import external .ahk script (Ctrl+Win+I)">📥 Import .ahk</button>
+                <button class="btn btn-primary btn-sm" id="btnOgNewScript" data-i18n="og.newScript" data-i18n-title="og.newScriptTip" title="Create a new .ahk module inside a folder">＋ New .ahk</button>
+                <button class="btn btn-sm" id="btnOgImportAhk" data-i18n="og.importAhk" data-i18n-title="og.importAhkTip" title="Import external .ahk script (Ctrl+Win+I)">📥 Import .ahk</button>
                 <button class="btn btn-sm" id="btnOgReload" data-i18n="og.reload">🔄 Ricarica</button>
-                <button class="btn btn-danger btn-sm" id="btnOgShutdownAll" data-i18n="og.exitAll" title="Close AHK + WebUI + Server (Ctrl+Win+Alt+Q)">⏻ Exit</button>
-                <button class="btn btn-ghost btn-sm" id="btnOgDocs" title="Documentazione AutoHotkey v2">📖 Docs</button>
-                <button class="btn btn-ghost btn-sm" id="btnOgClassic" title="Apri la vecchia finestra nativa AHK (fallback)">🪟</button>
+                <button class="btn btn-danger btn-sm" id="btnOgShutdownAll" data-i18n="og.exitAll" data-i18n-title="og.shutdownAllTip" title="Close AHK + WebUI + Server (Ctrl+Win+Alt+Q)">⏻ Exit</button>
+                <button class="btn btn-ghost btn-sm" id="btnOgDocs" data-i18n-title="og.docsTip" title="AutoHotkey v2 Documentation">📖 Docs</button>
+                <button class="btn btn-ghost btn-sm" id="btnOgClassic" data-i18n-title="og.classicTip" title="Open classic native AHK window (fallback)">🪟</button>
               </div>
             </header>
 
@@ -104,18 +104,18 @@
                 <span style="font-size:15px; opacity:0.7;">🔍</span>
                 <input type="text" class="og-search-input" id="ogSearch" name="q_onegui_filter" autocomplete="off" data-lpignore="true"
                        data-i18n-ph="og.searchPh" placeholder="Cerca comando, descrizione, file, key:Ctrl+Alt+... oppure hs:parola..." />
-                <button class="btn btn-sm" id="btnOgCapture" title="Cattura una combinazione fisica via AHK (anche tasto Win e Rotellina) — Ctrl+K" data-i18n="og.capture">⌨️ Cattura</button>
-                <button class="btn btn-ghost btn-sm" id="btnOgClearSearch" title="Pulisci ricerca" style="padding:4px 8px;">✕</button>
+                <button class="btn btn-sm" id="btnOgCapture" data-i18n-title="og.captureTip" title="Capture physical key combo via AHK (Win & Wheel supported) — Ctrl+K" data-i18n="og.capture">⌨️ Cattura</button>
+                <button class="btn btn-ghost btn-sm" id="btnOgClearSearch" data-i18n-title="common.clearSearch" title="Clear search" style="padding:4px 8px;">✕</button>
               </div>
             </div>
 
             <!-- Sort & Group Controls -->
             <div class="og-toolbar">
               <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-                <button class="btn btn-primary btn-sm" id="btnOgLaunchSel" title="Lancia il comando selezionato sulla finestra precedente (Invio)" data-i18n="og.launch">🚀 Lancia</button>
-                <button class="btn btn-sm" id="btnOgEditSel" title="Apri in VS Code alla riga esatta (Ctrl+E)" data-i18n="og.editCode">💻 Edit Code</button>
-                <button class="btn btn-sm" id="btnOgDescSel" title="Modifica la descrizione del comando selezionato" data-i18n="og.editDesc">✏️ Info</button>
-                <button class="btn btn-sm" id="btnOgRebindSel" title="Cambia la scorciatoia direttamente nel file .ahk" data-i18n="og.rebind">⌨️ Cambia Tasti</button>
+                <button class="btn btn-primary btn-sm" id="btnOgLaunchSel" data-i18n-title="og.launchTip" title="Launch selected command on previous window (Enter)" data-i18n="og.launch">🚀 Lancia</button>
+                <button class="btn btn-sm" id="btnOgEditSel" data-i18n-title="og.editCodeTip" title="Open in VS Code at exact line (Ctrl+E)" data-i18n="og.editCode">💻 Edit Code</button>
+                <button class="btn btn-sm" id="btnOgDescSel" data-i18n-title="og.editInfoTip" title="Edit selected command description" data-i18n="og.editDesc">✏️ Info</button>
+                <button class="btn btn-sm" id="btnOgRebindSel" data-i18n-title="og.rebindTip" title="Rebind shortcut directly in the .ahk file" data-i18n="og.rebind">⌨️ Cambia Tasti</button>
               </div>
               <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
                 <select class="select" id="ogCmdSort" style="padding:4px 8px; font-size:12px; width:152px;">
@@ -180,7 +180,7 @@
                   <option value="priority">Priorità</option>
                   <option value="title">Alfabetico</option>
                 </select>
-                <button class="btn btn-sm" id="btnExportObs" title="Esporta in Obsidian (00 - Inbox)">📥 Obsidian</button>
+                <button class="btn btn-sm" id="btnExportObs" data-i18n-title="prod.exportObsTip" title="Export to Obsidian (00 - Inbox)">📥 Obsidian</button>
               </div>
             </header>
 
@@ -219,8 +219,8 @@
                     <button data-fengine="countdown" class="active" data-i18n="focus.timer">⏳ Timer</button>
                     <button data-fengine="stopwatch" data-i18n="focus.stopwatch">⏱ Cronometro</button>
                   </div>
-                  <button class="btn btn-ghost btn-icon" id="btnFocusSoundToggle" title="Attiva / Disattiva suoni Focus">🔊</button>
-                  <button class="btn btn-ghost btn-icon" id="btnFocusSettings" title="Impostazioni Pomodoro, Riposo e Suoni">⚙️</button>
+                  <button class="btn btn-ghost btn-icon" id="btnFocusSoundToggle" data-i18n-title="focus.soundTip" title="Toggle Focus sounds">🔊</button>
+                  <button class="btn btn-ghost btn-icon" id="btnFocusSettings" data-i18n-title="focus.settingsTip" title="Pomodoro, Break & Sound settings">⚙️</button>
                 </div>
               </div>
 
@@ -259,11 +259,11 @@
                     <label>Categoria</label>
                     <select class="select" id="focusCat">
                       <option value="Dev">💻 Dev</option>
-                      <option value="Studio">📚 Studio</option>
+                      <option value="Studio" data-i18n="cat.study">📚 Studio</option>
                       <option value="Portfolio">🚀 Portfolio</option>
-                      <option value="Allenamento">🏋️ Allenamento</option>
-                      <option value="Pausa">☕ Pausa</option>
-                      <option value="Altro">⚡ Altro</option>
+                      <option value="Allenamento" data-i18n="cat.workout">🏋️ Allenamento</option>
+                      <option value="Pausa" data-i18n="cat.break">☕ Pausa</option>
+                      <option value="Altro" data-i18n="cat.other">⚡ Altro</option>
                     </select>
                   </div>
                   <div class="field" style="margin:0;">
@@ -273,14 +273,14 @@
                     </select>
                   </div>
                 </div>
-                <input type="text" class="input" id="focusNote" placeholder="Nota sessione opzionale (es. Fix API Auth)..." />
+                <input type="text" class="input" id="focusNote" data-i18n-ph="focus.notePh" placeholder="Optional session note (e.g. Fix API Auth)..." />
               </div>
 
               <div class="focus-controls">
                 <button class="btn btn-primary" id="btnFocusStart" style="min-width:118px;">▶ Avvia</button>
-                <button class="btn" id="btnFocusSkip" title="Salta alla fase successiva (Riposo o nuovo Focus)">⏭️ Riposo</button>
-                <button class="btn" id="btnFocusFinish" title="Ferma e salva subito la sessione nel log">⏹ Salva</button>
-                <button class="btn btn-ghost" id="btnFocusReset" title="Azzera il timer corrente">↺ Reset</button>
+                <button class="btn" id="btnFocusSkip" data-i18n-title="focus.skipTip" title="Skip to next phase (Break or next Focus)">⏭️ Riposo</button>
+                <button class="btn" id="btnFocusFinish" data-i18n-title="focus.finishTip" title="Stop and save session immediately">⏹ Salva</button>
+                <button class="btn btn-ghost" id="btnFocusReset" data-i18n-title="focus.resetTip" title="Reset current timer">↺ Reset</button>
               </div>
             </div>
 
@@ -288,7 +288,7 @@
             <div class="focus-right">
               <div class="stats-grid" style="margin-bottom:0;">
                 <div class="stat-card">
-                  <div class="stat-lbl">Oggi (Obiettivo <span id="lblDailyGoal">120</span>m)</div>
+                  <div class="stat-lbl"><span data-i18n="focus.todayGoalPre">Oggi (Obiettivo</span> <span id="lblDailyGoal">120</span>m)</div>
                   <div class="stat-num" style="color:var(--green)">
                     <span id="statFocusToday">0m</span><span class="focus-live-delta" id="statFocusLiveDelta"></span>
                   </div>
@@ -315,8 +315,8 @@
                   <strong data-i18n="focus.chartTitle">📊 Andamento Ultimi 7 Giorni (minuti)</strong>
                   <div style="display:flex; gap:6px; align-items:center;">
                     <button class="btn btn-ghost btn-sm" id="btnEditGoal" data-i18n="focus.options">⚙️ Opzioni Focus</button>
-                    <button class="btn btn-sm" id="btnFocusExpJournal" title="Appende il log di oggi al tuo Daily Journal di Obsidian">📓 Daily Journal</button>
-                    <button class="btn btn-sm" id="btnFocusExpInbox" title="Esporta storico in 00 - Inbox\Focus_Tracker_Log.md">📥 Inbox</button>
+                    <button class="btn btn-sm" id="btnFocusExpJournal" data-i18n-title="focus.expJournalTip" title="Append today log to your Obsidian Daily Journal">📓 Daily Journal</button>
+                    <button class="btn btn-sm" id="btnFocusExpInbox" data-i18n-title="focus.expInboxTip" title="Export history to 00 - Inbox\Focus_Tracker_Log.md">📥 Inbox</button>
                   </div>
                 </div>
                 <div class="bar-chart" id="focusBarChart"></div>
@@ -329,9 +329,9 @@
                     <option value="all">Tutte</option>
                     <option value="today">Solo oggi</option>
                     <option value="Dev">💻 Dev</option>
-                    <option value="Studio">📚 Studio</option>
+                    <option value="Studio" data-i18n="cat.study">📚 Studio</option>
                     <option value="Portfolio">🚀 Portfolio</option>
-                    <option value="Allenamento">🏋️ Allenamento</option>
+                    <option value="Allenamento" data-i18n="cat.workout">🏋️ Allenamento</option>
                   </select>
                 </div>
                 <div id="focusHistoryList" style="max-height:260px; overflow-y:auto;"></div>
@@ -363,9 +363,9 @@
                   <div class="dev-panel-title" data-i18n="obs.captureTitle">📥 Quick Capture → Inbox.md</div>
                   <span class="pill">Win+Alt+I</span>
                 </div>
-                <textarea class="textarea" id="obsCapText" style="min-height:66px;" placeholder="Write a quick note, idea, or link..."></textarea>
+                <textarea class="textarea" id="obsCapText" style="min-height:66px;" data-i18n-ph="obs.capPh" placeholder="Write a quick note, idea, or link..."></textarea>
                 <div style="display:flex; gap:8px;">
-                  <input type="text" class="input" id="obsCapTags" style="flex:1;" autocomplete="off" placeholder="#tags (optional, e.g. dev, idea)" />
+                  <input type="text" class="input" id="obsCapTags" style="flex:1;" autocomplete="off" data-i18n-ph="obs.tagsPh" placeholder="#tags (optional, e.g. dev, idea)" />
                   <button class="btn btn-primary btn-sm" id="btnObsCaptureSend" data-i18n="obs.sendInbox">📥 Save to Inbox</button>
                 </div>
               </div>
@@ -377,12 +377,12 @@
                 </div>
                 <div style="display:flex; gap:8px;">
                   <select class="select" id="obsDailyCat" style="width:152px;">
-                    <option value="Work/Study">💻 Work/Study</option>
+                    <option value="Work/Study" data-i18n="obs.catWork">💻 Work/Study</option>
                     <option value="Dev">⚡ Dev</option>
-                    <option value="Reading">📚 Reading</option>
-                    <option value="Personal">✨ Personal</option>
+                    <option value="Reading" data-i18n="obs.catRead">📚 Reading</option>
+                    <option value="Personal" data-i18n="obs.catPers">✨ Personal</option>
                   </select>
-                  <input type="text" class="input" id="obsDailyText" style="flex:1;" autocomplete="off" placeholder="What did you accomplish?" />
+                  <input type="text" class="input" id="obsDailyText" style="flex:1;" autocomplete="off" data-i18n-ph="obs.dailyPh" placeholder="What did you accomplish?" />
                   <button class="btn btn-primary btn-sm" id="btnObsDailySend" data-i18n="obs.appendLog">➕ Log</button>
                 </div>
               </div>
@@ -392,8 +392,8 @@
                   <div class="dev-panel-title" data-i18n="obs.studyTitle">📚 Create New Study Note</div>
                   <span class="pill">Ctrl+Alt+N</span>
                 </div>
-                <input type="text" class="input" id="obsStudyTopic" autocomplete="off" placeholder="Topic title (e.g. TypeScript Generics, React Hooks)" />
-                <textarea class="textarea" id="obsStudyBody" style="min-height:60px;" placeholder="Optional initial notes..."></textarea>
+                <input type="text" class="input" id="obsStudyTopic" autocomplete="off" data-i18n-ph="obs.studyTopicPh" placeholder="Topic title (e.g. TypeScript Generics, React Hooks)" />
+                <textarea class="textarea" id="obsStudyBody" style="min-height:60px;" data-i18n-ph="obs.studyBodyPh" placeholder="Optional initial notes..."></textarea>
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                   <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
                     <input type="checkbox" id="obsStudyOpen" checked /> <span data-i18n="obs.openAfter">Open in Obsidian after creating</span>
@@ -419,17 +419,17 @@
                   <div class="field" style="margin:0;"><label data-i18n="set.obsJournal">Daily Journal Folder</label><input type="text" class="input" id="obsAdvJournal" autocomplete="off" /></div>
                 </div>
                 <div class="field-row">
-                  <div class="field" style="margin:0;"><label data-i18n="obs.studyFolder">Study Folder (rel or full path)</label><input type="text" class="input" id="obsAdvStudy" autocomplete="off" placeholder="02 - Study or C:\..." /></div>
-                  <div class="field" style="margin:0;"><label data-i18n="obs.snipsFile">Snippets File (rel or full path)</label><input type="text" class="input" id="obsAdvSnips" autocomplete="off" placeholder="03 - Resources\Snippets.md" /></div>
+                  <div class="field" style="margin:0;"><label data-i18n="obs.studyFolder">Study Folder (rel or full path)</label><input type="text" class="input" id="obsAdvStudy" autocomplete="off" data-i18n-ph="obs.advStudyPh" placeholder="02 - Study or C:\..." /></div>
+                  <div class="field" style="margin:0;"><label data-i18n="obs.snipsFile">Snippets File (rel or full path)</label><input type="text" class="input" id="obsAdvSnips" autocomplete="off" data-i18n-ph="obs.advSnipsPh" placeholder="03 - Resources\Snippets.md" /></div>
                 </div>
                 <div class="field-row">
                   <div class="field" style="margin:0;"><label data-i18n="obs.focusFile">Focus Log File / Path</label><input type="text" class="input" id="obsAdvFocusFile" autocomplete="off" placeholder="Focus_Tracker_Log.md" /></div>
                   <div class="field" style="margin:0;">
                     <label data-i18n="obs.focusFmt">Export Format</label>
                     <select class="select" id="obsAdvFocusFmt">
-                      <option value="bullet">• Bullet List</option>
-                      <option value="table">📊 Markdown Table</option>
-                      <option value="checklist">☑️ Task Checklist (- [x])</option>
+                      <option value="bullet" data-i18n="obs.fmtBullet">• Bullet List</option>
+                      <option value="table" data-i18n="obs.fmtTable">📊 Markdown Table</option>
+                      <option value="checklist" data-i18n="obs.fmtCheck">☑️ Task Checklist (- [x])</option>
                     </select>
                   </div>
                 </div>
@@ -437,9 +437,9 @@
                   <div class="field" style="margin:0;">
                     <label data-i18n="obs.focusTarget">⏱️ Save Pomodoro / Focus Logs To</label>
                     <select class="select" id="obsAdvFocusTarget">
-                      <option value="journal">📓 Daily Journal (YYYY-MM-DD.md)</option>
-                      <option value="inbox">📥 Inbox (Focus_Tracker_Log.md)</option>
-                      <option value="dedicated">📄 Dedicated File (Vault Root)</option>
+                      <option value="journal" data-i18n="obs.destDaily">📓 Daily Journal (YYYY-MM-DD.md)</option>
+                      <option value="inbox" data-i18n="obs.destInbox">📥 Inbox (Focus_Tracker_Log.md)</option>
+                      <option value="dedicated" data-i18n="obs.destDedicated">📄 Dedicated File (Vault Root)</option>
                     </select>
                   </div>
                   <div class="field" style="margin:0;">
@@ -463,7 +463,7 @@
               <div class="dev-panel">
                 <div class="dev-panel-head">
                   <div class="dev-panel-title" data-i18n="obs.snipsTitle">📋 Snippet Library (Snippets.md)</div>
-                  <input type="text" class="input" id="obsSnipSearch" style="width:180px; padding:4px 8px; font-size:12px;" autocomplete="off" placeholder="🔍 Filter snippets..." />
+                  <input type="text" class="input" id="obsSnipSearch" style="width:180px; padding:4px 8px; font-size:12px;" autocomplete="off" data-i18n-ph="obs.snipSearchPh" placeholder="🔍 Filter snippets..." />
                 </div>
                 <div id="obsSnipsList" style="max-height:220px; overflow-y:auto;"></div>
               </div>
@@ -517,14 +517,14 @@
               </div>
               <div class="transport-row">
                 <div class="transport-btns">
-                  <button class="btn btn-icon" id="btnPrev" title="Previous (Ctrl+Alt+Left)">⏮</button>
+                  <button class="btn btn-icon" id="btnPrev" data-i18n-title="media.prevTip" title="Previous (Ctrl+Alt+Left)">⏮</button>
                   <button class="btn btn-sm" id="btnSeekBack" title="-10s (Alt+Shift+J)">⏪ 10s</button>
-                  <button class="play-main-btn" id="btnPlayPause" title="Play / Pause (Ctrl+Alt+Space)">▶</button>
+                  <button class="play-main-btn" id="btnPlayPause" data-i18n-title="media.playTip" title="Play / Pause (Ctrl+Alt+Space)">▶</button>
                   <button class="btn btn-sm" id="btnSeekFwd" title="+10s (Alt+Shift+L)">10s ⏩</button>
-                  <button class="btn btn-icon" id="btnNext" title="Next (Ctrl+Alt+Right)">⏭</button>
+                  <button class="btn btn-icon" id="btnNext" data-i18n-title="media.nextTip" title="Next (Ctrl+Alt+Right)">⏭</button>
                 </div>
                 <div class="vol-box">
-                  <button class="btn btn-ghost btn-icon" id="btnMute" title="Mute (Ctrl+Alt+0)">🔊</button>
+                  <button class="btn btn-ghost btn-icon" id="btnMute" data-i18n-title="media.muteTip" title="Mute (Ctrl+Alt+0)">🔊</button>
                   <input type="range" min="0" max="100" value="50" class="vol-slider" id="volSlider" />
                   <span id="volPct" style="font-size:12px; min-width:34px; text-align:right; color:var(--text-2);">50%</span>
                 </div>
@@ -554,8 +554,8 @@
                 <button class="btn btn-sm" id="btnOpenJfPlaylists" data-i18n="media.openPlaylists">📂 Playlists</button>
                 <button class="btn btn-sm" id="btnOpenJellyfin" data-i18n="media.openHome">🎬 Home</button>
                 <button class="btn btn-sm" id="btnSyncJellyfin" data-i18n="media.sync">📥 Sync</button>
-                <button class="btn btn-sm" id="btnToggleTailscale" title="Toggle Tailscale VPN">🛡️</button>
-                <button class="btn btn-ghost btn-sm" id="btnPingJf" title="Refresh status">🔄</button>
+                <button class="btn btn-sm" id="btnToggleTailscale" data-i18n-title="media.tsTip" title="Toggle Tailscale VPN">🛡️</button>
+                <button class="btn btn-ghost btn-sm" id="btnPingJf" data-i18n-title="common.refreshStatus" title="Refresh status">🔄</button>
                 <button class="btn btn-ghost btn-sm" id="btnConfigJf">⚙️ Config</button>
               </div>
             </div>
@@ -571,7 +571,7 @@
                 <button data-plat="kind:video" data-i18n="media.filterVideo">🎬 Video</button>
               </div>
               <select class="select" id="mediaPlatSelect" style="width:150px; padding:5px 8px; font-size:12px;">
-                <option value="all">Tutte le piattaforme</option>
+                <option value="all" data-i18n="media.allPlats">Tutte le piattaforme</option>
               </select>
             </div>
             <div class="filter-right">
@@ -617,7 +617,7 @@
                     <input type="checkbox" id="chkDevPortsOnly" checked /> <span data-i18n="dev.onlyDev">Solo Dev</span>
                   </label>
                   <button class="btn btn-ghost btn-sm" id="btnRefreshPorts">🔄</button>
-                  <button class="btn btn-danger btn-sm" id="btnKillOtherNode" title="Kill all node.exe except this Hub">💣 Kill node.exe</button>
+                  <button class="btn btn-danger btn-sm" id="btnKillOtherNode" data-i18n-title="dev.killNodeTip" title="Kill all node.exe except this Hub">💣 Kill node.exe</button>
                 </div>
               </div>
               <div id="devPortsList" style="max-height:300px; overflow-y:auto;"></div>
@@ -629,10 +629,10 @@
                 <div class="dev-panel-title" data-i18n="dev.otherServices">🌐 Altri Servizi & Local Dev</div>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                   <select class="select" id="selSortOther" style="width:146px; padding:4px 8px; font-size:12px;">
-                    <option value="manual">✋ Manual</option>
-                    <option value="online">🟢 Online first</option>
-                    <option value="name">🔤 Name (A-Z)</option>
-                    <option value="latency">⚡ Latency (ms)</option>
+                    <option value="manual" data-i18n="dev.sortManual">✋ Manual</option>
+                    <option value="online" data-i18n="dev.sortOnline">🟢 Online first</option>
+                    <option value="name" data-i18n="dev.sortName">🔤 Name (A-Z)</option>
+                    <option value="latency" data-i18n="dev.sortLatency">⚡ Latency (ms)</option>
                   </select>
                   <button class="btn btn-primary btn-sm" id="btnAddService" data-i18n="dev.addService">＋ Servizio</button>
                 </div>
@@ -652,7 +652,7 @@
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
             <div>
               <div class="view-heading" data-i18n="shell.title">💻 PowerShell Scripts & SSH Devices</div>
-              <div style="font-size:12px; color:var(--muted);">Gestisci e avvia funzioni di <code>$PROFILE</code> • Host <code>~/.ssh/config</code> • Libreria Comandi (Alt+Shift+S)</div>
+              <div style="font-size:12px; color:var(--muted);" data-i18n-html="shell.subtitle">Gestisci e avvia funzioni di <code>$PROFILE</code> • Host <code>~/.ssh/config</code> • Libreria Comandi (Alt+Shift+S)</div>
             </div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <div class="segmented" id="shellSubSwitch">
@@ -685,9 +685,9 @@
                   <span class="shell-path-code" id="lblPsProfilePath">Rilevamento...</span>
                 </div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button class="btn btn-ghost btn-sm" id="btnCopyPsPath" title="Copia percorso $PROFILE">📋 Copia Path</button>
-                  <button class="btn btn-sm" id="btnOpenPsCode" title="Apri $PROFILE in VS Code">🧩 VS Code</button>
-                  <button class="btn btn-sm" id="btnOpenPsNotepad" title="Apri $PROFILE in Notepad">📝 Notepad</button>
+                  <button class="btn btn-ghost btn-sm" id="btnCopyPsPath" data-i18n-title="shell.copyPathTip" title="Copy $PROFILE path">📋 Copia Path</button>
+                  <button class="btn btn-sm" id="btnOpenPsCode" data-i18n-title="shell.openCodeTip" title="Open $PROFILE in VS Code">🧩 VS Code</button>
+                  <button class="btn btn-sm" id="btnOpenPsNotepad" data-i18n-title="shell.openNotepadTip" title="Open $PROFILE in Notepad">📝 Notepad</button>
                 </div>
               </div>
 
@@ -699,15 +699,15 @@
 
 
               <div class="shell-warn-banner" id="psDoubleIexBanner">
-                <span>⚠️ Rilevato un doppio <code>| Invoke-Expression | Invoke-Expression</code> nella riga di Oh My Posh (può rallentare l'avvio del terminale).</span>
-                <button class="btn btn-sm" id="btnFixDoubleIex">✨ Correggi in 1 click</button>
+                <span data-i18n-html="shell.doubleIexWarn">⚠️ Rilevato un doppio <code>| Invoke-Expression | Invoke-Expression</code> nella riga di Oh My Posh (può rallentare l'avvio del terminale).</span>
+                <button class="btn btn-sm" id="btnFixDoubleIex" data-i18n="shell.fixDoubleIex">✨ Correggi in 1 click</button>
               </div>
 
               <!-- Cards View -->
               <div id="psCardsWrap">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
                   <input type="text" class="input" id="psSearch" autocomplete="off" style="width:260px;" data-i18n-ph="shell.searchPh" placeholder="🔍 Cerca funzione..." />
-                  <span style="font-size:11.5px; color:var(--muted);">💾 Ogni salvataggio crea automaticamente una copia di sicurezza <code>.bak</code></span>
+                  <span style="font-size:11.5px; color:var(--muted);" data-i18n-html="shell.bakNotice">💾 Ogni salvataggio crea automaticamente una copia di sicurezza <code>.bak</code></span>
                 </div>
                 <div id="psFunctionsContainer"></div>
               </div>
@@ -716,7 +716,7 @@
               <div id="psRawWrap" style="display:none; flex-direction:column; gap:10px;">
                 <textarea class="code-editor" id="psRawEditor" spellcheck="false"></textarea>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                  <span style="font-size:11.5px; color:var(--muted);">Modifica libera dell'intero file <code>$PROFILE</code> (incluse init Oh My Posh e variabili)</span>
+                  <span style="font-size:11.5px; color:var(--muted);" data-i18n-html="shell.rawHint">Modifica libera dell'intero file <code>$PROFILE</code> (incluse init Oh My Posh e variabili)</span>
                   <button class="btn btn-primary btn-sm" id="btnSavePsRaw">💾 Salva $PROFILE</button>
                 </div>
               </div>
@@ -727,11 +727,11 @@
           <div id="shellPaneSsh" style="display:none; flex-direction:column; gap:14px;">
             <div class="dev-panel">
               <div class="dev-panel-head">
-                <div class="dev-panel-title">🔑 Dispositivi SSH (<code>~/.ssh/config</code>)</div>
+                <div class="dev-panel-title" data-i18n-html="shell.sshHead">🔑 Dispositivi SSH (<code>~/.ssh/config</code>)</div>
                 <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
                   <div class="segmented" id="sshModeSwitch">
-                    <button data-sshmode="cards" class="active">🧩 Host</button>
-                    <button data-sshmode="raw">📝 File Completo</button>
+                    <button data-sshmode="cards" class="active" data-i18n="shell.sshCards">🧩 Host</button>
+                    <button data-sshmode="raw" data-i18n="shell.raw">📝 File Completo</button>
                   </div>
                   <button class="btn btn-primary btn-sm" id="btnAddSshHost" data-i18n="shell.newHost">＋ Nuovo Host</button>
                 </div>
@@ -766,7 +766,7 @@
             <div class="dev-panel">
               <div class="dev-panel-head">
                 <div class="dev-panel-title" data-i18n="shell.presetsHead">✨ Libreria Comandi PowerShell Universali</div>
-                <span style="font-size:12px; color:var(--muted);">Aggiungi al tuo <code>$PROFILE</code> con 1 click (puoi personalizzarli dopo)</span>
+                <span style="font-size:12px; color:var(--muted);" data-i18n-html="shell.presetsSub">Aggiungi al tuo <code>$PROFILE</code> con 1 click (puoi personalizzarli dopo)</span>
               </div>
               <div class="preset-grid" id="psPresetsGrid"></div>
             </div>
@@ -787,8 +787,8 @@
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button class="btn btn-sm" id="btnPcRefresh" data-i18n="pc.refresh">🔄 Aggiorna</button>
               <button class="btn btn-primary btn-sm" id="btnPcGenBatteryTop">📊 Battery Report</button>
-              <button class="btn btn-sm" id="btnPcGenSleepTop" title="Requires UAC Admin">🌙 Sleep Study</button>
-              <button class="btn btn-sm" id="btnPcGenEnergyTop" title="powercfg /energy (60s • UAC Admin)">⚡ Energy Report</button>
+              <button class="btn btn-sm" id="btnPcGenSleepTop" data-i18n-title="pc.uacTip" title="Requires UAC Admin">🌙 Sleep Study</button>
+              <button class="btn btn-sm" id="btnPcGenEnergyTop" data-i18n-title="pc.energyTip" title="powercfg /energy (60s • UAC Admin)">⚡ Energy Report</button>
             </div>
           </div>
 
@@ -843,8 +843,8 @@
 
               <div>
                 <div style="display:flex; align-items:center; justify-content:space-between; font-size:12px; color:var(--text-2); margin-bottom:4px;">
-                  <span>📈 Storico Capacità (da <code>powercfg /batteryreport</code>)</span>
-                  <span style="font-size:11px; color:var(--muted);" id="pcBatHistRange">Ultimi rilevamenti</span>
+                  <span data-i18n-html="pc.capHistory">📈 Storico Capacità (da <code>powercfg /batteryreport</code>)</span>
+                  <span style="font-size:11px; color:var(--muted);" id="pcBatHistRange" data-i18n="pc.latestSamples">Ultimi rilevamenti</span>
                 </div>
                 <div class="bat-trend-bars" id="pcBatTrendBars"></div>
               </div>
@@ -889,7 +889,7 @@
 
               <!-- Windows Reports (Desktop) -->
               <div style="display:flex; flex-direction:column; gap:8px;">
-                <div style="font-size:12px; font-weight:600; color:var(--text-2);">📄 Report Diagnostici su Desktop (<code>powercfg</code>)</div>
+                <div style="font-size:12px; font-weight:600; color:var(--text-2);" data-i18n-html="pc.diagReports">📄 Report Diagnostici su Desktop (<code>powercfg</code>)</div>
 
                 <div class="report-row">
                   <div style="min-width:0;">
@@ -898,7 +898,7 @@
                   </div>
                   <div style="display:flex; gap:6px;">
                     <button class="btn btn-primary btn-sm" data-gen-rep="battery">⚡ Genera & Apri</button>
-                    <button class="btn btn-sm" data-open-rep="battery" id="btnOpenRepBattery" title="Apri l'ultimo report salvato">↗️</button>
+                    <button class="btn btn-sm" data-open-rep="battery" id="btnOpenRepBattery" data-i18n-title="pc.openLastRep" title="Open latest saved report">↗️</button>
                   </div>
                 </div>
 
@@ -909,7 +909,7 @@
                   </div>
                   <div style="display:flex; gap:6px;">
                     <button class="btn btn-primary btn-sm" data-gen-rep="sleepstudy">⚡ Genera & Apri</button>
-                    <button class="btn btn-sm" data-open-rep="sleepstudy" id="btnOpenRepSleep" title="Apri l'ultimo report salvato">↗️</button>
+                    <button class="btn btn-sm" data-open-rep="sleepstudy" id="btnOpenRepSleep" data-i18n-title="pc.openLastRep" title="Open latest saved report">↗️</button>
                   </div>
                 </div>
 
@@ -920,7 +920,7 @@
                   </div>
                   <div style="display:flex; gap:6px;">
                     <button class="btn btn-sm" data-gen-rep="energy">⚡ Genera & Apri</button>
-                    <button class="btn btn-sm" data-open-rep="energy" id="btnOpenRepEnergy" title="Apri l'ultimo report salvato">↗️</button>
+                    <button class="btn btn-sm" data-open-rep="energy" id="btnOpenRepEnergy" data-i18n-title="pc.openLastRep" title="Open latest saved report">↗️</button>
                   </div>
                 </div>
               </div>
@@ -932,13 +932,13 @@
             <!-- Left: CPU, RAM, Disks, Uptime, Network -->
             <div class="dev-panel">
               <div class="dev-panel-head">
-                <div class="dev-panel-title">💻 Risorse & Sistema (<span id="pcHostnameLbl">PC</span>)</div>
+                <div class="dev-panel-title"><span data-i18n="pc.sysRes">💻 Risorse & Sistema</span> (<span id="pcHostnameLbl">PC</span>)</div>
                 <span class="pill" id="pcUptimePill">Uptime: --</span>
               </div>
 
               <div style="font-size:12px; color:var(--text-2); display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
                 <span id="pcOsLbl">--</span>
-                <span class="pill pill-medium" id="pcFastBootWarn" style="display:none;" title="Windows Fast Startup mantiene il kernel attivo a lungo: un Riavvia completo pulisce memoria e driver">⚠️ Uptime lungo: consigliato Riavvio</span>
+                <span class="pill pill-medium" id="pcFastBootWarn" style="display:none;" data-i18n-title="pc.fastBootTip" title="Windows Fast Startup keeps the kernel alive: a full Restart clears RAM & drivers">⚠️ Uptime lungo: consigliato Riavvio</span>
               </div>
 
               <div>
@@ -981,12 +981,12 @@
               <div>
                 <div style="font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:8px;" data-i18n="pc.diagTitle">🧰 Diagnostica & Impostazioni Sistema</div>
                 <div class="pc-tools-grid">
-                  <button class="btn btn-sm" data-pctool="wake_diag" title="Controlla lastwake, waketimers e dispositivi che svegliano il PC">🔍 Chi ha svegliato il PC?</button>
+                  <button class="btn btn-sm" data-pctool="wake_diag" data-i18n-title="pc.wakeTip" title="Check lastwake, waketimers & wake-armed devices">🔍 Chi ha svegliato il PC?</button>
                   <button class="btn btn-sm" data-pctool="flushdns">🧹 Svuota Cache DNS</button>
                   <button class="btn btn-sm" data-pctool="open_battery_settings">⚡ Impostazioni Batteria</button>
                   <button class="btn btn-sm" data-pctool="open_taskmgr">📈 Gestione Attività</button>
                   <button class="btn btn-sm" data-pctool="open_resmon">📊 Monitor Risorse</button>
-                  <button class="btn btn-sm" data-pctool="open_startup">🚀 App all'Avvio</button>
+                  <button class="btn btn-sm" data-pctool="open_startup" data-i18n="pc.startupApps">🚀 App all'Avvio</button>
                   <button class="btn btn-sm" data-pctool="open_storage">💾 Archiviazione</button>
                   <button class="btn btn-sm" data-pctool="open_desktop">📂 Apri Desktop</button>
                 </div>
@@ -1010,7 +1010,7 @@
                 <select class="select" id="pcProcSort" style="width:128px;">
                   <option value="mem">RAM (↓)</option>
                   <option value="cpu">CPU (↓)</option>
-                  <option value="name">Name (A-Z)</option>
+                  <option value="name" data-i18n="common.nameAZ">Name (A-Z)</option>
                 </select>
               </div>
               <div class="proc-list-wrap" id="pcProcsList"></div>
@@ -1182,7 +1182,7 @@
                 <button class="btn btn-primary btn-sm" id="btnBackupNow" data-i18n="dev.backupNow">💾 Backup Ora</button>
                 <button class="btn btn-sm" id="btnSyncDriveNow">☁️ Sync</button>
                 <button class="btn btn-sm" id="btnOpenBackupDir">📂</button>
-                <button class="btn btn-sm" id="btnOpenBackupDrive" title="Open Cloud Folder">🌐</button>
+                <button class="btn btn-sm" id="btnOpenBackupDrive" data-i18n-title="dev.openCloudTip" title="Open Cloud Folder">🌐</button>
               </div>
             </div>
 
@@ -1203,9 +1203,9 @@
                     <label data-i18n="dev.frequency">Frequenza</label>
                     <select class="select" id="selBackupInterval">
                       <option value="12">12h</option>
-                      <option value="24" selected>24h (Daily)</option>
-                      <option value="72">3 days</option>
-                      <option value="168">7 days (Weekly)</option>
+                      <option value="24" selected data-i18n="bkp.freq24">24h (Daily)</option>
+                      <option value="72" data-i18n="bkp.freq72">3 days</option>
+                      <option value="168" data-i18n="bkp.freq168">7 days (Weekly)</option>
                     </select>
                   </div>
                   <div class="field" style="margin:0;">
@@ -1292,9 +1292,9 @@
         <div class="field">
           <label>Stato</label>
           <select class="select" id="dStatus">
-            <option value="todo">📋 Da fare</option>
-            <option value="doing">⚡ In corso</option>
-            <option value="done">✅ Completato</option>
+            <option value="todo" data-i18n="task.todo">📋 Da fare</option>
+            <option value="doing" data-i18n="task.doing">⚡ In corso</option>
+            <option value="done" data-i18n="task.done">✅ Completato</option>
           </select>
         </div>
       </div>
@@ -1302,18 +1302,18 @@
         <div class="field">
           <label>Priorità</label>
           <select class="select" id="dPriority">
-            <option value="high">🔴 Alta</option>
-            <option value="medium">🟡 Media</option>
-            <option value="low">🟢 Bassa</option>
+            <option value="high" data-i18n="prio.high">🔴 Alta</option>
+            <option value="medium" data-i18n="prio.medium">🟡 Media</option>
+            <option value="low" data-i18n="prio.low">🟢 Bassa</option>
           </select>
         </div>
         <div class="field">
           <label>Ricorrenza</label>
           <select class="select" id="dRecurrence">
-            <option value="none">Nessuna</option>
-            <option value="daily">🔁 Giornaliera</option>
-            <option value="weekly">🔁 Settimanale</option>
-            <option value="monthly">🔁 Mensile</option>
+            <option value="none" data-i18n="rec.none">Nessuna</option>
+            <option value="daily" data-i18n="rec.daily">🔁 Giornaliera</option>
+            <option value="weekly" data-i18n="rec.weekly">🔁 Settimanale</option>
+            <option value="monthly" data-i18n="rec.monthly">🔁 Mensile</option>
           </select>
         </div>
       </div>
@@ -1327,7 +1327,7 @@
           <button class="btn btn-ghost btn-sm" type="button" data-qdate="clear">Rimuovi</button>
         </div>
       </div>
-      <div class="field"><label>Tag (separati da virgola)</label><input type="text" class="input" id="dTags" placeholder="es. react, portfolio" /></div>
+      <div class="field"><label>Tag (separati da virgola)</label><input type="text" class="input" id="dTags" data-i18n-ph="task.tagsPh" placeholder="e.g. react, portfolio" /></div>
       <div class="field">
         <label>Link / Risorsa</label>
         <div style="display:flex; gap:6px;">
@@ -1339,15 +1339,15 @@
         <label>Subtask / Checklist interna</label>
         <div id="dSubtasksList"></div>
         <div style="display:flex; gap:6px; margin-top:4px;">
-          <input type="text" class="input" id="dNewSubtask" style="flex:1;" placeholder="Aggiungi sotto-attività e premi Invio..." />
+          <input type="text" class="input" id="dNewSubtask" style="flex:1;" data-i18n-ph="task.subtaskPh" placeholder="Add subtask and press Enter..." />
           <button class="btn btn-sm" id="btnAddSubtask">＋</button>
         </div>
       </div>
-      <div class="field"><label>Note</label><textarea class="textarea" id="dNotes" placeholder="Appunti, dettagli..."></textarea></div>
+      <div class="field"><label>Note</label><textarea class="textarea" id="dNotes" data-i18n-ph="task.notesPh" placeholder="Notes, details..."></textarea></div>
       <div class="modal-footer" style="margin-top:auto; justify-content:space-between;">
         <button class="btn btn-danger btn-sm" id="btnDeleteTask">🗑️ Elimina</button>
         <div style="display:flex; gap:8px;">
-          <button class="btn btn-sm" id="btnFocusThisTask" title="Avvia Focus Timer su questo task">⏱️ Focus</button>
+          <button class="btn btn-sm" id="btnFocusThisTask" data-i18n-title="task.focusTip" title="Start Focus Timer on this task">⏱️ Focus</button>
           <button class="btn btn-primary btn-sm" id="btnSaveDrawer">💾 Salva</button>
         </div>
       </div>
@@ -1361,7 +1361,7 @@
         <div class="modal-title" id="listModalTitle">Nuova Lista</div>
         <button class="btn btn-ghost btn-icon" data-close="listModal">✕</button>
       </div>
-      <div class="field"><label>Nome Lista</label><input type="text" class="input" id="lmName" placeholder="es. Progetto Android, Palestra..." /></div>
+      <div class="field"><label>Nome Lista</label><input type="text" class="input" id="lmName" data-i18n-ph="list.namePh" placeholder="e.g. Android Project, Gym..." /></div>
       <div class="field-row">
         <div class="field"><label>Icona (Emoji)</label><input type="text" class="input" id="lmIcon" value="📋" /></div>
         <div class="field"><label>Colore</label><input type="color" class="input" id="lmColor" value="#7c8cff" style="height:36px; padding:3px;" /></div>
@@ -1386,20 +1386,20 @@
         <div class="field">
           <label>Categoria</label>
           <select class="select" id="wmCategory">
-            <option value="Studio">📚 Studio</option>
+            <option value="Studio" data-i18n="cat.study">📚 Studio</option>
             <option value="Video">📺 Video</option>
-            <option value="Ricerca">🔍 Ricerca</option>
-            <option value="Corso">🎓 Corso</option>
-            <option value="Articolo">📄 Articolo</option>
-            <option value="Altro">🔖 Altro</option>
+            <option value="Ricerca" data-i18n="wcat.research">🔍 Ricerca</option>
+            <option value="Corso" data-i18n="wcat.course">🎓 Corso</option>
+            <option value="Articolo" data-i18n="wcat.article">📄 Articolo</option>
+            <option value="Altro" data-i18n="wcat.other">🔖 Altro</option>
           </select>
         </div>
         <div class="field">
           <label>Priorità</label>
           <select class="select" id="wmPriority">
-            <option value="high">🔴 Alta</option>
-            <option value="medium" selected>🟡 Media</option>
-            <option value="low">🟢 Bassa</option>
+            <option value="high" data-i18n="prio.high">🔴 Alta</option>
+            <option value="medium" selected data-i18n="prio.medium">🟡 Media</option>
+            <option value="low" data-i18n="prio.low">🟢 Bassa</option>
           </select>
         </div>
       </div>
@@ -1419,21 +1419,21 @@
         <div class="modal-title">⚡ Nuovo Task Rapido</div>
         <button class="btn btn-ghost btn-icon" data-close="quickTaskModal">✕</button>
       </div>
-      <div class="field"><label>Cosa devi fare?</label><input type="text" class="input" id="qtTitle" placeholder="Supporta #tag, !alta, @oggi, @domani..." /></div>
+      <div class="field"><label>Cosa devi fare?</label><input type="text" class="input" id="qtTitle" data-i18n-ph="qt.titlePh" placeholder="Supports #tag, !high, @today, @tomorrow..." /></div>
       <div class="field-row">
         <div class="field"><label>Lista</label><select class="select" id="qtList"></select></div>
         <div class="field">
           <label>Priorità</label>
           <select class="select" id="qtPriority">
-            <option value="high">🔴 Alta</option>
-            <option value="medium" selected>🟡 Media</option>
-            <option value="low">🟢 Bassa</option>
+            <option value="high" data-i18n="prio.high">🔴 Alta</option>
+            <option value="medium" selected data-i18n="prio.medium">🟡 Media</option>
+            <option value="low" data-i18n="prio.low">🟢 Bassa</option>
           </select>
         </div>
       </div>
       <div class="field-row">
         <div class="field"><label>Scadenza</label><input type="date" class="input" id="qtDue" /></div>
-        <div class="field"><label>Tag (opzionale)</label><input type="text" class="input" id="qtTags" placeholder="es. dev, urgent" /></div>
+        <div class="field"><label data-i18n="qt.tagsLbl">Tag (opzionale)</label><input type="text" class="input" id="qtTags" data-i18n-ph="qt.tagsPh" placeholder="e.g. dev, urgent" /></div>
       </div>
       <div class="modal-footer">
         <button class="btn" data-close="quickTaskModal">Annulla</button>
@@ -1450,19 +1450,19 @@
         <button class="btn btn-ghost btn-icon" data-close="playlistModal">✕</button>
       </div>
       <div class="field">
-        <label>URL Playlist (Spotify, Jellyfin LAN/Tailscale, YouTube)</label>
+        <label data-i18n="pl.urlLbl">URL Playlist (Spotify, Jellyfin LAN/Tailscale, YouTube)</label>
         <div style="display:flex; gap:6px;">
-          <input type="text" class="input" id="pmUrl" style="flex:1;" autocomplete="off" placeholder="Incolla link Spotify / Jellyfin / YouTube..." />
+          <input type="text" class="input" id="pmUrl" style="flex:1;" autocomplete="off" data-i18n-ph="pl.urlPh" placeholder="Paste Spotify / Jellyfin / YouTube link..." />
           <button class="btn btn-sm" id="btnResolveMeta">✨ Smart</button>
         </div>
       </div>
       <div class="field-row">
-        <div class="field"><label>Nome Playlist</label><input type="text" class="input" id="pmName" autocomplete="off" /></div>
-        <div class="field"><label>Categoria / Mood</label><input type="text" class="input" id="pmCat" autocomplete="off" placeholder="es. Coding, Palestra..." /></div>
+        <div class="field"><label data-i18n="pl.nameLbl">Nome Playlist</label><input type="text" class="input" id="pmName" autocomplete="off" /></div>
+        <div class="field"><label data-i18n="pl.catLbl">Categoria / Mood</label><input type="text" class="input" id="pmCat" autocomplete="off" data-i18n-ph="pl.catPh" placeholder="e.g. Coding, Workout..." /></div>
       </div>
       <div class="field-row">
         <div class="field">
-          <label>Piattaforma</label>
+          <label data-i18n="pl.platLbl">Piattaforma</label>
           <select class="select" id="pmPlat">
             <option value="Spotify">🟢 Spotify</option>
             <option value="YouTube Music">🎵 YouTube Music</option>
@@ -1481,23 +1481,23 @@
           </select>
         </div>
         <div class="field">
-          <label>Modalità Apertura</label>
+          <label data-i18n="pl.modeLbl">Modalità Apertura</label>
           <select class="select" id="pmMode">
-            <option value="app">App Desktop (Spotify URI)</option>
-            <option value="app-window">Finestra App pulita (--app)</option>
-            <option value="browser">Scheda Browser normale</option>
+            <option value="app" data-i18n="pl.modeApp">App Desktop (Spotify URI)</option>
+            <option value="app-window" data-i18n="pl.modeAppWin">Finestra App pulita (--app)</option>
+            <option value="browser" data-i18n="pl.modeBrowser">Scheda Browser normale</option>
           </select>
         </div>
       </div>
       <div class="field-row">
-        <div class="field"><label>Emoji / Icona (1-2 emoji)</label><input type="text" class="input" id="pmIcon" value="🎧" autocomplete="off" /></div>
+        <div class="field"><label data-i18n="pl.iconLbl">Emoji / Icona (1-2 emoji)</label><input type="text" class="input" id="pmIcon" value="🎧" autocomplete="off" /></div>
         <div class="field" style="justify-content:flex-end;">
           <label style="display:flex; align-items:center; gap:7px; cursor:pointer; padding-bottom:8px;">
-            <input type="checkbox" id="pmFav" /> ⭐ Aggiungi ai Preferiti
+            <input type="checkbox" id="pmFav" /> <span data-i18n="pl.favChk">⭐ Aggiungi ai Preferiti</span>
           </label>
         </div>
       </div>
-      <div class="field"><label>Note (opzionale)</label><input type="text" class="input" id="pmNotes" autocomplete="off" /></div>
+      <div class="field"><label data-i18n="pl.notesLbl">Note (opzionale)</label><input type="text" class="input" id="pmNotes" autocomplete="off" /></div>
       <div class="modal-footer">
         <button class="btn" data-close="playlistModal">Annulla</button>
         <button class="btn btn-primary" id="btnSavePlaylist">💾 Salva Playlist</button>
@@ -1509,38 +1509,38 @@
   <div class="modal-backdrop" id="jfConfigModal">
     <div class="modal">
       <div class="modal-header">
-        <div class="modal-title">⚙️ Configurazione Server Jellyfin</div>
+        <div class="modal-title" data-i18n="jf.modalTitle">⚙️ Configurazione Media Server</div>
         <button class="btn btn-ghost btn-icon" data-close="jfConfigModal">✕</button>
       </div>
-      <div class="field"><label>🏷️ Nome Server (es. Jellyfin, Plex, Emby)</label><input type="text" class="input" id="jfServerNameIn" autocomplete="off" placeholder="Jellyfin" /></div>
+      <div class="field"><label data-i18n="jf.nameLbl">🏷️ Nome Server (es. Jellyfin, Plex, Emby)</label><input type="text" class="input" id="jfServerNameIn" autocomplete="off" placeholder="Jellyfin" /></div>
       <div class="field-row">
-        <div class="field"><label>🏠 Indirizzo LAN Locale</label><input type="text" class="input" id="jfLanIn" autocomplete="off" placeholder="http://192.168.1.100:8096" /></div>
-        <div class="field"><label>🌐 Indirizzo VPN / Tailscale</label><input type="text" class="input" id="jfTsIn" autocomplete="off" placeholder="http://100.x.x.x:8096" /></div>
+        <div class="field"><label data-i18n="jf.lanLbl">🏠 Indirizzo LAN Locale</label><input type="text" class="input" id="jfLanIn" autocomplete="off" placeholder="http://192.168.1.100:8096" /></div>
+        <div class="field"><label data-i18n="jf.vpnLbl">🌐 Indirizzo VPN / Tailscale</label><input type="text" class="input" id="jfTsIn" autocomplete="off" placeholder="http://100.x.x.x:8096" /></div>
       </div>
       <div class="field-row">
         <div class="field">
-          <label>Modalità Rotta</label>
+          <label data-i18n="jf.routeLbl">Modalità Rotta</label>
           <select class="select" id="jfModeIn">
             <option value="auto">⚡ Auto (LAN → Tailscale)</option>
-            <option value="lan">🏠 Forza sempre LAN</option>
-            <option value="tailscale">🌐 Forza sempre Tailscale</option>
+            <option value="lan" data-i18n="jf.forceLan">🏠 Forza sempre LAN</option>
+            <option value="tailscale" data-i18n="jf.forceVpn">🌐 Forza sempre Tailscale</option>
           </select>
         </div>
         <div class="field">
-          <label>Finestra Jellyfin</label>
+          <label data-i18n="jf.winLbl">Finestra Media Server</label>
           <select class="select" id="jfOpenModeIn">
-            <option value="app-window">Finestra App pulita (--app)</option>
-            <option value="browser">Scheda Browser normale</option>
+            <option value="app-window" data-i18n="pl.modeAppWin">Finestra App pulita (--app)</option>
+            <option value="browser" data-i18n="pl.modeBrowser">Scheda Browser normale</option>
           </select>
         </div>
       </div>
-      <div class="field"><label>🎵 Music Library URL (optional)</label><input type="text" class="input" id="jfMusicLibIn" autocomplete="off" /></div>
-      <div class="field"><label>📂 URL Libreria Playlists (usato per il Sync)</label><input type="text" class="input" id="jfPlaylistsLibIn" autocomplete="off" /></div>
+      <div class="field"><label data-i18n="jf.musicLibLbl">🎵 URL Libreria Musica (opzionale)</label><input type="text" class="input" id="jfMusicLibIn" autocomplete="off" /></div>
+      <div class="field"><label data-i18n="jf.plLibLbl">📂 URL Libreria Playlists (usato per il Sync)</label><input type="text" class="input" id="jfPlaylistsLibIn" autocomplete="off" /></div>
       <div class="field">
-        <label>🔑 API Key Jellyfin (Dashboard → Chiavi API)</label>
+        <label data-i18n="jf.apiKeyLbl">🔑 API Key Jellyfin (Dashboard → Chiavi API)</label>
         <div style="display:flex; gap:6px;">
-          <input type="text" class="input secret-input" id="jfApiKeyIn" style="flex:1;" autocomplete="off" spellcheck="false" data-lpignore="true" placeholder="Incolla API Key..." />
-          <button class="btn btn-icon" type="button" id="btnRevealKey" title="Mostra / Nascondi chiave">👁️</button>
+          <input type="text" class="input secret-input" id="jfApiKeyIn" style="flex:1;" autocomplete="off" spellcheck="false" data-lpignore="true" data-i18n-ph="jf.apiKeyPh" placeholder="Paste API Key..." />
+          <button class="btn btn-icon" type="button" id="btnRevealKey" data-i18n-title="jf.revealTip" title="Show / Hide key">👁️</button>
         </div>
       </div>
       <div class="modal-footer">
@@ -1559,29 +1559,29 @@
         <button class="btn btn-ghost btn-icon" data-close="serviceModal">✕</button>
       </div>
       <div class="field">
-        <label>✨ Preset Rapidi (1 click per compilare porta, nome e icona):</label>
+        <label data-i18n="svc.presetsLbl">✨ Preset Rapidi (1 click per compilare porta, nome e icona):</label>
         <div class="tpl-chip-grid" id="svcTemplatesGrid"></div>
       </div>
       <div class="field-row">
         <div class="field">
-          <label>Dispositivo Associato</label>
+          <label data-i18n="svc.devLbl">Dispositivo Associato</label>
           <select class="select" id="smDeviceId"></select>
         </div>
         <div class="field">
-          <label>Porta rapida (auto-compila IP dispositivo)</label>
-          <input type="number" min="1" max="65535" class="input" id="smPort" autocomplete="off" placeholder="es. 8096, 2283, 5173..." />
+          <label data-i18n="svc.portLbl">Porta rapida (auto-compila IP dispositivo)</label>
+          <input type="number" min="1" max="65535" class="input" id="smPort" autocomplete="off" data-i18n-ph="svc.portPh" placeholder="e.g. 8096, 2283, 5173..." />
         </div>
       </div>
       <div class="field-row">
-        <div class="field"><label>Nome Servizio</label><input type="text" class="input" id="smName" autocomplete="off" placeholder="es. Immich, Home Assistant..." /></div>
+        <div class="field"><label data-i18n="svc.nameLbl">Nome Servizio</label><input type="text" class="input" id="smName" autocomplete="off" data-i18n-ph="svc.namePh" placeholder="e.g. Immich, Home Assistant..." /></div>
         <div class="field"><label>Categoria</label><input type="text" class="input" id="smCat" autocomplete="off" placeholder="Media / DNS / IDE / Local Dev" /></div>
       </div>
-      <div class="field"><label>URL Principale (LAN o Localhost)</label><input type="text" class="input" id="smUrl" autocomplete="off" placeholder="http://192.168.1.100:8096" /></div>
-      <div class="field"><label>URL Fallback VPN / Tailscale (opzionale)</label><input type="text" class="input" id="smFallback" autocomplete="off" placeholder="http://100.x.x.x:8096" /></div>
+      <div class="field"><label data-i18n="svc.urlLbl">URL Principale (LAN o Localhost)</label><input type="text" class="input" id="smUrl" autocomplete="off" placeholder="http://192.168.1.100:8096" /></div>
+      <div class="field"><label data-i18n="svc.fallbackLbl">URL Fallback VPN / Tailscale (opzionale)</label><input type="text" class="input" id="smFallback" autocomplete="off" placeholder="http://100.x.x.x:8096" /></div>
       <div class="field-row">
         <div class="field"><label>Icona (Emoji)</label><input type="text" class="input" id="smIcon" value="🌐" autocomplete="off" /></div>
         <div class="field">
-          <label>Apertura</label>
+          <label data-i18n="svc.openLbl">Apertura</label>
           <select class="select" id="smOpenMode">
             <option value="browser">Browser Tab</option>
             <option value="app-window">App Window (--app)</option>
@@ -1603,48 +1603,48 @@
         <button class="btn btn-ghost btn-icon" data-close="deviceModal">✕</button>
       </div>
       <div class="field-row">
-        <div class="field"><label>Nome Dispositivo</label><input type="text" class="input" id="dmName" autocomplete="off" placeholder="es. Home Server, Raspberry Pi, Android..." /></div>
+        <div class="field"><label data-i18n="dm.nameLbl">Nome Dispositivo</label><input type="text" class="input" id="dmName" autocomplete="off" data-i18n-ph="dm.namePh" placeholder="e.g. Home Server, Raspberry Pi, Android..." /></div>
         <div class="field">
-          <label>Tipo Dispositivo (adatta comandi & Power)</label>
+          <label data-i18n="dm.typeLbl">Tipo Dispositivo (adatta comandi & Power)</label>
           <select class="select" id="dmType">
             <option value="android">📱 Android (ADB / scrcpy / Power)</option>
             <option value="linux">🐧 Linux / Raspberry Pi / NAS (SSH / Docker / WoL)</option>
             <option value="windows">💻 Windows PC / Laptop (RDP / SSH / WoL)</option>
             <option value="router">📡 Router / OpenWrt (Web UI / SSH / Ping)</option>
-            <option value="custom">🔧 Altro / Generico (Web UI / SSH / Ping / WoL)</option>
+            <option value="custom" data-i18n="dm.typeCustom">🔧 Altro / Generico (Web UI / SSH / Ping / WoL)</option>
           </select>
         </div>
       </div>
       <div class="field-row">
-        <div class="field"><label>Sottotitolo / Ruolo (opzionale)</label><input type="text" class="input" id="dmSub" autocomplete="off" placeholder="es. Docker Host, Ubuntu, NAS, Phone..." /></div>
+        <div class="field"><label data-i18n="dm.subLbl">Sottotitolo / Ruolo (opzionale)</label><input type="text" class="input" id="dmSub" autocomplete="off" data-i18n-ph="dm.subPh" placeholder="e.g. Docker Host, Ubuntu, NAS, Phone..." /></div>
         <div class="field">
-          <label>Rotta Preferita</label>
+          <label data-i18n="dm.routeLbl">Rotta Preferita</label>
           <select class="select" id="dmRoute">
             <option value="auto">⚡ Auto (LAN → VPN)</option>
-            <option value="lan">🏠 Forza LAN</option>
-            <option value="vpn">🌐 Forza VPN</option>
+            <option value="lan" data-i18n="dm.forceLan">🏠 Forza LAN</option>
+            <option value="vpn" data-i18n="dm.forceVpn">🌐 Forza VPN</option>
           </select>
         </div>
       </div>
       <div class="field">
-        <label>🎨 Scegli Icona Dispositivo (oppure incolla URL immagine / carica PNG)</label>
+        <label data-i18n="dm.iconLbl">🎨 Scegli Icona Dispositivo (oppure incolla URL immagine / carica PNG)</label>
         <div class="icon-picker-grid" id="dmIconPicker"></div>
         <div style="display:flex; gap:6px; margin-top:6px;">
-          <input type="text" class="input" id="dmCustomImg" style="flex:1; font-size:12px;" autocomplete="off" placeholder="URL immagine personalizzata opzionale (https://... o data:image/...)" />
-          <label class="btn btn-sm" style="cursor:pointer;">📁 Carica<input type="file" id="dmCustomImgFile" accept="image/*" style="display:none;" /></label>
+          <input type="text" class="input" id="dmCustomImg" style="flex:1; font-size:12px;" autocomplete="off" data-i18n-ph="dm.customImgPh" placeholder="Optional custom image URL (https://... or data:image/...)" />
+          <label class="btn btn-sm" style="cursor:pointer;"><span data-i18n="dm.upload">📁 Carica</span><input type="file" id="dmCustomImgFile" accept="image/*" style="display:none;" /></label>
         </div>
       </div>
       <div class="field-row">
-        <div class="field"><label>🏠 IP LAN Locale</label><input type="text" class="input" id="dmLanIp" autocomplete="off" placeholder="192.168.1.100" /></div>
-        <div class="field"><label>🌐 IP VPN / Tailscale (opzionale)</label><input type="text" class="input" id="dmVpnIp" autocomplete="off" placeholder="100.x.x.x" /></div>
+        <div class="field"><label data-i18n="dm.lanIpLbl">🏠 IP LAN Locale</label><input type="text" class="input" id="dmLanIp" autocomplete="off" placeholder="192.168.1.100" /></div>
+        <div class="field"><label data-i18n="dm.vpnIpLbl">🌐 IP VPN / Tailscale (opzionale)</label><input type="text" class="input" id="dmVpnIp" autocomplete="off" placeholder="100.x.x.x" /></div>
       </div>
       <div class="field-row" id="dmAndroidRow">
-        <div class="field"><label>Porta ADB Wi-Fi</label><input type="number" class="input" id="dmAdbPort" value="5555" /></div>
-        <div class="field"><label>SSH Host Alias opzionale (es. my-android)</label><input type="text" class="input" id="dmSshHostAndroid" autocomplete="off" placeholder="opzionale" /></div>
+        <div class="field"><label data-i18n="dm.adbPortLbl">Porta ADB Wi-Fi</label><input type="number" class="input" id="dmAdbPort" value="5555" /></div>
+        <div class="field"><label data-i18n="dm.sshAndLbl">SSH Host Alias opzionale (es. my-android)</label><input type="text" class="input" id="dmSshHostAndroid" autocomplete="off" data-i18n-ph="common.optional" placeholder="optional" /></div>
       </div>
       <div class="field-row" id="dmSshRow">
-        <div class="field"><label>🔑 SSH Host Alias (~/.ssh/config) o vuoto</label><input type="text" class="input" id="dmSshHost" autocomplete="off" placeholder="es. home-server" /></div>
-        <div class="field"><label>SSH User & Porta (se non usi Alias)</label>
+        <div class="field"><label data-i18n="dm.sshHostLbl">🔑 SSH Host Alias (~/.ssh/config) o vuoto</label><input type="text" class="input" id="dmSshHost" autocomplete="off" data-i18n-ph="dm.sshHostPh" placeholder="e.g. home-server" /></div>
+        <div class="field"><label data-i18n="dm.sshUserLbl">SSH User & Porta (se non usi Alias)</label>
           <div style="display:flex; gap:6px;">
             <input type="text" class="input" id="dmSshUser" style="flex:1;" autocomplete="off" placeholder="user" />
             <input type="number" class="input" id="dmSshPort" style="width:76px;" value="22" />
@@ -1652,11 +1652,11 @@
         </div>
       </div>
       <div class="field-row">
-        <div class="field"><label>🌐 URL Web UI / Pannello Admin (opzionale)</label><input type="text" class="input" id="dmWebUrl" autocomplete="off" placeholder="http://192.168.1.1" /></div>
-        <div class="field"><label>⚡ MAC Address per Wake-on-LAN (opzionale)</label><input type="text" class="input" id="dmMac" autocomplete="off" placeholder="AA:BB:CC:DD:EE:FF" /></div>
+        <div class="field"><label data-i18n="dm.webUrlLbl">🌐 URL Web UI / Pannello Admin (opzionale)</label><input type="text" class="input" id="dmWebUrl" autocomplete="off" placeholder="http://192.168.1.1" /></div>
+        <div class="field"><label data-i18n="dm.macLbl">⚡ MAC Address per Wake-on-LAN (opzionale)</label><input type="text" class="input" id="dmMac" autocomplete="off" placeholder="AA:BB:CC:DD:EE:FF" /></div>
       </div>
       <div class="field" id="dmSeedTemplatesWrap">
-        <label>🐳 Aggiungi subito servizi predefiniti su questo dispositivo (opzionale):</label>
+        <label data-i18n="dm.seedLbl">🐳 Aggiungi subito servizi predefiniti su questo dispositivo (opzionale):</label>
         <div class="tpl-chip-grid" id="dmSeedTemplatesGrid"></div>
       </div>
       <div class="modal-footer" style="justify-content:space-between;">
@@ -1691,14 +1691,14 @@
         <div class="modal-title">🎛️ Gestisci Piattaforme Streaming (Audio & Video)</div>
         <button class="btn btn-ghost btn-icon" data-close="platformsModal">✕</button>
       </div>
-      <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">Attiva/disattiva le piattaforme nella barra di accesso rapido oppure aggiungi le tue personalizzate.</div>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:10px;" data-i18n="plat.sub">Attiva/disattiva le piattaforme nella barra di accesso rapido oppure aggiungi le tue personalizzate.</div>
       <div id="platformsMgrList" style="max-height:250px; overflow-y:auto; margin-bottom:14px;"></div>
       <div style="border-top:1px solid var(--border); padding-top:12px;">
-        <div style="font-weight:600; font-size:13px; margin-bottom:8px;">＋ Aggiungi Piattaforma Personalizzata</div>
+        <div style="font-weight:600; font-size:13px; margin-bottom:8px;" data-i18n="plat.addHead">＋ Aggiungi Piattaforma Personalizzata</div>
         <div class="field-row">
-          <div class="field"><label>Nome</label><input type="text" class="input" id="newPlatName" autocomplete="off" placeholder="es. Tidal, RaiPlay, Crunchyroll..." /></div>
+          <div class="field"><label data-i18n="common.name">Nome</label><input type="text" class="input" id="newPlatName" autocomplete="off" data-i18n-ph="plat.namePh" placeholder="e.g. Tidal, RaiPlay, Crunchyroll..." /></div>
           <div class="field">
-            <label>Tipo</label>
+            <label data-i18n="common.type">Tipo</label>
             <select class="select" id="newPlatKind">
               <option value="audio">🎵 Audio</option>
               <option value="video">🎬 Video</option>
@@ -1708,7 +1708,7 @@
         <div class="field-row">
           <div class="field"><label>URL</label><input type="text" class="input" id="newPlatUrl" autocomplete="off" placeholder="https://..." /></div>
           <div class="field">
-            <label>Icona & Apertura</label>
+            <label data-i18n="plat.iconOpen">Icona & Apertura</label>
             <div style="display:flex; gap:6px;">
               <input type="text" class="input" id="newPlatIcon" style="width:54px;" value="🎵" />
               <select class="select" id="newPlatMode" style="flex:1;">
@@ -1752,11 +1752,11 @@
         <button class="btn btn-ghost btn-icon" data-close="psFuncModal">✕</button>
       </div>
       <div class="field-row">
-        <div class="field"><label>Command / Function Name (e.g. my-cmd, gpush)</label><input type="text" class="input" id="psfName" autocomplete="off" placeholder="e.g. my-cmd" /></div>
-        <div class="field"><label>Sezione (commento ##)</label><input type="text" class="input" id="psfSection" autocomplete="off" placeholder="e.g. Dev, Git, Servers, Network..." /></div>
+        <div class="field"><label data-i18n="psf.nameLbl">Nome Comando / Funzione (es. my-cmd, gpush)</label><input type="text" class="input" id="psfName" autocomplete="off" data-i18n-ph="psf.namePh" placeholder="e.g. my-cmd" /></div>
+        <div class="field"><label data-i18n="psf.secLbl">Sezione (commento ##)</label><input type="text" class="input" id="psfSection" autocomplete="off" data-i18n-ph="psf.secPh" placeholder="e.g. Dev, Git, Servers, Network..." /></div>
       </div>
       <div class="field">
-        <label>Corpo della funzione PowerShell (senza <code>function nome { ... }</code> esterno)</label>
+        <label data-i18n-html="psf.bodyLbl">Corpo della funzione PowerShell (senza <code>function nome { ... }</code> esterno)</label>
         <textarea class="code-editor" id="psfBody" style="min-height:200px;" spellcheck="false" placeholder="param([switch]$Lan)&#10;..."></textarea>
       </div>
       <div class="modal-footer">
@@ -1774,7 +1774,7 @@
         <button class="btn btn-ghost btn-icon" data-close="sshHostModal">✕</button>
       </div>
       <div class="field-row">
-        <div class="field"><label>Host Alias (e.g. my-server, rpi)</label><input type="text" class="input" id="shAlias" autocomplete="off" /></div>
+        <div class="field"><label data-i18n="ssh.aliasLbl">Host Alias (es. my-server, rpi)</label><input type="text" class="input" id="shAlias" autocomplete="off" /></div>
         <div class="field"><label>HostName / IP</label><input type="text" class="input" id="shHostName" autocomplete="off" placeholder="192.168.1.100" /></div>
       </div>
       <div class="field-row">
@@ -1783,10 +1783,10 @@
       </div>
       <div class="field-row">
         <div class="field"><label>IdentityFile</label><input type="text" class="input" id="shKey" autocomplete="off" placeholder="~/.ssh/id_ed25519" /></div>
-        <div class="field"><label>ProxyJump (opzionale)</label><input type="text" class="input" id="shProxy" autocomplete="off" placeholder="e.g. bastion-host" /></div>
+        <div class="field"><label data-i18n="ssh.proxyLbl">ProxyJump (opzionale)</label><input type="text" class="input" id="shProxy" autocomplete="off" data-i18n-ph="ssh.proxyPh" placeholder="e.g. bastion-host" /></div>
       </div>
       <div class="field">
-        <label>Direttive Extra (opzionale, una per riga — es. LocalForward, ServerAliveInterval 60)</label>
+        <label data-i18n="ssh.extraLbl">Direttive Extra (opzionale, una per riga — es. LocalForward, ServerAliveInterval 60)</label>
         <textarea class="textarea" id="shExtra" style="min-height:60px; font-family:Consolas,monospace; font-size:12px;"></textarea>
       </div>
       <div class="modal-footer">
@@ -1814,23 +1814,23 @@
       </div>
       <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px; background:var(--surface-2); padding:10px 12px; border-radius:10px; border:1px solid var(--border);">
         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
-          <input type="checkbox" id="fsAutoBreakIn" checked /> ☕ Avvia automaticamente il riposo a fine Focus
+          <input type="checkbox" id="fsAutoBreakIn" checked /> <span data-i18n="focus.autoBreak">☕ Avvia automaticamente il riposo a fine Focus</span>
         </label>
         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
-          <input type="checkbox" id="fsAutoNextFocusIn" /> 🍅 Avvia automaticamente il prossimo Focus a fine Riposo
+          <input type="checkbox" id="fsAutoNextFocusIn" /> <span data-i18n="focus.autoNext">🍅 Avvia automaticamente il prossimo Focus a fine Riposo</span>
         </label>
         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
-          <input type="checkbox" id="fsSoundEnabledIn" checked /> 🔊 Suoni attivi (Start, Pausa, Fine Focus, Fine Riposo, Skip)
+          <input type="checkbox" id="fsSoundEnabledIn" checked /> <span data-i18n="focus.soundsOn">🔊 Suoni attivi (Start, Pausa, Fine Focus, Fine Riposo, Skip)</span>
         </label>
       </div>
       <div class="field">
-        <label>🔊 Volume Suoni: <strong id="fsVolLbl">70%</strong></label>
+        <label><span data-i18n="focus.soundVol">🔊 Volume Suoni:</span> <strong id="fsVolLbl">70%</strong></label>
         <input type="range" min="10" max="100" value="70" class="vol-slider" id="fsSoundVolIn" />
         <div class="sound-test-row">
           <button type="button" class="btn btn-sm" data-testsnd="start_focus">▶ Start</button>
-          <button type="button" class="btn btn-sm" data-testsnd="pause">⏸ Pausa</button>
-          <button type="button" class="btn btn-sm" data-testsnd="focus_complete">🎉 Fine Focus</button>
-          <button type="button" class="btn btn-sm" data-testsnd="break_complete">🔔 Fine Riposo</button>
+          <button type="button" class="btn btn-sm" data-testsnd="pause" data-i18n="focus.sndPause">⏸ Pausa</button>
+          <button type="button" class="btn btn-sm" data-testsnd="focus_complete" data-i18n="focus.sndEndFocus">🎉 Fine Focus</button>
+          <button type="button" class="btn btn-sm" data-testsnd="break_complete" data-i18n="focus.sndEndBreak">🔔 Fine Riposo</button>
           <button type="button" class="btn btn-sm" data-testsnd="skip">⏭️ Skip</button>
         </div>
       </div>
@@ -1853,8 +1853,8 @@
         <button class="btn btn-ghost btn-icon" data-close="pcCalibModal">✕</button>
       </div>
       <div class="field"><label>Data Calibrazione</label><input type="date" class="input" id="pcmDate" /></div>
-      <div class="field"><label>Nota (opzionale)</label><input type="text" class="input" id="pcmNote" autocomplete="off" placeholder="es. Ciclo 100% -> 10% -> 100%, ripristinato limite 80%" /></div>
-      <div style="font-size:11.5px; color:var(--muted);">Verranno salvati automaticamente anche la salute attuale (%) e il numero di cicli rilevati.</div>
+      <div class="field"><label>Nota (opzionale)</label><input type="text" class="input" id="pcmNote" autocomplete="off" data-i18n-ph="pc.calibNotePh" placeholder="e.g. 100% -> 10% -> 100% cycle, restored 80% limit" /></div>
+      <div style="font-size:11.5px; color:var(--muted);" data-i18n="pc.calibAutoInfo">Verranno salvati automaticamente anche la salute attuale (%) e il numero di cicli rilevati.</div>
       <div class="modal-footer">
         <button class="btn" data-close="pcCalibModal">Annulla</button>
         <button class="btn btn-primary" id="btnSaveCalibModal">💾 Salva nel Log</button>
@@ -1870,10 +1870,10 @@
         <button class="btn btn-ghost btn-icon" data-close="pcCalibGuideModal">✕</button>
       </div>
       <div style="display:flex; flex-direction:column; gap:9px; font-size:13px; color:var(--text-2); line-height:1.5;">
-        <div><strong>1. Disattiva temporaneamente il limite all'80%</strong> nell'app del produttore (es. Acer Care Center / Sense) e carica il PC al <strong>100%</strong>.</div>
-        <div><strong>2. Mantieni l'alimentatore collegato per 1–2 ore</strong> dopo aver raggiunto il 100%, così il controller BMS stabilizza la soglia massima.</div>
-        <div><strong>3. Scollega l'alimentatore e usa il PC normalmente</strong> fino al <strong>10–15%</strong> (evita di scendere spesso a 0% profondo per non stressare le celle Li-Ion).</div>
-        <div><strong>4. Ricarica senza interruzioni fino al 100%</strong>, poi riattiva il limite di protezione all'80% e clicca <strong>✅ Fatta Oggi</strong> per registrarla.</div>
+        <div data-i18n-html="pc.calibStep1"><strong>1. Disattiva temporaneamente il limite all'80%</strong> nell'app del produttore (es. Acer Care Center / Sense) e carica il PC al <strong>100%</strong>.</div>
+        <div data-i18n-html="pc.calibStep2"><strong>2. Mantieni l'alimentatore collegato per 1–2 ore</strong> dopo aver raggiunto il 100%, così il controller BMS stabilizza la soglia massima.</div>
+        <div data-i18n-html="pc.calibStep3"><strong>3. Scollega l'alimentatore e usa il PC normalmente</strong> fino al <strong>10–15%</strong> (evita di scendere spesso a 0% profondo per non stressare le celle Li-Ion).</div>
+        <div data-i18n-html="pc.calibStep4"><strong>4. Ricarica senza interruzioni fino al 100%</strong>, poi riattiva il limite di protezione all'80% e clicca <strong>✅ Fatta Oggi</strong> per registrarla.</div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-primary" data-close="pcCalibGuideModal">Ho capito</button>
@@ -1907,7 +1907,7 @@
       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
         <span style="font-size:12.5px; color:var(--text-2);" id="ogConfSummary">Analisi conflitti...</span>
         <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
-          <input type="checkbox" id="chkOgShowOverlaps" checked /> Mostra condivise tra contesti diversi (🔀)
+          <input type="checkbox" id="chkOgShowOverlaps" checked /> <span data-i18n="og.showOverlaps">Mostra condivise tra contesti diversi (🔀)</span>
         </label>
       </div>
       <div id="ogConflictsList" style="max-height:380px; overflow-y:auto;"></div>
@@ -1953,7 +1953,7 @@
       </div>
       <div style="font-size:12px; color:var(--muted); margin-bottom:10px;" id="ogDescMeta">--</div>
       <div class="field">
-        <label>Descrizione (salvata come commento <code>; ...</code> nel file .ahk)</label>
+        <label data-i18n-html="og.descLbl">Descrizione (salvata come commento <code>; ...</code> nel file .ahk)</label>
         <input type="text" class="input" id="ogDescInput" autocomplete="off" />
       </div>
       <div class="modal-footer">
@@ -1978,17 +1978,17 @@
         </div>
         <div class="field">
           <label data-i18n="og.nsNewFolder">Or New Folder (optional)</label>
-          <input type="text" class="input" id="nsNewFolderIn" autocomplete="off" placeholder="e.g. custom" />
+          <input type="text" class="input" id="nsNewFolderIn" autocomplete="off" data-i18n-ph="og.nsNewFolderPh" placeholder="e.g. custom" />
         </div>
       </div>
       <div class="field-row">
         <div class="field">
           <label data-i18n="og.nsFileName">Script Filename (.ahk)</label>
-          <input type="text" class="input" id="nsFileNameIn" autocomplete="off" placeholder="e.g. MyShortcuts.ahk" />
+          <input type="text" class="input" id="nsFileNameIn" autocomplete="off" data-i18n-ph="og.nsFileNamePh" placeholder="e.g. MyShortcuts.ahk" />
         </div>
         <div class="field">
           <label data-i18n="og.nsGroup">Initial ; GROUP: Name</label>
-          <input type="text" class="input" id="nsGroupIn" autocomplete="off" placeholder="e.g. My Shortcuts" />
+          <input type="text" class="input" id="nsGroupIn" autocomplete="off" data-i18n-ph="og.nsGroupPh" placeholder="e.g. My Shortcuts" />
         </div>
       </div>
       <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px; background:var(--surface-2); padding:9px 11px; border-radius:9px; border:1px solid var(--border);">
