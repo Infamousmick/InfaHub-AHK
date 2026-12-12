@@ -6,13 +6,7 @@
 
 **Modular AutoHotkey v2 Productivity Suite & Unified Modern WebUI Command Center for Windows 10/11**
 
-[![Version](https://img.shields.io/badge/version-v4.0.0-7c8cff?style=for-the-badge)](https://github.com/Infamousmick/InfaHub-AHK/releases/tag/v4.0.0)
-[![License: MIT](https://img.shields.io/badge/license-MIT-34d399?style=for-the-badge)](LICENSE)
-[![AutoHotkey v2](https://img.shields.io/badge/AutoHotkey-v2.0+-38bdf8?style=for-the-badge&logo=autohotkey&logoColor=white)](https://www.autohotkey.com/)
-[![Node.js](https://img.shields.io/badge/Node.js-18+-22c55e?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
-[![Languages](https://img.shields.io/badge/Languages-IT%20%7C%20EN-c084fc?style=for-the-badge)](#configuration-guide)
-[![Telegram](https://img.shields.io/badge/Telegram-InfaChannel-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/InfaScript)
+<p align="center"><a href="https://www.autohotkey.com/"><img src="https://img.shields.io/badge/AutoHotkey_v2-334455?style=flat&logo=autohotkey&logoColor=white" alt="AutoHotkey v2" /></a> <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-339933?style=flat&logo=nodedotjs&logoColor=white" alt="Node.js" /></a> <a href="https://www.microsoft.com/windows"><img src="https://img.shields.io/badge/Windows_10%2F11-0078D4?style=flat" alt="Windows 10/11" /></a> <a href="https://github.com/Infamousmick/InfaHub-AHK/releases/latest"><img src="https://img.shields.io/github/v/release/Infamousmick/InfaHub-AHK?label=release&color=9b59b6&style=flat" alt="Latest Release" /></a> <a href="https://github.com/Infamousmick/InfaHub-AHK/releases"><img src="https://img.shields.io/github/downloads/Infamousmick/InfaHub-AHK/total?label=downloads&color=4c1&style=flat" alt="Downloads" /></a> <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-007ec6?style=flat" alt="MIT License" /></a> <a href="#configuration-guide"><img src="https://img.shields.io/badge/Lang-IT%20%7C%20EN-c084fc?style=flat" alt="Languages IT | EN" /></a> <a href="https://t.me/InfaScript"><img src="https://img.shields.io/badge/Telegram-26A5E4?style=flat&logo=telegram&logoColor=white" alt="Telegram" /></a></p>
 
 [Features](#-hub-modules-overview) • [Screenshots](#-screenshots) • [Quick Start](#-quick-start) • [Commands & Hotkeys](#-commands--hotkeys) • [Custom Modules](#-creating-your-own-commands--sections) • [Configuration](#-configuration-guide) • [Changelog](CHANGELOG.md)
 
@@ -98,6 +92,7 @@ InfaHub-AHK opens in a single clean app window (`--app` mode) with instant zero-
 | **💻 Shell & SSH Manager** | `Alt + Shift + S` | Visual card & raw editor for PowerShell `$PROFILE` (PS 7 & Windows PowerShell) with automatic `.bak` backups, `~/.ssh/config` host manager with 1-click terminal launch, and 16 universal PowerShell command presets. |
 | **🔋 PC, Processes & Disks** | `Alt + Shift + H` | Live Battery Health & wear analytics, `powercfg` Battery Report / Sleep Study / Energy Report (`Ctrl + Win + E`) generator, battery calibration tracker, CPU/RAM/Disk telemetry, **Live Process Manager**, Power Plan switcher, and **1-click PC Cleanup, Disk Optimization & Partitions** panel. |
 | **⚙️ Settings & Backup** | `Alt + Shift + C` | Instant **Dark / Light** theme toggle and **IT / EN** bilingual switch (synced live across WebUI, Tray, and all native AHK popups), live dependencies checklist, project credits, and **Scheduled `.zip` + `rclone` Cloud Backup** with custom filename prefix and date format. |
+
 ---
 
 ## 🚀 Quick Start
@@ -110,14 +105,24 @@ InfaHub-AHK opens in a single clean app window (`--app` mode) with instant zero-
 
 ### Installation
 
+#### Option A — Download Release ZIP *(Recommended — No Git Required)*
+1. Download the latest **`InfaHub-AHK-vX.Y.Z.zip`** from the **[GitHub Releases page](https://github.com/Infamousmick/InfaHub-AHK/releases/latest)**.
+2. Extract the archive into a permanent folder (e.g. `C:\Tools\InfaHub-AHK` or `Documents\InfaHub-AHK`).
+3. Double-click **`Main.ahk`** to start.
+
+> **Updating later:** download the new release `.zip` and extract it over your existing folder — your local `config\` settings and `private\Personal.ahk` will remain intact.
+
+#### Option B — Clone with Git *(Recommended for Developers)*
 ```bash
 git clone https://github.com/Infamousmick/InfaHub-AHK.git
 cd InfaHub-AHK
 ```
+> **Updating later:** simply run `git pull` — `.gitignore` guarantees your `private\Personal.ahk` and `config\*.json` are never overwritten or committed.
 
-1. **Create your personal hotstrings file (optional):** copy `private\Personal.example.ahk` to `private\Personal.ahk` and edit it with your own email, phone, and signature (`private\Personal.ahk` is automatically ignored by Git).
+### First-Time Setup
+1. **Personal hotstrings (optional):** copy `private\Personal.example.ahk` to `private\Personal.ahk` and add your own email, phone, and signatures.
 2. **Launch the suite:** double-click **`Main.ahk`**.
-3. **Open the Hub:** press **`Ctrl + Win + A` / `Ctrl + Win + Alt + A`** to launch **InfaHub-AHK Commands** or **`Alt + Shift + C`** to open **Settings** and pick your language (`🇮🇹 IT` / `🇬🇧 EN`).
+3. **Open the Hub:** press **`Ctrl + Win + A`** (or `Ctrl + Win + Alt + A`) for **Commands**, or **`Alt + Shift + C`** for **Settings** to pick your language (`IT` / `EN`) and theme (`Dark` / `Light`).
 4. **Auto-start with Windows (optional):** press `Win + R` → type `shell:startup` → create a shortcut to `Main.ahk`.
 
 ---
