@@ -354,8 +354,12 @@ function broadcastFocusEvent(sound, toastMsg, data) {
     for (const res of sseClients) {
       try { res.write(chunk); } catch { sseClients.delete(res); }
     }
-  } else if (data.soundEnabled && (sound === 'focus_complete' || sound === 'break_complete')) {
-    playFallbackSystemBeep(sound);
+  } else if (sound === 'focus_complete' || sound === 'break_complete') {
+    if (data.soundEnabled) playFallbackSystemBeep(sound);
+    const nTitle = sound === 'focus_complete'
+      ? srvL('🎉 Focus completato!', '🎉 Focus completed!')
+      : srvL('🔔 Riposo terminato!', '🔔 Break finished!');
+    sendAhkBridgeCommand({ action: 'notify', title: nTitle, body: toastMsg || '', app: 'focus' });
   }
 }
 
@@ -1654,6 +1658,7 @@ function defaultBackupConfig() {
     destDir: DEFAULT_BACKUP_DIR,
     includePrivate: true,
     filePrefix: 'InfaHub-AHK_backup',
+    includeVersion: true,
     dateFormat: 'YYYY-MM-DD_HH-mm-ss',
     gdriveEnabled: false,
     gdriveRemote: '',
@@ -1900,7 +1905,8 @@ function runBackupNow(reason = 'manual') {
       : (df === 'YYYYMMDD_HHmmss' ? `${Y}${Mo}${D}_${H}${Mi}${S}`
       : `${Y}-${Mo}-${D}_${H}-${Mi}-${S}`));
     const safePrefix = String(cfg.filePrefix || 'InfaHub-AHK_backup').replace(/[\\/:*?"<>|]/g, '').trim() || 'InfaHub-AHK_backup';
-    const filename = `${safePrefix}_${fmtStamp}.zip`;
+    const verPart = cfg.includeVersion ? `_v${VERSION}` : '';
+    const filename = `${safePrefix}${verPart}_${fmtStamp}.zip`;
     const zipPath = path.join(destDir, filename);
 
     const stageDir = path.join(os.tmpdir(), `ahk_bkp_${Date.now()}`);
@@ -3509,6 +3515,24 @@ const server = http.createServer(async (req, res) => {
       const evt = dispatchHubEvent(await readJsonBody(req));
       return sendJson(res, 200, { ok: true, seq: evt.seq });
     }
+    if (method === 'POST' && pathname === '/api/hub/notify') {
+      const b = await readJsonBody(req);
+      const r = sendAhkBridgeCommand({
+        action: 'notify',
+        title: String(b.title || 'InfaHub-AHK'),
+        body: String(b.body || ''),
+        app: String(b.app || 'focus')
+      });
+      return sendJson(res, 200, r);
+    }
+    if (method === 'POST' && pathname === '/api/hub/focus-window') {
+      const b = await readJsonBody(req);
+      const r = sendAhkBridgeCommand({
+        action: 'focus_hub',
+        app: String(b.app || 'focus')
+      });
+      return sendJson(res, 200, r);
+    }
 
     if (method === 'GET' && pathname === '/api/productivity') return sendJson(res, 200, loadProdData());
     if (method === 'POST' && pathname === '/api/lists') {
@@ -4142,7 +4166,7 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && pathname === '/api/backup/status') {
       const cfg = loadBackupConfig();
       const { merged, driveReachable } = await listMergedBackups(cfg);
-      return sendJson(res, 200, { ok: true, config: cfg, backups: merged, driveReachable });
+      return sendJson(res, 200, { ok: true, version: VERSION, config: cfg, backups: merged, driveReachable });
     }
     if (method === 'PUT' && pathname === '/api/backup/config') {
       const b = await readJsonBody(req), cfg = loadBackupConfig();
@@ -4154,6 +4178,7 @@ const server = http.createServer(async (req, res) => {
       if (b.gdriveEnabled !== undefined) cfg.gdriveEnabled = Boolean(b.gdriveEnabled);
       if (b.gdriveRemote !== undefined) cfg.gdriveRemote = String(b.gdriveRemote).trim();
       if (b.filePrefix !== undefined) cfg.filePrefix = String(b.filePrefix).replace(/[\\/:*?"<>|]/g, '').trim() || 'InfaHub-AHK_backup';
+      if (b.includeVersion !== undefined) cfg.includeVersion = Boolean(b.includeVersion);
       if (b.dateFormat !== undefined && ['YYYY-MM-DD_HH-mm-ss', 'YYYY-MM-DD', 'DD-MM-YYYY_HH-mm', 'YYYYMMDD_HHmmss'].includes(b.dateFormat)) cfg.dateFormat = b.dateFormat;
       saveBackupConfig(cfg);
       const { merged, driveReachable } = await listMergedBackups(cfg);

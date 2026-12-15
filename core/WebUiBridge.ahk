@@ -81,17 +81,23 @@ WebUi_FindChromiumExe() {
 }
 
 WebUi_FindHubWindow() {
+    fallbackHwnd := 0
     for hwnd in WinGetList() {
         try {
             t := WinGetTitle("ahk_id " hwnd)
             if (InStr(t, "InfaHub-AHK") || InStr(t, "AHK Command Hub")) {
                 proc := StrLower(WinGetProcessName("ahk_id " hwnd))
-                if (proc = "chrome.exe" || proc = "msedge.exe" || proc = "brave.exe")
-                    return hwnd
+                if (proc = "chrome.exe" || proc = "msedge.exe" || proc = "brave.exe") {
+                    ; Prioritize the dedicated --app window (no " - Google Chrome / Edge / Brave" suffix)
+                    if !RegExMatch(t, " - (Google Chrome|Microsoft.? Edge|Brave)$")
+                        return hwnd
+                    if !fallbackHwnd
+                        fallbackHwnd := hwnd
+                }
             }
         }
     }
-    return 0
+    return fallbackHwnd
 }
 
 ; Apre o riusa SEMPRE la stessa finestra "InfaHub-AHK" (zero finestre duplicate!)
@@ -280,8 +286,21 @@ WebUi_PollAhkBridge() {
 
 
 
-            Case "reload_settings":
+            Case "notify":
+                nTitle := WebUi_JsonGetStr(raw, "title")
+                nBody  := WebUi_JsonGetStr(raw, "body")
+                nApp   := WebUi_JsonGetStr(raw, "app")
+                if (nApp = "")
+                    nApp := "focus"
+                SetTimer(() => InfaGui_Notify(nTitle, nBody, nApp), -20)
 
+            Case "focus_hub":
+                fApp := WebUi_JsonGetStr(raw, "app")
+                if (fApp = "")
+                    fApp := "focus"
+                SetTimer(() => WebUi_OpenHub(fApp, "", '{"app":"' WebUi_JsonEscape(fApp) '"}'), -20)
+
+            Case "reload_settings":
                 Suite_LoadUserSettings()
         }
     } finally {

@@ -229,6 +229,87 @@ InfaToast_DestroyObj(tgObj) {
     ToolTip()
 }
 
+; Interactive clickable desktop notification (themed Dark/Light, never steals focus,
+; clicking opens/focuses the ALREADY-OPEN InfaHub-AHK --app window on targetApp — never a new browser tab!)
+InfaGui_Notify(title, body, targetApp := "focus", durationMs := 8500) {
+    static activeNotifyGui := ""
+    static activeNotifyTimer := ""
+
+    InfaGui_SyncPrefsFromDisk()
+
+    if IsObject(activeNotifyTimer) {
+        try SetTimer(activeNotifyTimer, 0)
+        activeNotifyTimer := ""
+    }
+    try {
+        if IsObject(activeNotifyGui) {
+            activeNotifyGui.Destroy()
+            activeNotifyGui := ""
+        }
+    }
+
+    try {
+        isLight := InfaGui_IsLight()
+        ng := Gui("+AlwaysOnTop -Caption +ToolWindow +Border", "InfaHubNotify")
+        ng.BackColor := isLight ? "FFFFFF" : "151926"
+        ng.MarginX := 14, ng.MarginY := 11
+
+        fgTitle := isLight ? "0F172A" : "EEF1F8"
+        fgBody  := isLight ? "334155" : "B4BDD0"
+        fgHint  := isLight ? "4F46E5" : "8B9AFF"
+        fgClose := isLight ? "64748B" : "7B849B"
+
+        ng.SetFont("s9.5 c" fgTitle " Bold", "Segoe UI")
+        lblTitle := ng.Add("Text", "xm ym w285", title)
+        ng.SetFont("s9 c" fgClose " Bold", "Segoe UI")
+        lblClose := ng.Add("Text", "x+6 yp-1 w22 Right", "✕")
+
+        ng.SetFont("s8.5 c" fgBody " Norm", "Segoe UI")
+        lblBody := ng.Add("Text", "xm y+5 w312", body)
+
+        ng.SetFont("s8 c" fgHint " Semibold", "Segoe UI")
+        lblHint := ng.Add("Text", "xm y+7 w312", L("👉 Clicca per aprire in InfaHub-AHK", "👉 Click to open in InfaHub-AHK"))
+
+        InfaGui_ApplyWindowTheme(ng.Hwnd)
+
+        DismissNotify(*) {
+            if IsObject(activeNotifyTimer) {
+                try SetTimer(activeNotifyTimer, 0)
+                activeNotifyTimer := ""
+            }
+            try ng.Destroy()
+            if (activeNotifyGui = ng)
+                activeNotifyGui := ""
+        }
+
+        OpenTarget(*) {
+            DismissNotify()
+            app := (targetApp != "") ? targetApp : "focus"
+            sse := '{"app":"' WebUi_JsonEscape(app) '"}'
+            WebUi_OpenHub(app, "", sse)
+        }
+
+        lblClose.OnEvent("Click", DismissNotify)
+        lblTitle.OnEvent("Click", OpenTarget)
+        lblBody.OnEvent("Click", OpenTarget)
+        lblHint.OnEvent("Click", OpenTarget)
+
+        ng.Show("AutoSize Hide")
+        ng.GetPos(, , &nw, &nh)
+        MonitorGetWorkArea(, &waL, &waT, &waR, &waB)
+        nx := waR - nw - 20
+        ny := waB - nh - 20
+        ng.Show("NoActivate x" nx " y" ny)
+
+        activeNotifyGui := ng
+        activeNotifyTimer := DismissNotify
+        SetTimer(activeNotifyTimer, -Abs(durationMs))
+    } catch {
+        Toast(title "`n" body, 4500)
+    }
+}
+
+
 ; Legge la lista completa di Main.ahk + tutti i file #Include esistenti
 GetSuiteScriptPaths() {
     paths := [A_ScriptFullPath]

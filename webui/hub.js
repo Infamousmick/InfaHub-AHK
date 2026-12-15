@@ -101,6 +101,7 @@
   // UNIFIED APP STATE
   // ==========================================================================
   const appState = {
+    version: '4.0.0',
     activeApp: 'tasks', // 'tasks' | 'watchlist' | 'focus' | 'media'
     lastEventSeq: 0,
     onegui: {
@@ -1213,12 +1214,8 @@
     }
   }
 
-  function showFocusDesktopNotification(title, body) {
-    try {
-      if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification(title, { body, icon: '/icon-hub.png', silent: true });
-      }
-    } catch {}
+  function showFocusDesktopNotification(title, body, targetApp = 'focus') {
+    api('/api/hub/notify', { method: 'POST', body: { title, body, app: targetApp } }).catch(() => {});
   }
 
   function computeLocalFocusClock() {
@@ -1409,11 +1406,7 @@
 
   async function toggleFocusStart() {
     getAudioCtx();
-    try {
-      if ('Notification' in window && Notification.permission === 'default') {
-        Notification.requestPermission().catch(() => {});
-      }
-    } catch {}
+    // Native InfaHub-AHK notifications do not require Chrome permission prompts
 
     const f = appState.focus;
     if (f.running) {
@@ -2746,6 +2739,7 @@
   async function loadBackupStatus() {
     const [res, rc] = await Promise.all([api('/api/backup/status'), api('/api/backup/rclone-check')]);
     if (res && res.ok) {
+      if (res.version) appState.version = res.version;
       appState.dev.backupConfig = res.config;
       appState.dev.backups = res.backups || [];
       appState.dev.driveReachable = Boolean(res.driveReachable);
@@ -2763,6 +2757,7 @@
     $('#inpBackupDir').value = cfg.destDir || '';
     if ($('#inpBackupPrefix')) $('#inpBackupPrefix').value = cfg.filePrefix || 'InfaHub-AHK_backup';
     if ($('#selBackupDateFmt')) $('#selBackupDateFmt').value = cfg.dateFormat || 'YYYY-MM-DD_HH-mm-ss';
+    if ($('#chkBackupVersion')) $('#chkBackupVersion').checked = cfg.includeVersion !== false;
     updateBackupFilenamePreview();
     $('#inpBackupRemote').value = cfg.gdriveRemote || '';
     $('#chkBackupDrive').checked = Boolean(cfg.gdriveEnabled);
@@ -2905,6 +2900,7 @@
         gdriveRemote: $('#inpBackupRemote').value.trim(),
         includePrivate: $('#chkBackupPrivate').checked,
         filePrefix: $('#inpBackupPrefix')?.value.trim() || 'InfaHub-AHK_backup',
+        includeVersion: $('#chkBackupVersion') ? $('#chkBackupVersion').checked : true,
         dateFormat: $('#selBackupDateFmt')?.value || 'YYYY-MM-DD_HH-mm-ss'
       }
     });
@@ -4418,7 +4414,7 @@
       if (res && res.ok) {
         appState.settings = Object.assign(appState.settings, res.settings || {});
         if (res.author) appState.author = res.author;
-        if (res.version && $('#lblHubVersion')) $('#lblHubVersion').textContent = `v${res.version}`;
+        if (res.version) { appState.version = res.version; if ($('#lblHubVersion')) $('#lblHubVersion').textContent = `v${res.version}`; updateBackupFilenamePreview(); }
         if (window.HubI18n) window.HubI18n.setLang(appState.settings.language || 'auto');
         applyAppTheme(appState.settings.theme || 'dark');
         applySettingsForm();
@@ -4609,14 +4605,17 @@
 
   function updateBackupFilenamePreview() {
     const pre = ($('#inpBackupPrefix')?.value || 'InfaHub-AHK_backup').trim() || 'InfaHub-AHK_backup';
+    const incVer = $('#chkBackupVersion') ? $('#chkBackupVersion').checked : true;
+    const verPart = incVer ? `_v${appState.version || '4.0.0'}` : '';
     const df = $('#selBackupDateFmt')?.value || 'YYYY-MM-DD_HH-mm-ss';
     const d = new Date(), pad = n => String(n).padStart(2, '0');
     const Y = d.getFullYear(), Mo = pad(d.getMonth()+1), D = pad(d.getDate()), H = pad(d.getHours()), Mi = pad(d.getMinutes()), S = pad(d.getSeconds());
     const ts = df === 'YYYY-MM-DD' ? `${Y}-${Mo}-${D}` : (df === 'DD-MM-YYYY_HH-mm' ? `${D}-${Mo}-${Y}_${H}-${Mi}` : (df === 'YYYYMMDD_HHmmss' ? `${Y}${Mo}${D}_${H}${Mi}${S}` : `${Y}-${Mo}-${D}_${H}-${Mi}-${S}`));
-    if ($('#lblBackupPreview')) $('#lblBackupPreview').textContent = `${pre}_${ts}.zip`;
+    if ($('#lblBackupPreview')) $('#lblBackupPreview').textContent = `${pre}${verPart}_${ts}.zip`;
   }
   $('#inpBackupPrefix')?.addEventListener('input', updateBackupFilenamePreview);
   $('#selBackupDateFmt')?.addEventListener('change', updateBackupFilenamePreview);
+  $('#chkBackupVersion')?.addEventListener('change', updateBackupFilenamePreview);
 
   let obsSnippetsCache = [];
   function syncObsidianAdvForm() {

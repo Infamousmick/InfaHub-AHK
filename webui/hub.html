@@ -1229,7 +1229,12 @@
                     </select>
                   </div>
                 </div>
-                <div style="font-size:11.5px; color:var(--muted);">📦 <span data-i18n="dev.filePreview">Anteprima file:</span> <code id="lblBackupPreview">InfaHub-AHK_backup_2026-12-11_10-00-00.zip</code></div>
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                  <div style="font-size:11.5px; color:var(--muted);">📦 <span data-i18n="dev.filePreview">Anteprima file:</span> <code id="lblBackupPreview">InfaHub-AHK_backup_v4.0.0_2026-12-11_10-00-00.zip</code></div>
+                  <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer; color:var(--text-2);">
+                    <input type="checkbox" id="chkBackupVersion" checked /> <span data-i18n="dev.includeVersion">Includi versione Hub nel nome</span>
+                  </label>
+                </div>
 
                 <div class="field" style="margin:0;">
                   <label data-i18n="dev.localDir">Cartella Locale Backup</label>
