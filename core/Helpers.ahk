@@ -13,6 +13,20 @@ L(itText, enText) {
 InfaGui_SyncPrefsFromDisk() {
     global g_SettingsFile, g_Theme, g_Lang
     global g_NotifyEnabled, g_ToastEnabled, g_NotifyFocusComplete, g_NotifyBreakComplete, g_NotifyBackup, g_NotifyUpdates
+    global g_NotifyAnchorX, g_NotifyAnchorY, g_NotifyMarginX, g_NotifyMarginY
+    global g_ToastDurationMs, g_NotifyDurationMs
+    if !IsSet(g_NotifyAnchorX)
+        g_NotifyAnchorX := "right"
+    if !IsSet(g_NotifyAnchorY)
+        g_NotifyAnchorY := "bottom"
+    if !IsSet(g_NotifyMarginX)
+        g_NotifyMarginX := 24
+    if !IsSet(g_NotifyMarginY)
+        g_NotifyMarginY := 24
+    if !IsSet(g_ToastDurationMs)
+        g_ToastDurationMs := 3000
+    if !IsSet(g_NotifyDurationMs)
+        g_NotifyDurationMs := 8000
     if !FileExist(g_SettingsFile)
         return
     try {
@@ -40,8 +54,74 @@ InfaGui_SyncPrefsFromDisk() {
                 g_NotifyBackup := (v[1] = "true")
             if RegExMatch(nb, '"updates"\s*:\s*(true|false)', &v)
                 g_NotifyUpdates := (v[1] = "true")
+            if RegExMatch(nb, '"anchorX"\s*:\s*"(left|center|right)"', &v)
+                g_NotifyAnchorX := v[1]
+            if RegExMatch(nb, '"anchorY"\s*:\s*"(top|bottom)"', &v)
+                g_NotifyAnchorY := v[1]
+            if RegExMatch(nb, '"marginX"\s*:\s*(\d+)', &v)
+                g_NotifyMarginX := Max(0, Min(400, Integer(v[1])))
+            if RegExMatch(nb, '"marginY"\s*:\s*(\d+)', &v)
+                g_NotifyMarginY := Max(0, Min(500, Integer(v[1])))
+            if RegExMatch(nb, '"toastDurationSec"\s*:\s*(\d+(?:\.\d+)?)', &v)
+                g_ToastDurationMs := Max(1000, Min(15000, Round(Float(v[1]) * 1000)))
+            if RegExMatch(nb, '"notifyDurationSec"\s*:\s*(\d+(?:\.\d+)?)', &v)
+                g_NotifyDurationMs := Max(3000, Min(30000, Round(Float(v[1]) * 1000)))
         }
     }
+}
+
+; Positions any floating Toast / Notify window in exact physical pixels (100%-200% DPI safe!)
+; Guarantees the window NEVER clips off any screen edge regardless of monitor scaling.
+InfaGui_PositionPopup(hwnd, stackOffset := 0) {
+    global g_NotifyAnchorX, g_NotifyAnchorY, g_NotifyMarginX, g_NotifyMarginY
+    InfaGui_SyncPrefsFromDisk()
+
+    ax := IsSet(g_NotifyAnchorX) ? g_NotifyAnchorX : "right"
+    ay := IsSet(g_NotifyAnchorY) ? g_NotifyAnchorY : "bottom"
+    mx := IsSet(g_NotifyMarginX) ? g_NotifyMarginX : 24
+    my := IsSet(g_NotifyMarginY) ? g_NotifyMarginY : 24
+
+    ; Win32 GetWindowRect works on HIDDEN windows (no DetectHiddenWindows needed!)
+    ; and returns exact physical pixels matching MonitorGetWorkArea (100%-200% DPI safe!)
+    rc := Buffer(16, 0)
+    if !DllCall("GetWindowRect", "Ptr", hwnd, "Ptr", rc)
+        return false
+    pw := NumGet(rc, 8, "Int") - NumGet(rc, 0, "Int")
+    ph := NumGet(rc, 12, "Int") - NumGet(rc, 4, "Int")
+    if (pw <= 0 || ph <= 0)
+        return false
+
+    MonitorGetWorkArea(, &waL, &waT, &waR, &waB)
+
+    if (ax = "left")
+        px := waL + mx
+    else if (ax = "center")
+        px := waL + Round(((waR - waL) - pw) / 2)
+    else
+        px := waR - pw - mx
+
+    if (ay = "top")
+        py := waT + my + stackOffset
+    else
+        py := waB - ph - my - stackOffset
+
+    ; Hard safety clamp inside monitor work area (minimum 12px breathing room from all edges)
+    minPad := 12
+    maxX := waR - pw - minPad
+    maxY := waB - ph - minPad
+    px := (maxX < waL + minPad) ? (waL + minPad) : Max(waL + minPad, Min(px, maxX))
+    py := (maxY < waT + minPad) ? (waT + minPad) : Max(waT + minPad, Min(py, maxY))
+
+    ; Move in exact physical pixels while hidden (HWND_TOPMOST = -1, SWP_NOSIZE|SWP_NOACTIVATE = 0x0011)
+    ; then reveal without stealing focus (SW_SHOWNOACTIVATE = 4)
+    DllCall("SetWindowPos", "Ptr", hwnd, "Ptr", -1, "Int", px, "Int", py, "Int", 0, "Int", 0, "UInt", 0x0011)
+    DllCall("ShowWindow", "Ptr", hwnd, "Int", 4)
+    ; Force immediate synchronous paint of frame + background + child Text controls
+    ; so blocking calls right after Toast() (e.g. Backup HTTP, OCR, ADB) NEVER freeze an empty dark box!
+    DllCall("RedrawWindow", "Ptr", hwnd, "Ptr", 0, "Ptr", 0, "UInt", 0x0585)
+    DllCall("UpdateWindow", "Ptr", hwnd)
+    Sleep(20)
+    return true
 }
 
 InfaGui_IsNotifyAllowed(category := "general") {
@@ -227,8 +307,8 @@ InfaGui_TextModal(title, content, width := 560, height := 360) {
 }
 
 ; Modern themed floating Toast (bottom-right, never steals focus, guaranteed auto-dismiss!)
-Toast(msg, durationMs := 2200, forceShow := false) {
-    global g_InfaToastGui
+Toast(msg, durationMs := 0, forceShow := false) {
+    global g_InfaToastGui, g_InfaNotifyGui, g_ToastDurationMs
     static activeTimerFn := ""
     if IsObject(activeTimerFn) {
         try SetTimer(activeTimerFn, 0)
@@ -248,23 +328,47 @@ Toast(msg, durationMs := 2200, forceShow := false) {
         isLight := InfaGui_IsLight()
         tg := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x20 +Border", "InfaToast")
         tg.BackColor := isLight ? "FFFFFF" : "171C2B"
-        tg.MarginX := 14, tg.MarginY := 9
+        tg.MarginX := 14, tg.MarginY := 10
         fg := isLight ? "0F172A" : "EEF1F8"
         tg.SetFont("s9.5 c" fg " Semibold", "Segoe UI")
-        tg.Add("Text", "c" fg, msg)
+
+        ; Auto-wrap long toast messages cleanly (in AHK v2 Text controls wrap automatically when wNNN is set)
+        maxLineLen := 0
+        for lineTxt in StrSplit(msg, "`n", "`r") {
+            if (StrLen(lineTxt) > maxLineLen)
+                maxLineLen := StrLen(lineTxt)
+        }
+        txtOpts := (maxLineLen > 46) ? ("w345 c" fg) : ("c" fg)
+        tg.Add("Text", txtOpts, msg)
+
         InfaGui_ApplyWindowTheme(tg.Hwnd)
         tg.Show("AutoSize Hide")
-        tg.GetPos(, , &tw, &th)
-        MonitorGetWorkArea(, &waL, &waT, &waR, &waB)
-        tx := waR - tw - 22
-        ty := waB - th - 22
-        tg.Show("NoActivate x" tx " y" ty)
+
+        ; If an interactive notification is currently visible, stack the toast cleanly beside it
+        stackOff := 0
+        try {
+            if (IsSet(g_InfaNotifyGui) && IsObject(g_InfaNotifyGui) && DllCall("IsWindowVisible", "Ptr", g_InfaNotifyGui.Hwnd)) {
+                rcN := Buffer(16, 0)
+                if DllCall("GetWindowRect", "Ptr", g_InfaNotifyGui.Hwnd, "Ptr", rcN) {
+                    nh := NumGet(rcN, 12, "Int") - NumGet(rcN, 4, "Int")
+                    if (nh > 0)
+                        stackOff := nh + 10
+                }
+            }
+        }
+        if !InfaGui_PositionPopup(tg.Hwnd, stackOff)
+            tg.Show("NoActivate")
+
+        prefMs := (IsSet(g_ToastDurationMs) && g_ToastDurationMs >= 1000) ? g_ToastDurationMs : 3000
+        effMs := (durationMs > 3500) ? Max(prefMs, durationMs) : prefMs
         g_InfaToastGui := tg
         activeTimerFn := InfaToast_DestroyObj.Bind(tg)
-        SetTimer(activeTimerFn, -Abs(durationMs))
+        SetTimer(activeTimerFn, -Abs(effMs))
     } catch {
+        prefMs := (IsSet(g_ToastDurationMs) && g_ToastDurationMs >= 1000) ? g_ToastDurationMs : 3000
+        effMs := (durationMs > 3500) ? Max(prefMs, durationMs) : prefMs
         ToolTip(msg)
-        SetTimer(() => ToolTip(), -Abs(durationMs))
+        SetTimer(() => ToolTip(), -Abs(effMs))
     }
 }
 
@@ -278,8 +382,8 @@ InfaToast_DestroyObj(tgObj) {
 
 ; Interactive clickable desktop notification (themed Dark/Light, never steals focus,
 ; clicking opens/focuses the ALREADY-OPEN InfaHub-AHK --app window on targetApp — never a new browser tab!)
-InfaGui_Notify(title, body, targetApp := "focus", durationMs := 8500, category := "general", forceShow := false) {
-    static activeNotifyGui := ""
+InfaGui_Notify(title, body, targetApp := "focus", durationMs := 0, category := "general", forceShow := false) {
+    global g_InfaNotifyGui, g_NotifyDurationMs
     static activeNotifyTimer := ""
 
     if (!forceShow && !InfaGui_IsNotifyAllowed(category))
@@ -290,9 +394,9 @@ InfaGui_Notify(title, body, targetApp := "focus", durationMs := 8500, category :
         activeNotifyTimer := ""
     }
     try {
-        if IsObject(activeNotifyGui) {
-            activeNotifyGui.Destroy()
-            activeNotifyGui := ""
+        if (IsSet(g_InfaNotifyGui) && IsObject(g_InfaNotifyGui)) {
+            g_InfaNotifyGui.Destroy()
+            g_InfaNotifyGui := ""
         }
     }
 
@@ -300,7 +404,7 @@ InfaGui_Notify(title, body, targetApp := "focus", durationMs := 8500, category :
         isLight := InfaGui_IsLight()
         ng := Gui("+AlwaysOnTop -Caption +ToolWindow +Border", "InfaHubNotify")
         ng.BackColor := isLight ? "FFFFFF" : "151926"
-        ng.MarginX := 14, ng.MarginY := 11
+        ng.MarginX := 15, ng.MarginY := 12
 
         fgTitle := isLight ? "0F172A" : "EEF1F8"
         fgBody  := isLight ? "334155" : "B4BDD0"
@@ -308,26 +412,28 @@ InfaGui_Notify(title, body, targetApp := "focus", durationMs := 8500, category :
         fgClose := isLight ? "64748B" : "7B849B"
 
         ng.SetFont("s9.5 c" fgTitle " Bold", "Segoe UI")
-        lblTitle := ng.Add("Text", "xm ym w285", title)
-        ng.SetFont("s9 c" fgClose " Bold", "Segoe UI")
-        lblClose := ng.Add("Text", "x+6 yp-1 w22 Right", "✕")
+        lblTitle := ng.Add("Text", "xm ym w298 Section", title)
 
         ng.SetFont("s8.5 c" fgBody " Norm", "Segoe UI")
-        lblBody := ng.Add("Text", "xm y+5 w312", body)
+        lblBody := ng.Add("Text", "xs y+6 w326", body)
 
         ng.SetFont("s8 c" fgHint " Semibold", "Segoe UI")
-        lblHint := ng.Add("Text", "xm y+7 w312", L("👉 Clicca per aprire in InfaHub-AHK", "👉 Click to open in InfaHub-AHK"))
+        lblHint := ng.Add("Text", "xs y+8 w326", L("👉 Clicca per aprire in InfaHub-AHK", "👉 Click to open in InfaHub-AHK"))
+
+        ng.SetFont("s9 c" fgClose " Bold", "Segoe UI")
+        lblClose := ng.Add("Text", "xs+304 ys-1 w22 Right", "✕")
 
         InfaGui_ApplyWindowTheme(ng.Hwnd)
 
         DismissNotify(*) {
+            global g_InfaNotifyGui
             if IsObject(activeNotifyTimer) {
                 try SetTimer(activeNotifyTimer, 0)
                 activeNotifyTimer := ""
             }
             try ng.Destroy()
-            if (activeNotifyGui = ng)
-                activeNotifyGui := ""
+            if (IsSet(g_InfaNotifyGui) && g_InfaNotifyGui = ng)
+                g_InfaNotifyGui := ""
         }
 
         OpenTarget(*) {
@@ -343,17 +449,15 @@ InfaGui_Notify(title, body, targetApp := "focus", durationMs := 8500, category :
         lblHint.OnEvent("Click", OpenTarget)
 
         ng.Show("AutoSize Hide")
-        ng.GetPos(, , &nw, &nh)
-        MonitorGetWorkArea(, &waL, &waT, &waR, &waB)
-        nx := waR - nw - 20
-        ny := waB - nh - 20
-        ng.Show("NoActivate x" nx " y" ny)
+        if !InfaGui_PositionPopup(ng.Hwnd, 0)
+            ng.Show("NoActivate")
 
-        activeNotifyGui := ng
+        prefNotifyMs := (IsSet(g_NotifyDurationMs) && g_NotifyDurationMs >= 3000) ? g_NotifyDurationMs : 8000
+        g_InfaNotifyGui := ng
         activeNotifyTimer := DismissNotify
-        SetTimer(activeNotifyTimer, -Abs(durationMs))
+        SetTimer(activeNotifyTimer, -Abs(prefNotifyMs))
     } catch {
-        Toast(title "`n" body, 4500)
+        Toast(title "`n" body, 4500, forceShow)
     }
 }
 

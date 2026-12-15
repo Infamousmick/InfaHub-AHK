@@ -32,6 +32,9 @@ const OLD_PROD_INI = path.join(CONFIG_DIR, 'Productivity.ini');
 const OLD_MEDIA_INI = path.join(CONFIG_DIR, 'MediaPlaylists.ini');
 const SETTINGS_JSON = path.join(CONFIG_DIR, 'settings.json');
 const SOUNDS_DIR = path.join(CONFIG_DIR, 'sounds');
+const UPDATER_JSON = path.join(CONFIG_DIR, 'updater.json');
+const UPDATE_MANIFEST_JSON = path.join(CONFIG_DIR, '.update_manifest.json');
+const GITHUB_REPO = 'Infamousmick/InfaHub-AHK';
 const AUTHOR_META = {
   nickname: 'infamousmick',
   github: 'https://github.com/Infamousmick/',
@@ -66,7 +69,17 @@ function defaultNotificationsSettings() {
     breakComplete: true,
     backup: true,
     updates: true,
-    ahkToasts: true
+    ahkToasts: true,
+    anchorX: 'right',
+    anchorY: 'bottom',
+    marginX: 24,
+    marginY: 24,
+    hubAnchorX: 'right',
+    hubAnchorY: 'bottom',
+    hubMarginX: 18,
+    hubMarginY: 18,
+    toastDurationSec: 3,
+    notifyDurationSec: 8
   };
 }
 
@@ -92,7 +105,17 @@ function mergeNotifAndSoundSettings(baseObj, patchObj) {
     breakComplete: srcN.breakComplete !== undefined ? Boolean(srcN.breakComplete) : defN.breakComplete,
     backup: srcN.backup !== undefined ? Boolean(srcN.backup) : defN.backup,
     updates: srcN.updates !== undefined ? Boolean(srcN.updates) : defN.updates,
-    ahkToasts: srcN.ahkToasts !== undefined ? Boolean(srcN.ahkToasts) : defN.ahkToasts
+    ahkToasts: srcN.ahkToasts !== undefined ? Boolean(srcN.ahkToasts) : defN.ahkToasts,
+    anchorX: ['left', 'center', 'right'].includes(srcN.anchorX) ? srcN.anchorX : defN.anchorX,
+    anchorY: ['top', 'bottom'].includes(srcN.anchorY) ? srcN.anchorY : defN.anchorY,
+    marginX: Number.isFinite(Number(srcN.marginX)) ? Math.max(0, Math.min(400, Math.round(Number(srcN.marginX)))) : defN.marginX,
+    marginY: Number.isFinite(Number(srcN.marginY)) ? Math.max(0, Math.min(500, Math.round(Number(srcN.marginY)))) : defN.marginY,
+    hubAnchorX: ['left', 'center', 'right'].includes(srcN.hubAnchorX) ? srcN.hubAnchorX : defN.hubAnchorX,
+    hubAnchorY: ['top', 'bottom'].includes(srcN.hubAnchorY) ? srcN.hubAnchorY : defN.hubAnchorY,
+    hubMarginX: Number.isFinite(Number(srcN.hubMarginX)) ? Math.max(0, Math.min(400, Math.round(Number(srcN.hubMarginX)))) : defN.hubMarginX,
+    hubMarginY: Number.isFinite(Number(srcN.hubMarginY)) ? Math.max(0, Math.min(500, Math.round(Number(srcN.hubMarginY)))) : defN.hubMarginY,
+    toastDurationSec: Number.isFinite(Number(srcN.toastDurationSec)) ? Math.max(1, Math.min(15, Math.round(Number(srcN.toastDurationSec) * 2) / 2)) : defN.toastDurationSec,
+    notifyDurationSec: Number.isFinite(Number(srcN.notifyDurationSec)) ? Math.max(3, Math.min(30, Math.round(Number(srcN.notifyDurationSec)))) : defN.notifyDurationSec
   };
 
   const srcS = (patchObj && patchObj.sounds && typeof patchObj.sounds === 'object') ? patchObj.sounds : {};
@@ -110,7 +133,7 @@ function mergeNotifAndSoundSettings(baseObj, patchObj) {
   }
   const sounds = {
     enabled: srcS.enabled !== undefined ? Boolean(srcS.enabled) : defS.enabled,
-    volume: typeof srcS.volume === 'number' ? Math.max(0.05, Math.min(1, srcS.volume)) : defS.volume,
+    volume: typeof srcS.volume === 'number' ? Math.max(0.05, Math.min(2.0, srcS.volume)) : defS.volume,
     events
   };
   return Object.assign({}, baseObj, patchObj || {}, { notifications, sounds });
@@ -189,7 +212,7 @@ function getSoundEventConfig(eventKey) {
   const ev = (s.events && s.events[key]) ? s.events[key] : { enabled: true, preset: 'default', customFile: '' };
   return {
     masterEnabled: s.enabled !== false,
-    volume: typeof s.volume === 'number' ? Math.max(0.05, Math.min(1, s.volume)) : 0.7,
+    volume: typeof s.volume === 'number' ? Math.max(0.05, Math.min(2.0, s.volume)) : 0.7,
     enabled: (s.enabled !== false) && (ev.enabled !== false),
     preset: ev.preset || 'default',
     customFile: ev.customFile || ''
@@ -418,7 +441,7 @@ function loadFocusData() {
         autoStartBreak: raw.autoStartBreak !== undefined ? Boolean(raw.autoStartBreak) : def.autoStartBreak,
         autoStartNextFocus: raw.autoStartNextFocus !== undefined ? Boolean(raw.autoStartNextFocus) : def.autoStartNextFocus,
         soundEnabled: raw.soundEnabled !== undefined ? Boolean(raw.soundEnabled) : def.soundEnabled,
-        soundVolume: typeof raw.soundVolume === 'number' ? Math.max(0.05, Math.min(1, raw.soundVolume)) : def.soundVolume,
+        soundVolume: typeof raw.soundVolume === 'number' ? Math.max(0.05, Math.min(2.0, raw.soundVolume)) : def.soundVolume,
         cycleCount: (() => {
           const td = todayISO();
           const sessArr = Array.isArray(raw.sessions) ? raw.sessions : [];
@@ -439,16 +462,146 @@ function saveFocusData(data) {
   fs.writeFileSync(FOCUS_JSON, JSON.stringify(data, null, 2), 'utf8');
 }
 
-function playFallbackSystemBeep(kind) {
-  const cfg = getSoundEventConfig(kind);
-  if (!cfg.enabled) return;
+function getPresetToneSequence(kind, preset) {
+  if (preset === 'bell') {
+    return [
+      { f: 880.00, t: 0.00, d: 0.50, w: 'sine', g: 0.75 },
+      { f: 1760.00, t: 0.00, d: 0.30, w: 'triangle', g: 0.28 },
+      { f: 1318.51, t: 0.14, d: 0.58, w: 'sine', g: 0.70 }
+    ];
+  }
+  if (preset === 'digital') {
+    return [
+      { f: 1046.50, t: 0.00, d: 0.11, w: 'triangle', g: 0.72 },
+      { f: 1567.98, t: 0.09, d: 0.20, w: 'sine', g: 0.78 }
+    ];
+  }
+  if (preset === 'zen') {
+    return [
+      { f: 293.66, t: 0.00, d: 0.85, w: 'sine', g: 0.78 },
+      { f: 440.00, t: 0.03, d: 0.75, w: 'sine', g: 0.44 },
+      { f: 587.33, t: 0.08, d: 0.65, w: 'triangle', g: 0.26 }
+    ];
+  }
+  if (preset === 'retro') {
+    return [
+      { f: 523.25, t: 0.00, d: 0.08, w: 'square', g: 0.42 },
+      { f: 659.25, t: 0.08, d: 0.08, w: 'square', g: 0.42 },
+      { f: 783.99, t: 0.16, d: 0.08, w: 'square', g: 0.42 },
+      { f: 1046.50, t: 0.24, d: 0.22, w: 'square', g: 0.48 }
+    ];
+  }
+  switch (kind) {
+    case 'start_focus':
+      return [
+        { f: 523.25, t: 0.00, d: 0.22, w: 'triangle', g: 0.68 },
+        { f: 783.99, t: 0.11, d: 0.34, w: 'sine', g: 0.74 }
+      ];
+    case 'pause':
+      return [
+        { f: 659.25, t: 0.00, d: 0.16, w: 'sine', g: 0.62 },
+        { f: 523.25, t: 0.10, d: 0.26, w: 'sine', g: 0.58 }
+      ];
+    case 'focus_complete':
+      return [
+        { f: 523.25, t: 0.00, d: 0.28, w: 'triangle', g: 0.72 },
+        { f: 659.25, t: 0.12, d: 0.30, w: 'triangle', g: 0.72 },
+        { f: 783.99, t: 0.24, d: 0.34, w: 'sine', g: 0.76 },
+        { f: 1046.50, t: 0.36, d: 0.60, w: 'sine', g: 0.80 },
+        { f: 392.00, t: 0.64, d: 0.58, w: 'sine', g: 0.44 },
+        { f: 493.88, t: 0.72, d: 0.58, w: 'sine', g: 0.44 }
+      ];
+    case 'break_complete':
+      return [
+        { f: 880.00, t: 0.00, d: 0.20, w: 'triangle', g: 0.72 },
+        { f: 1174.66, t: 0.14, d: 0.24, w: 'sine', g: 0.74 },
+        { f: 880.00, t: 0.32, d: 0.20, w: 'triangle', g: 0.68 },
+        { f: 1318.51, t: 0.46, d: 0.48, w: 'sine', g: 0.78 }
+      ];
+    case 'update':
+      return [
+        { f: 659.25, t: 0.00, d: 0.16, w: 'triangle', g: 0.68 },
+        { f: 987.77, t: 0.10, d: 0.22, w: 'sine', g: 0.72 },
+        { f: 1318.51, t: 0.22, d: 0.34, w: 'sine', g: 0.76 }
+      ];
+    case 'backup':
+    case 'save':
+      return [
+        { f: 783.99, t: 0.00, d: 0.16, w: 'sine', g: 0.70 },
+        { f: 1046.50, t: 0.10, d: 0.34, w: 'sine', g: 0.78 }
+      ];
+    default:
+      return [
+        { f: 587.33, t: 0.00, d: 0.11, w: 'triangle', g: 0.62 },
+        { f: 987.77, t: 0.08, d: 0.18, w: 'sine', g: 0.66 }
+      ];
+  }
+}
 
-  // If user selected a custom audio file in config/sounds/, play it natively via WPF MediaPlayer!
+function buildPresetWavBuffer(kind, preset, volume = 0.7) {
+  const sampleRate = 44100;
+  const tones = getPresetToneSequence(kind, preset);
+  const totalDur = Math.max(0.25, ...tones.map(x => x.t + x.d)) + 0.04;
+  const numSamples = Math.ceil(totalDur * sampleRate);
+  const mix = new Float32Array(numSamples);
+  const volScale = Math.max(0.05, Math.min(2.0, Number(volume) || 0.7));
+
+  for (const tn of tones) {
+    const startIdx = Math.floor(tn.t * sampleRate);
+    const len = Math.floor(tn.d * sampleRate);
+    const attack = Math.max(1, Math.floor(0.015 * sampleRate));
+    for (let i = 0; i < len && (startIdx + i) < numSamples; i++) {
+      const env = i < attack ? (i / attack) : Math.pow(Math.max(0.0001, 1 - (i - attack) / Math.max(1, len - attack)), 1.65);
+      const phase = (2 * Math.PI * tn.f * i) / sampleRate;
+      let val = 0;
+      if (tn.w === 'square') val = Math.sin(phase) >= 0 ? 1 : -1;
+      else if (tn.w === 'triangle') val = (2 / Math.PI) * Math.asin(Math.sin(phase));
+      else val = Math.sin(phase);
+      mix[startIdx + i] += val * tn.g * env * volScale;
+    }
+  }
+
+  const dataBytes = numSamples * 2;
+  const buf = Buffer.alloc(44 + dataBytes);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + dataBytes, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); // PCM
+  buf.writeUInt16LE(1, 22); // Mono
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(dataBytes, 40);
+
+  // Soft-limiting mastering curve so 100%-200% boost is loud, rich, and clean without harsh clipping
+  const norm = Math.tanh(1.45);
+  for (let i = 0; i < numSamples; i++) {
+    const shaped = Math.tanh(mix[i] * 1.45) / norm;
+    const clamped = Math.max(-0.98, Math.min(0.98, shaped));
+    buf.writeInt16LE(Math.round(clamped * 32767), 44 + i * 2);
+  }
+  return buf;
+}
+
+function playFallbackSystemBeep(kind, forcePlay = false, overrideCfg = null) {
+  const baseCfg = getSoundEventConfig(kind);
+  const cfg = overrideCfg ? Object.assign({}, baseCfg, overrideCfg) : baseCfg;
+  if (!forcePlay && !cfg.enabled) return;
+
+  // 1. Custom uploaded audio file in config/sounds/
   if (cfg.preset === 'custom' && cfg.customFile) {
-    const audioPath = path.join(SOUNDS_DIR, cfg.customFile);
-    if (fs.existsSync(audioPath)) {
+    const audioPath = path.join(SOUNDS_DIR, sanitizeAudioFilename(cfg.customFile));
+    if (audioPath && fs.existsSync(audioPath)) {
       const safePath = audioPath.replace(/'/g, "''");
-      const ps = `Add-Type -AssemblyName presentationCore; $p = New-Object System.Windows.Media.MediaPlayer; $p.Volume = ${cfg.volume.toFixed(2)}; $p.Open([Uri]'${safePath}'); $p.Play(); Start-Sleep -Milliseconds 3800; $p.Close()`;
+      const ext = path.extname(audioPath).toLowerCase();
+      const wpfVol = Math.max(0.05, Math.min(1.0, Number(cfg.volume) || 0.7)).toFixed(2);
+      const ps = ext === '.wav' && (Number(cfg.volume) || 0.7) >= 0.95
+        ? `(New-Object System.Media.SoundPlayer '${safePath}').PlaySync()`
+        : `Add-Type -AssemblyName presentationCore; $p = New-Object System.Windows.Media.MediaPlayer; $p.Volume = ${wpfVol}; $p.Open([Uri]'${safePath}'); $sw = [Diagnostics.Stopwatch]::StartNew(); while (-not $p.NaturalDuration.HasTimeSpan -and $sw.ElapsedMilliseconds -lt 1500) { Start-Sleep -Milliseconds 35 }; $p.Play(); $dur = if ($p.NaturalDuration.HasTimeSpan) { [Math]::Min(6000, [int]$p.NaturalDuration.TimeSpan.TotalMilliseconds + 180) } else { 3200 }; Start-Sleep -Milliseconds $dur; $p.Close()`;
       try {
         const c = spawn('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true });
         c.unref();
@@ -457,19 +610,16 @@ function playFallbackSystemBeep(kind) {
     }
   }
 
-  const presetMap = {
-    bell: '[console]::beep(880,220);[console]::beep(1318,320)',
-    digital: '[console]::beep(1046,90);[console]::beep(1568,140)',
-    zen: '[console]::beep(392,320);[console]::beep(587,420)',
-    retro: '[console]::beep(523,80);[console]::beep(659,80);[console]::beep(784,80);[console]::beep(1046,180)'
-  };
-  const notes = presetMap[cfg.preset] || (
-    kind === 'focus_complete'
-      ? '[console]::beep(523,140);[console]::beep(659,140);[console]::beep(784,180);[console]::beep(1046,260)'
-      : '[console]::beep(880,140);[console]::beep(1174,200)'
-  );
+  // 2. Built-in presets -> synthesize crisp, loud 44.1kHz PCM WAV and play via System.Media.SoundPlayer!
   try {
-    const c = spawn('powershell.exe', ['-NoProfile', '-Command', notes], { detached: true, stdio: 'ignore', windowsHide: true });
+    const volTag = Math.round((Number(cfg.volume) || 0.7) * 100);
+    const wavName = `infahub_snd_${String(kind).replace(/[^a-z0-9_]/gi, '')}_${String(cfg.preset || 'default')}_${volTag}.wav`;
+    const wavPath = path.join(os.tmpdir(), wavName);
+    if (!fs.existsSync(wavPath)) {
+      fs.writeFileSync(wavPath, buildPresetWavBuffer(kind, cfg.preset || 'default', cfg.volume));
+    }
+    const safeWav = wavPath.replace(/'/g, "''");
+    const c = spawn('powershell.exe', ['-NoProfile', '-Command', `(New-Object System.Media.SoundPlayer '${safeWav}').PlaySync()`], { detached: true, stdio: 'ignore', windowsHide: true });
     c.unref();
   } catch {}
 }
@@ -2032,7 +2182,7 @@ function copySuiteFiltered(srcDir, dstDir, skipAbsPaths, includePrivate) {
   }
 }
 
-function runBackupNow(reason = 'manual') {
+function runBackupNow(reason = 'manual', source = 'webui') {
   return new Promise((resolve) => {
     const cfg = loadBackupConfig();
     const destDir = (cfg.destDir || DEFAULT_BACKUP_DIR).trim();
@@ -2090,6 +2240,15 @@ function runBackupNow(reason = 'manual') {
       } else {
         playFallbackSystemBeep('backup');
       }
+      if ((reason === 'auto' || (sseClients.size === 0 && source !== 'ahk')) && isNotificationAllowed('backup')) {
+        const bTitle = syncRes.ok
+          ? srvL('💾☁️ Backup + Cloud Sync', '💾☁️ Backup + Cloud Sync')
+          : srvL('💾 Backup Completato', '💾 Backup Complete');
+        const bBody = syncRes.ok
+          ? srvL(`Backup creato e sincronizzato su Cloud:\n${filename}`, `Backup created & synced to Cloud:\n${filename}`)
+          : srvL(`Archivio locale creato:\n${filename}`, `Local archive created:\n${filename}`);
+        sendAhkBridgeCommand({ action: 'notify', title: bTitle, body: bBody, app: 'settings', category: 'backup' });
+      }
       resolve({
         ok: true,
         created: true,
@@ -2118,6 +2277,403 @@ async function checkAndRunAutoBackup() {
 }
 
 setInterval(() => { checkAndRunAutoBackup().catch(() => {}); }, 3600 * 1000);
+
+// ============================================================================
+// GITHUB RELEASE CHECKER & SAFE AUTO-UPDATER
+// ============================================================================
+const PROTECTED_TOP_DIRS = new Set(['config', 'private', 'backups', '.git', '.github', 'docs', 'node_modules']);
+
+function loadUpdaterState() {
+  const def = { lastCheckedAt: '', lastNotifiedVersion: '', cachedRelease: null };
+  if (fs.existsSync(UPDATER_JSON)) {
+    try { return Object.assign(def, JSON.parse(fs.readFileSync(UPDATER_JSON, 'utf8'))); } catch {}
+  }
+  return def;
+}
+
+function saveUpdaterState(st) {
+  try { fs.writeFileSync(UPDATER_JSON, JSON.stringify(st, null, 2), 'utf8'); } catch {}
+}
+
+function normalizeSemverParts(v) {
+  const clean = String(v || '').trim().replace(/^v/i, '').split('-')[0];
+  const parts = clean.split('.').map(x => parseInt(x, 10) || 0);
+  while (parts.length < 3) parts.push(0);
+  return parts.slice(0, 3);
+}
+
+function compareSemver(remoteVer, localVer) {
+  const r = normalizeSemverParts(remoteVer);
+  const l = normalizeSemverParts(localVer);
+  for (let i = 0; i < 3; i++) {
+    if (r[i] > l[i]) return 1;
+    if (r[i] < l[i]) return -1;
+  }
+  return 0;
+}
+
+function sha256File(filePath) {
+  const buf = fs.readFileSync(filePath);
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+function collectSuiteTrackableFiles(baseDir) {
+  const out = {};
+  function walk(curDir, relPrefix) {
+    if (!fs.existsSync(curDir)) return;
+    for (const ent of fs.readdirSync(curDir, { withFileTypes: true })) {
+      const low = ent.name.toLowerCase();
+      if (!relPrefix && PROTECTED_TOP_DIRS.has(low)) continue;
+      if (low.endsWith('.zip') || low.endsWith('.bak') || low.endsWith('.log')) continue;
+      const full = path.join(curDir, ent.name);
+      const rel = relPrefix ? `${relPrefix}/${ent.name}` : ent.name;
+      if (ent.isDirectory()) {
+        walk(full, rel);
+      } else if (ent.isFile()) {
+        try { out[rel] = sha256File(full); } catch {}
+      }
+    }
+  }
+  walk(baseDir, '');
+  return out;
+}
+
+function ensureBaselineManifest() {
+  if (fs.existsSync(UPDATE_MANIFEST_JSON)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(UPDATE_MANIFEST_JSON, 'utf8'));
+      if (parsed && parsed.files && typeof parsed.files === 'object') return parsed;
+    } catch {}
+  }
+  const manifest = { version: VERSION, createdAt: new Date().toISOString(), files: collectSuiteTrackableFiles(SUITE_DIR) };
+  try { fs.writeFileSync(UPDATE_MANIFEST_JSON, JSON.stringify(manifest, null, 2), 'utf8'); } catch {}
+  return manifest;
+}
+
+function inspectSuiteModifications() {
+  const isGitRepo = fs.existsSync(path.join(SUITE_DIR, '.git'));
+  const manifest = ensureBaselineManifest();
+  const baseFiles = manifest.files || {};
+  const currentFiles = collectSuiteTrackableFiles(SUITE_DIR);
+  const modifiedFiles = [];
+
+  for (const [rel, curHash] of Object.entries(currentFiles)) {
+    if (baseFiles[rel] && baseFiles[rel] !== curHash) {
+      modifiedFiles.push(rel);
+    }
+  }
+  modifiedFiles.sort((a, b) => a.localeCompare(b));
+  return {
+    isGitRepo,
+    manifestVersion: manifest.version || VERSION,
+    modifiedFiles,
+    protectedDirs: ['config/', 'private/', 'backups/']
+  };
+}
+
+function fetchGithubJson(urlStr) {
+  return fetchUrlText(urlStr, {
+    'User-Agent': `InfaHub-AHK/${VERSION}`,
+    'Accept': 'application/vnd.github+json'
+  }, 6500);
+}
+
+async function checkGithubRelease(force = false) {
+  const st = loadUpdaterState();
+  const lastMs = st.lastCheckedAt ? Date.parse(st.lastCheckedAt) : 0;
+  if (!force && st.cachedRelease && lastMs && (Date.now() - lastMs) < 15 * 60 * 1000) {
+    const rel = st.cachedRelease;
+    const updAvail = compareSemver(rel.latestVersion, VERSION) > 0;
+    return {
+      ok: true,
+      cached: true,
+      currentVersion: VERSION,
+      latestVersion: rel.latestVersion,
+      tagName: rel.tagName,
+      releaseName: rel.releaseName,
+      publishedAt: rel.publishedAt,
+      htmlUrl: rel.htmlUrl,
+      downloadUrl: rel.downloadUrl,
+      assetName: rel.assetName,
+      notes: rel.notes,
+      updateAvailable: updAvail,
+      lastCheckedAt: st.lastCheckedAt,
+      safety: inspectSuiteModifications()
+    };
+  }
+
+  const res = await fetchGithubJson(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`);
+  if (!res.ok || !res.text) {
+    return {
+      ok: false,
+      currentVersion: VERSION,
+      error: srvL('Impossibile contattare GitHub Releases (controlla la connessione Internet).', 'Unable to reach GitHub Releases (check your Internet connection).'),
+      safety: inspectSuiteModifications()
+    };
+  }
+
+  let data;
+  try { data = JSON.parse(res.text); } catch {
+    return { ok: false, currentVersion: VERSION, error: 'Invalid GitHub API response', safety: inspectSuiteModifications() };
+  }
+
+  const tagName = String(data.tag_name || '').trim();
+  const latestVersion = tagName.replace(/^v/i, '') || VERSION;
+  const assets = Array.isArray(data.assets) ? data.assets : [];
+  const zipAsset = assets.find(a => /\.zip$/i.test(String(a.name || '')) && /infahub/i.test(String(a.name || '')))
+    || assets.find(a => /\.zip$/i.test(String(a.name || '')));
+  const downloadUrl = zipAsset ? String(zipAsset.browser_download_url || '') : String(data.zipball_url || '');
+  const assetName = zipAsset ? String(zipAsset.name || '') : `${tagName || 'release'}.zip`;
+
+  const releaseInfo = {
+    latestVersion,
+    tagName: tagName || `v${latestVersion}`,
+    releaseName: String(data.name || tagName || `v${latestVersion}`),
+    publishedAt: String(data.published_at || ''),
+    htmlUrl: String(data.html_url || `https://github.com/${GITHUB_REPO}/releases`),
+    downloadUrl,
+    assetName,
+    notes: String(data.body || '').slice(0, 4000)
+  };
+
+  const updateAvailable = compareSemver(latestVersion, VERSION) > 0;
+  st.lastCheckedAt = new Date().toISOString();
+  st.cachedRelease = releaseInfo;
+
+  // Notify user once per new release version
+  if (updateAvailable && st.lastNotifiedVersion !== latestVersion) {
+    st.lastNotifiedVersion = latestVersion;
+    if (sseClients.size > 0) {
+      const sc = `data: ${JSON.stringify({ type: 'play_sound', sound: 'update' })}\n\n`;
+      for (const cli of sseClients) { try { cli.write(sc); } catch { sseClients.delete(cli); } }
+    } else {
+      playFallbackSystemBeep('update');
+    }
+    if (isNotificationAllowed('updates')) {
+      sendAhkBridgeCommand({
+        action: 'notify',
+        title: srvL(`🚀 Aggiornamento disponibile: v${latestVersion}`, `🚀 Update available: v${latestVersion}`),
+        body: srvL(`Versione installata: v${VERSION} → Nuova: v${latestVersion}. Clicca per aggiornare in sicurezza.`, `Installed: v${VERSION} → New: v${latestVersion}. Click to update safely.`),
+        app: 'settings',
+        category: 'updates'
+      });
+    }
+  }
+  saveUpdaterState(st);
+
+  return {
+    ok: true,
+    cached: false,
+    currentVersion: VERSION,
+    ...releaseInfo,
+    updateAvailable,
+    lastCheckedAt: st.lastCheckedAt,
+    safety: inspectSuiteModifications()
+  };
+}
+
+function downloadFileWithRedirects(urlStr, destPath, maxRedirects = 6) {
+  return new Promise((resolve) => {
+    if (maxRedirects <= 0) return resolve({ ok: false, error: 'Too many redirects' });
+    let u;
+    try { u = new URL(urlStr); } catch { return resolve({ ok: false, error: 'Invalid download URL' }); }
+    const lib = u.protocol === 'https:' ? https : http;
+    const req = lib.get(u, {
+      headers: { 'User-Agent': `InfaHub-AHK/${VERSION}`, 'Accept': 'application/octet-stream,*/*' },
+      timeout: 30000
+    }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+        res.resume();
+        const nextUrl = new URL(res.headers.location, u).toString();
+        return resolve(downloadFileWithRedirects(nextUrl, destPath, maxRedirects - 1));
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        res.resume();
+        return resolve({ ok: false, error: `HTTP ${res.statusCode}` });
+      }
+      const ws = fs.createWriteStream(destPath);
+      res.pipe(ws);
+      ws.on('finish', () => { ws.close(() => resolve({ ok: true })); });
+      ws.on('error', (err) => { try { fs.unlinkSync(destPath); } catch {} resolve({ ok: false, error: err.message }); });
+    });
+    req.on('timeout', () => { try { req.destroy(); } catch {} resolve({ ok: false, error: 'Download timeout' }); });
+    req.on('error', (err) => resolve({ ok: false, error: err.message }));
+  });
+}
+
+function findExtractedSuiteRoot(extractDir) {
+  if (fs.existsSync(path.join(extractDir, 'Main.ahk'))) return extractDir;
+  for (const ent of fs.readdirSync(extractDir, { withFileTypes: true })) {
+    if (ent.isDirectory()) {
+      const sub = path.join(extractDir, ent.name);
+      if (fs.existsSync(path.join(sub, 'Main.ahk'))) return sub;
+    }
+  }
+  return '';
+}
+
+function mergeCustomIncludesIntoMain(currentMainPath, stagedMainPath) {
+  if (!fs.existsSync(currentMainPath) || !fs.existsSync(stagedMainPath)) return;
+  try {
+    const curLines = fs.readFileSync(currentMainPath, 'utf8').split(/\r?\n/);
+    const stagedRaw = fs.readFileSync(stagedMainPath, 'utf8');
+    const stagedLow = stagedRaw.toLowerCase();
+    const customIncludes = [];
+
+    for (const line of curLines) {
+      const m = line.match(/^\s*#Include(?:\s+\*i)?\s+"([^"]+)"/i);
+      if (!m) continue;
+      const incTarget = m[1].replace(/\//g, '\\').trim();
+      if (!incTarget) continue;
+      if (!stagedLow.includes(incTarget.toLowerCase())) {
+        customIncludes.push(line.trim());
+      }
+    }
+
+    if (customIncludes.length > 0) {
+      const banner = '; --- User Custom Modules (Preserved by Updater) ---';
+      const addition = `\r\n${banner}\r\n${customIncludes.join('\r\n')}\r\n`;
+      fs.appendFileSync(stagedMainPath, addition, 'utf8');
+    }
+  } catch {}
+}
+
+async function downloadAndApplyGithubUpdate({ mode = 'safe', createBackup = true } = {}) {
+  const rel = await checkGithubRelease(true);
+  if (!rel.ok) return { ok: false, error: rel.error || srvL('Controllo release fallito.', 'Release check failed.') };
+  if (!rel.downloadUrl) return { ok: false, error: srvL('Nessun pacchetto .zip trovato nella release.', 'No .zip package found in release.') };
+
+  // 1. Optional pre-update full backup (strongly recommended & ON by default)
+  let backupFilename = '';
+  if (createBackup) {
+    const bkp = await runBackupNow('pre-update', 'updater');
+    if (!bkp || !bkp.ok) {
+      return { ok: false, error: srvL('Backup pre-aggiornamento fallito: aggiornamento annullato per sicurezza.', 'Pre-update backup failed: update aborted for safety.') };
+    }
+    backupFilename = bkp.filename || '';
+  }
+
+  // 2. Download ZIP to TEMP
+  const stamp = Date.now();
+  const tmpZip = path.join(os.tmpdir(), `InfaHub-AHK-upd-${stamp}.zip`);
+  const tmpExtract = path.join(os.tmpdir(), `InfaHub-AHK-stage-${stamp}`);
+
+  const dl = await downloadFileWithRedirects(rel.downloadUrl, tmpZip);
+  if (!dl.ok || !fs.existsSync(tmpZip)) {
+    return { ok: false, error: srvL(`Download fallito: ${dl.error || 'errore rete'}`, `Download failed: ${dl.error || 'network error'}`) };
+  }
+
+  // 3. Extract ZIP & validate suite root
+  ensureDir(tmpExtract);
+  try {
+    const psExpand = `Expand-Archive -LiteralPath '${tmpZip.replace(/'/g, "''")}' -DestinationPath '${tmpExtract.replace(/'/g, "''")}' -Force`;
+    execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psExpand], { timeout: 30000, windowsHide: true });
+  } catch (err) {
+    try { fs.rmSync(tmpZip, { force: true }); fs.rmSync(tmpExtract, { recursive: true, force: true }); } catch {}
+    return { ok: false, error: srvL('Archivio ZIP corrotto o impossibile da estrarre.', 'Corrupted ZIP archive or extraction failed.') };
+  }
+
+  const stagedRoot = findExtractedSuiteRoot(tmpExtract);
+  if (!stagedRoot) {
+    try { fs.rmSync(tmpZip, { force: true }); fs.rmSync(tmpExtract, { recursive: true, force: true }); } catch {}
+    return { ok: false, error: srvL('Struttura InfaHub-AHK non valida nello ZIP scaricato.', 'Invalid InfaHub-AHK structure inside downloaded ZIP.') };
+  }
+
+  // 4. Smart-merge user's custom #Include lines into staged Main.ahk
+  mergeCustomIncludesIntoMain(path.join(SUITE_DIR, 'Main.ahk'), path.join(stagedRoot, 'Main.ahk'));
+
+  // 5. Build skip list for safe mode (preserves user-modified modules) + update manifest
+  const safety = inspectSuiteModifications();
+  const skipRelList = (mode === 'safe') ? safety.modifiedFiles : [];
+
+  const oldManifest = ensureBaselineManifest();
+  const newManifestFiles = collectSuiteTrackableFiles(stagedRoot);
+  for (const skippedRel of skipRelList) {
+    if (oldManifest.files && oldManifest.files[skippedRel]) {
+      newManifestFiles[skippedRel] = oldManifest.files[skippedRel];
+    }
+  }
+  try {
+    fs.writeFileSync(UPDATE_MANIFEST_JSON, JSON.stringify({
+      version: rel.latestVersion,
+      updatedAt: new Date().toISOString(),
+      files: newManifestFiles
+    }, null, 2), 'utf8');
+  } catch {}
+
+  // 6. Write detached PowerShell applier that stops AHK+Node, copies files safely, and relaunches Main.ahk
+  const applierPs1 = path.join(CONFIG_DIR, 'apply_update.ps1');
+  const skipArrayPs = skipRelList.length
+    ? `@(${skipRelList.map(s => `'${s.replace(/\\/g, '/').toLowerCase().replace(/'/g, "''")}'`).join(',')})`
+    : '@()';
+
+  const psScript = `$ErrorActionPreference = 'SilentlyContinue'
+Start-Sleep -Milliseconds 1300
+
+$suiteDir   = '${SUITE_DIR.replace(/'/g, "''")}'
+$stagedRoot = '${stagedRoot.replace(/'/g, "''")}'
+$tmpExtract = '${tmpExtract.replace(/'/g, "''")}'
+$tmpZip     = '${tmpZip.replace(/'/g, "''")}'
+$skipFiles  = ${skipArrayPs}
+$protectedTop = @('config', 'private', 'backups', '.git', '.github', 'docs', 'node_modules')
+
+# Stop running Node backend & AutoHotkey instance of InfaHub-AHK
+Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -like '*server.cjs*' } | ForEach-Object {
+  Stop-Process -Id $_.ProcessId -Force
+}
+Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'AutoHotkey*' -and $_.CommandLine -like '*Main.ahk*' } | ForEach-Object {
+  Stop-Process -Id $_.ProcessId -Force
+}
+Start-Sleep -Milliseconds 700
+
+# Copy updated suite files while protecting config/, private/, backups/, and skipped modified modules
+Get-ChildItem -LiteralPath $stagedRoot -Recurse -File | ForEach-Object {
+  $rel = $_.FullName.Substring($stagedRoot.Length).TrimStart('\\', '/')
+  $relNorm = $rel.Replace('\\', '/')
+  $topSeg = ($relNorm.Split('/')[0]).ToLower()
+  if ($protectedTop -contains $topSeg) { return }
+  if ($skipFiles -contains $relNorm.ToLower()) { return }
+
+  $destFile = Join-Path $suiteDir $rel
+  $destDir  = Split-Path -Parent $destFile
+  if (-not (Test-Path -LiteralPath $destDir)) {
+    New-Item -ItemType Directory -Path $destDir -Force | Out-Null
+  }
+  Copy-Item -LiteralPath $_.FullName -Destination $destFile -Force
+}
+
+# Cleanup temporary download & staging folder
+Remove-Item -LiteralPath $tmpExtract -Recurse -Force
+Remove-Item -LiteralPath $tmpZip -Force
+
+# Relaunch InfaHub-AHK
+$mainAhk = Join-Path $suiteDir 'Main.ahk'
+if (Test-Path -LiteralPath $mainAhk) {
+  Start-Process -FilePath $mainAhk -WorkingDirectory $suiteDir
+}
+`;
+  fs.writeFileSync(applierPs1, psScript, 'utf8');
+
+  const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', applierPs1], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true
+  });
+  child.unref();
+
+  return {
+    ok: true,
+    restarting: true,
+    latestVersion: rel.latestVersion,
+    backupFilename,
+    skippedCount: skipRelList.length
+  };
+}
+
+// Background check on startup (14s delay) + every 12 hours
+setTimeout(() => { checkGithubRelease(false).catch(() => {}); }, 14000);
+setInterval(() => { checkGithubRelease(false).catch(() => {}); }, 12 * 3600 * 1000);
+
 
 // ============================================================================
 // SHELL & SSH MANAGER (PowerShell $PROFILE + ~/.ssh/config)
@@ -3681,6 +4237,20 @@ const server = http.createServer(async (req, res) => {
       });
       return sendJson(res, 200, r);
     }
+    if (method === 'POST' && pathname === '/api/hub/test-toast') {
+      const b = await readJsonBody(req);
+      const r = sendAhkBridgeCommand({
+        action: 'toast',
+        message: String(b.message || srvL('⚡ Esempio di Toast InfaHub-AHK!', '⚡ Sample InfaHub-AHK Toast!')),
+        force: true
+      });
+      return sendJson(res, 200, r);
+    }
+    if (method === 'POST' && pathname === '/api/sounds/play') {
+      const b = await readJsonBody(req);
+      playFallbackSystemBeep(String(b.kind || 'update'), Boolean(b.force), b.overrideCfg || null);
+      return sendJson(res, 200, { ok: true });
+    }
     if (method === 'POST' && pathname === '/api/hub/focus-window') {
       const b = await readJsonBody(req);
       const r = sendAhkBridgeCommand({
@@ -3974,7 +4544,7 @@ const server = http.createServer(async (req, res) => {
       if (b.autoStartBreak !== undefined) data.autoStartBreak = Boolean(b.autoStartBreak);
       if (b.autoStartNextFocus !== undefined) data.autoStartNextFocus = Boolean(b.autoStartNextFocus);
       if (b.soundEnabled !== undefined) data.soundEnabled = Boolean(b.soundEnabled);
-      if (b.soundVolume !== undefined) data.soundVolume = Math.max(0.05, Math.min(1, Number(b.soundVolume) || 0.7));
+      if (b.soundVolume !== undefined) data.soundVolume = Math.max(0.05, Math.min(2.0, Number(b.soundVolume) || 0.7));
       if (b.resetCycles) data.cycleCount = 0;
       saveFocusData(data);
       if (b.soundEnabled !== undefined || b.soundVolume !== undefined) {
@@ -4362,6 +4932,20 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, await getServicesSnapshot());
     }
 
+    // --- GITHUB RELEASE CHECKER & AUTO-UPDATER API ---
+    if (method === 'GET' && pathname === '/api/updater/status') {
+      return sendJson(res, 200, await checkGithubRelease(false));
+    }
+    if (method === 'POST' && pathname === '/api/updater/check') {
+      return sendJson(res, 200, await checkGithubRelease(true));
+    }
+    if (method === 'POST' && pathname === '/api/updater/apply') {
+      const b = await readJsonBody(req);
+      const mode = b.mode === 'full' ? 'full' : 'safe';
+      const createBackup = b.createBackup !== false;
+      return sendJson(res, 200, await downloadAndApplyGithubUpdate({ mode, createBackup }));
+    }
+
     // --- RCLONE SETUP & DIAGNOSTICS ---
     if (method === 'GET' && pathname === '/api/backup/rclone-check') {
       return sendJson(res, 200, checkRcloneSetup());
@@ -4397,7 +4981,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, config: cfg, backups: merged, driveReachable });
     }
     if (method === 'POST' && pathname === '/api/backup/run') {
-      return sendJson(res, 200, await runBackupNow('manual'));
+      const b = await readJsonBody(req);
+      return sendJson(res, 200, await runBackupNow('manual', String(b.source || 'webui')));
     }
     if (method === 'POST' && pathname === '/api/backup/check-auto') {
       return sendJson(res, 200, await checkAndRunAutoBackup());

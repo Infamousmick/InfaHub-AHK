@@ -66,13 +66,56 @@
     return res.json();
   }
 
+  function applyHubToastPosition() {
+    const box = $('#toastContainer');
+    if (!box) return;
+    const n = (appState && appState.settings && appState.settings.notifications) || {};
+    const ax = ['left', 'center', 'right'].includes(n.hubAnchorX) ? n.hubAnchorX : 'right';
+    const ay = ['top', 'bottom'].includes(n.hubAnchorY) ? n.hubAnchorY : 'bottom';
+    const maxSafeX = Math.max(12, Math.floor((window.innerWidth || 1000) * 0.45));
+    const maxSafeY = Math.max(12, Math.floor((window.innerHeight || 700) * 0.45));
+    const mx = Math.max(8, Math.min(maxSafeX, Number.isFinite(Number(n.hubMarginX)) ? Math.round(Number(n.hubMarginX)) : 18));
+    const my = Math.max(8, Math.min(maxSafeY, Number.isFinite(Number(n.hubMarginY)) ? Math.round(Number(n.hubMarginY)) : 18));
+
+    if (ax === 'left') {
+      box.style.left = `${mx}px`;
+      box.style.right = 'auto';
+      box.style.transform = 'none';
+      box.style.alignItems = 'flex-start';
+    } else if (ax === 'center') {
+      box.style.left = '50%';
+      box.style.right = 'auto';
+      box.style.transform = 'translateX(-50%)';
+      box.style.alignItems = 'center';
+    } else {
+      box.style.right = `${mx}px`;
+      box.style.left = 'auto';
+      box.style.transform = 'none';
+      box.style.alignItems = 'flex-end';
+    }
+
+    if (ay === 'top') {
+      box.style.top = `${my}px`;
+      box.style.bottom = 'auto';
+      box.style.flexDirection = 'column';
+    } else {
+      box.style.bottom = `${my}px`;
+      box.style.top = 'auto';
+      box.style.flexDirection = 'column-reverse';
+    }
+  }
+
   function toast(msg) {
+    applyHubToastPosition();
+    const n = (appState && appState.settings && appState.settings.notifications) || {};
+    const sec = Number.isFinite(Number(n.toastDurationSec)) ? Math.max(1, Math.min(15, Number(n.toastDurationSec))) : 3;
+    const durMs = Math.round(sec * 1000);
     const box = $('#toastContainer');
     const el = document.createElement('div');
     el.className = 'toast';
     el.textContent = msg;
     box.appendChild(el);
-    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.2s'; setTimeout(() => el.remove(), 220); }, 2600);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.2s'; setTimeout(() => el.remove(), 220); }, durMs);
   }
 
   function openModal(id) { $('#' + id).classList.add('open'); }
@@ -176,7 +219,7 @@
       obsidianJournalSub: '05 - Journal\\Day Notes',
       showMediaServerCard: true,
       mediaServerName: 'Jellyfin',
-      notifications: { enabled: true, focusComplete: true, breakComplete: true, backup: true, updates: true, ahkToasts: true },
+      notifications: { enabled: true, focusComplete: true, breakComplete: true, backup: true, updates: true, ahkToasts: true, anchorX: 'right', anchorY: 'bottom', marginX: 24, marginY: 24, hubAnchorX: 'right', hubAnchorY: 'bottom', hubMarginX: 18, hubMarginY: 18, toastDurationSec: 3, notifyDurationSec: 8 },
       sounds: {
         enabled: true,
         volume: 0.7,
@@ -191,7 +234,9 @@
         }
       }
     },
+    posEditTarget: 'desktop',
     customSounds: [],
+    updater: null,
     author: {
       nickname: 'infamousmick',
       github: 'https://github.com/Infamousmick/',
@@ -311,6 +356,7 @@
       loadCustomSoundsList();
       loadSystemDeps();
       loadBackupStatus();
+      loadUpdaterStatus(false);
     } else if (appName === 'onegui') {
       loadOneGuiData();
       setTimeout(() => { try { $('#ogSearch').focus(); } catch {} }, 40);
@@ -1150,6 +1196,24 @@
   ['click', 'keydown'].forEach(ev => document.addEventListener(ev, () => { getAudioCtx(); }, { passive: true }));
 
   let activeCustomAudio = null;
+  let sharedAudioMaster = null;
+  function getAudioMaster(ctx) {
+    if (sharedAudioMaster && sharedAudioMaster.context === ctx) return sharedAudioMaster;
+    try {
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-10, ctx.currentTime);
+      comp.knee.setValueAtTime(12, ctx.currentTime);
+      comp.ratio.setValueAtTime(6, ctx.currentTime);
+      comp.attack.setValueAtTime(0.004, ctx.currentTime);
+      comp.release.setValueAtTime(0.15, ctx.currentTime);
+      comp.connect(ctx.destination);
+      sharedAudioMaster = comp;
+      return comp;
+    } catch {
+      return ctx.destination;
+    }
+  }
+
   function resolveSoundEventKey(kind) {
     const map = { resume: 'start_focus', break_start: 'skip', save: 'skip', reset: 'skip' };
     return map[kind] || kind;
@@ -1165,114 +1229,132 @@
       if (evCfg.enabled === false) return;
     }
 
-    const vol = Math.max(0.05, Math.min(1, Number(sCfg.volume ?? appState.focus.data.soundVolume) || 0.7));
+    const vol = Math.max(0.05, Math.min(2.0, Number(sCfg.volume ?? appState.focus.data.soundVolume) || 0.7));
+    const ctx = getAudioCtx();
 
-    // Custom uploaded audio file playback
+    // If browser blocked autoplay (window never clicked yet / background SSE), play natively via server!
+    if (!ctx || (!forcePlay && ctx.state === 'suspended')) {
+      api('/api/sounds/play', { method: 'POST', body: { kind, force: Boolean(forcePlay), overrideCfg: overrideCfg || null } }).catch(() => {});
+      return;
+    }
+
+    const masterOut = getAudioMaster(ctx);
+
+    // Custom uploaded audio file playback (with full 0%-200% GainNode boost!)
     if (evCfg.preset === 'custom' && evCfg.customFile) {
       try {
         if (activeCustomAudio) { try { activeCustomAudio.pause(); } catch {} }
         const a = new Audio(`/api/sounds/file/${encodeURIComponent(evCfg.customFile)}`);
-        a.volume = vol;
+        a.crossOrigin = 'anonymous';
         activeCustomAudio = a;
-        a.play().catch(() => {});
+        try {
+          const src = ctx.createMediaElementSource(a);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(vol, ctx.currentTime);
+          src.connect(g);
+          g.connect(masterOut);
+          a.volume = 1.0;
+        } catch {
+          a.volume = Math.min(1.0, vol);
+        }
+        a.play().catch(() => {
+          api('/api/sounds/play', { method: 'POST', body: { kind, force: Boolean(forcePlay), overrideCfg: evCfg } }).catch(() => {});
+        });
         return;
       } catch {}
     }
 
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-
-    const now = ctx.currentTime + 0.015;
-    const tone = (freq, startOff, dur, type = 'sine', gainScale = 0.22, freqEnd = null) => {
+    const now = ctx.currentTime + 0.012;
+    const tone = (freq, startOff, dur, type = 'sine', gainScale = 0.65, freqEnd = null) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now + startOff);
       if (freqEnd) osc.frequency.exponentialRampToValueAtTime(freqEnd, now + startOff + dur);
-      const peak = Math.max(0.005, gainScale * vol);
+      const peak = Math.max(0.01, Math.min(1.8, gainScale * vol));
       g.gain.setValueAtTime(0.0001, now + startOff);
-      g.gain.linearRampToValueAtTime(peak, now + startOff + 0.018);
+      g.gain.linearRampToValueAtTime(peak, now + startOff + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0001, now + startOff + dur);
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(masterOut);
       osc.start(now + startOff);
       osc.stop(now + startOff + dur + 0.03);
     };
 
     const preset = evCfg.preset || 'default';
     if (preset === 'bell') {
-      tone(880.00, 0.00, 0.55, 'sine', 0.24);
-      tone(1760.00, 0.00, 0.35, 'triangle', 0.09);
-      tone(1318.51, 0.14, 0.65, 'sine', 0.22);
+      tone(880.00, 0.00, 0.55, 'sine', 0.72);
+      tone(1760.00, 0.00, 0.35, 'triangle', 0.28);
+      tone(1318.51, 0.14, 0.65, 'sine', 0.68);
       return;
     }
     if (preset === 'digital') {
-      tone(1046.50, 0.00, 0.11, 'triangle', 0.22);
-      tone(1567.98, 0.09, 0.18, 'sine', 0.24);
+      tone(1046.50, 0.00, 0.11, 'triangle', 0.70);
+      tone(1567.98, 0.09, 0.20, 'sine', 0.76);
       return;
     }
     if (preset === 'zen') {
-      tone(293.66, 0.00, 0.95, 'sine', 0.26);
-      tone(440.00, 0.03, 0.85, 'sine', 0.14);
-      tone(587.33, 0.08, 0.70, 'triangle', 0.08);
+      tone(293.66, 0.00, 0.95, 'sine', 0.78);
+      tone(440.00, 0.03, 0.85, 'sine', 0.44);
+      tone(587.33, 0.08, 0.70, 'triangle', 0.26);
       return;
     }
     if (preset === 'retro') {
-      tone(523.25, 0.00, 0.08, 'square', 0.12);
-      tone(659.25, 0.08, 0.08, 'square', 0.12);
-      tone(783.99, 0.16, 0.08, 'square', 0.12);
-      tone(1046.50, 0.24, 0.22, 'square', 0.14);
+      tone(523.25, 0.00, 0.08, 'square', 0.42);
+      tone(659.25, 0.08, 0.08, 'square', 0.42);
+      tone(783.99, 0.16, 0.08, 'square', 0.42);
+      tone(1046.50, 0.24, 0.22, 'square', 0.48);
       return;
     }
 
     switch (kind) {
       case 'start_focus':
-        tone(523.25, 0.00, 0.22, 'triangle', 0.22);
-        tone(783.99, 0.11, 0.34, 'sine', 0.24);
+        tone(523.25, 0.00, 0.22, 'triangle', 0.66);
+        tone(783.99, 0.11, 0.34, 'sine', 0.72);
         break;
       case 'resume':
-        tone(587.33, 0.00, 0.14, 'sine', 0.18);
-        tone(880.00, 0.08, 0.22, 'sine', 0.20);
+        tone(587.33, 0.00, 0.14, 'sine', 0.58);
+        tone(880.00, 0.08, 0.22, 'sine', 0.64);
         break;
       case 'pause':
-        tone(659.25, 0.00, 0.16, 'sine', 0.18);
-        tone(523.25, 0.10, 0.26, 'sine', 0.17);
+        tone(659.25, 0.00, 0.16, 'sine', 0.58);
+        tone(523.25, 0.10, 0.26, 'sine', 0.54);
         break;
       case 'focus_complete':
-        tone(523.25, 0.00, 0.30, 'triangle', 0.24);
-        tone(659.25, 0.12, 0.32, 'triangle', 0.24);
-        tone(783.99, 0.24, 0.36, 'sine', 0.26);
-        tone(1046.50, 0.36, 0.65, 'sine', 0.28);
-        tone(392.00, 0.68, 0.70, 'sine', 0.14);
-        tone(493.88, 0.76, 0.70, 'sine', 0.14);
+        tone(523.25, 0.00, 0.30, 'triangle', 0.70);
+        tone(659.25, 0.12, 0.32, 'triangle', 0.70);
+        tone(783.99, 0.24, 0.36, 'sine', 0.76);
+        tone(1046.50, 0.36, 0.65, 'sine', 0.80);
+        tone(392.00, 0.68, 0.70, 'sine', 0.44);
+        tone(493.88, 0.76, 0.70, 'sine', 0.44);
         break;
       case 'break_start':
-        tone(783.99, 0.00, 0.30, 'sine', 0.17);
-        tone(587.33, 0.14, 0.35, 'sine', 0.17);
-        tone(493.88, 0.28, 0.50, 'sine', 0.16);
+        tone(783.99, 0.00, 0.30, 'sine', 0.56);
+        tone(587.33, 0.14, 0.35, 'sine', 0.56);
+        tone(493.88, 0.28, 0.50, 'sine', 0.52);
         break;
       case 'break_complete':
-        tone(880.00, 0.00, 0.22, 'triangle', 0.24);
-        tone(1174.66, 0.14, 0.26, 'sine', 0.24);
-        tone(880.00, 0.34, 0.20, 'triangle', 0.22);
-        tone(1318.51, 0.48, 0.55, 'sine', 0.26);
+        tone(880.00, 0.00, 0.22, 'triangle', 0.72);
+        tone(1174.66, 0.14, 0.26, 'sine', 0.74);
+        tone(880.00, 0.34, 0.20, 'triangle', 0.68);
+        tone(1318.51, 0.48, 0.55, 'sine', 0.78);
         break;
       case 'skip':
-        tone(587.33, 0.00, 0.10, 'triangle', 0.18, 880.00);
-        tone(987.77, 0.08, 0.16, 'sine', 0.18);
+        tone(587.33, 0.00, 0.10, 'triangle', 0.58, 880.00);
+        tone(987.77, 0.08, 0.16, 'sine', 0.62);
         break;
       case 'save':
       case 'backup':
-        tone(783.99, 0.00, 0.16, 'sine', 0.20);
-        tone(1046.50, 0.10, 0.32, 'sine', 0.22);
+        tone(783.99, 0.00, 0.16, 'sine', 0.68);
+        tone(1046.50, 0.10, 0.32, 'sine', 0.76);
         break;
       case 'update':
-        tone(659.25, 0.00, 0.16, 'triangle', 0.20);
-        tone(987.77, 0.10, 0.22, 'sine', 0.22);
-        tone(1318.51, 0.22, 0.34, 'sine', 0.22);
+        tone(659.25, 0.00, 0.16, 'triangle', 0.66);
+        tone(987.77, 0.10, 0.22, 'sine', 0.70);
+        tone(1318.51, 0.22, 0.34, 'sine', 0.74);
         break;
       case 'reset':
-        tone(392.00, 0.00, 0.12, 'sine', 0.14, 261.63);
+        tone(392.00, 0.00, 0.12, 'sine', 0.48, 261.63);
         break;
     }
   }
@@ -1689,7 +1771,7 @@
     $('#fsSoundEnabledIn').checked = d.soundEnabled !== false;
     const volPct = Math.round((typeof d.soundVolume === 'number' ? d.soundVolume : 0.7) * 100);
     $('#fsSoundVolIn').value = volPct;
-    $('#fsVolLbl').textContent = `${volPct}%`;
+    $('#fsVolLbl').innerHTML = volPct > 100 ? `${volPct}%<span class="vol-boost-badge">⚡ Boost</span>` : `${volPct}%`;
     openModal('focusSettingsModal');
   }
 
@@ -1730,8 +1812,10 @@
   $('#btnFocusSettings').addEventListener('click', openFocusSettingsModal);
   $('#btnEditGoal').addEventListener('click', openFocusSettingsModal);
   $('#fsSoundVolIn').addEventListener('input', e => {
-    $('#fsVolLbl').textContent = `${e.target.value}%`;
-    appState.focus.data.soundVolume = Number(e.target.value) / 100;
+    const vp = Number(e.target.value) || 70;
+    $('#fsVolLbl').innerHTML = vp > 100 ? `${vp}%<span class="vol-boost-badge">⚡ Boost</span>` : `${vp}%`;
+    appState.focus.data.soundVolume = vp / 100;
+    if (appState.settings.sounds) appState.settings.sounds.volume = vp / 100;
   });
   $$('[data-testsnd]').forEach(b => b.addEventListener('click', () => playFocusSound(b.dataset.testsnd, true)));
   $('#btnSaveFocusSettings').addEventListener('click', async () => {
@@ -4483,6 +4567,7 @@
         if (window.HubI18n) window.HubI18n.setLang(appState.settings.language || 'auto');
         applyAppTheme(appState.settings.theme || 'dark');
         applySettingsForm();
+        applyHubToastPosition();
         renderNotifSoundsPanel();
         renderJellyfin();
       }
@@ -4524,7 +4609,7 @@
     try { renderDevPorts(); renderDevDevices(); renderServiceGroupGrid($('#devOtherServicesGrid'), '', appState.dev.sortOther || 'manual'); renderBackupPanel(); } catch {}
     try { renderPsProfile(); renderSshConfig(); renderPsPresets(); } catch {}
     try { renderPcPanel(); renderPcProcesses(); renderObsidianSnippets(); } catch {}
-    try { renderNotifSoundsPanel(); loadSystemDeps(); loadPcStatus(false); } catch {}
+    try { renderNotifSoundsPanel(); renderUpdaterBox(); loadSystemDeps(); loadPcStatus(false); } catch {}
     if (window.HubI18n) window.HubI18n.applyDomI18n();
   }
 
@@ -4654,9 +4739,64 @@
     $('#nsNotifCard')?.classList.toggle('is-muted', n.enabled === false);
 
     if ($('#chkSoundMaster')) $('#chkSoundMaster').checked = s.enabled !== false;
+    const isHubTgt = appState.posEditTarget === 'hub';
+    const axKey = isHubTgt ? 'hubAnchorX' : 'anchorX';
+    const ayKey = isHubTgt ? 'hubAnchorY' : 'anchorY';
+    const mxKey = isHubTgt ? 'hubMarginX' : 'marginX';
+    const myKey = isHubTgt ? 'hubMarginY' : 'marginY';
+    const defM = isHubTgt ? 18 : 24;
+
+    const ax = ['left', 'center', 'right'].includes(n[axKey]) ? n[axKey] : 'right';
+    const ay = ['top', 'bottom'].includes(n[ayKey]) ? n[ayKey] : 'bottom';
+    const mx = Number.isFinite(Number(n[mxKey])) ? Math.max(0, Math.min(400, Math.round(Number(n[mxKey])))) : defM;
+    const my = Number.isFinite(Number(n[myKey])) ? Math.max(0, Math.min(500, Math.round(Number(n[myKey])))) : defM;
+
+    $$('#notifPosTargetSwitch button').forEach(b => b.classList.toggle('active', b.dataset.postarget === (isHubTgt ? 'hub' : 'desktop')));
+    if ($('#lblNotifPosDesc')) {
+      $('#lblNotifPosDesc').textContent = isHubTgt
+        ? L('Regola dove appaiono i toast interni dentro la finestra di InfaHub-AHK.', 'Choose where in-app toasts appear inside the InfaHub-AHK window.')
+        : L('Regola dove appaiono le notifiche desktop e i toast AHK sullo schermo di Windows.', 'Choose where desktop notifications and AHK toasts appear on your Windows screen.');
+    }
+    const posNames = {
+      'top-left': L('↖ Alto-Sinistra', '↖ Top-Left'),
+      'top-center': L('↑ Alto-Centro', '↑ Top-Center'),
+      'top-right': L('↗ Alto-Destra', '↗ Top-Right'),
+      'bottom-left': L('↙ Basso-Sinistra', '↙ Bottom-Left'),
+      'bottom-center': L('↓ Basso-Centro', '↓ Bottom-Center'),
+      'bottom-right': L('↘ Basso-Destra', '↘ Bottom-Right')
+    };
+    if ($('#lblNotifPosBadge')) $('#lblNotifPosBadge').textContent = posNames[`${ay}-${ax}`] || '';
+
+    $$('#notifAnchorGrid .anchor-cell').forEach(c => {
+      c.classList.toggle('active', c.dataset.ax === ax && c.dataset.ay === ay);
+    });
+    if ($('#rngNotifMarginX')) $('#rngNotifMarginX').value = mx;
+    if ($('#lblNotifMarginXVal')) $('#lblNotifMarginXVal').textContent = ax === 'center' ? L('Centrato', 'Centered') : `${mx} px`;
+    $('#rowNotifMarginX')?.classList.toggle('disabled', ax === 'center');
+
+    if ($('#rngNotifMarginY')) $('#rngNotifMarginY').value = my;
+    if ($('#lblNotifMarginYVal')) $('#lblNotifMarginYVal').textContent = `${my} px`;
+    if ($('#lblNotifMarginYTitle')) {
+      $('#lblNotifMarginYTitle').textContent = ay === 'top'
+        ? T('ns.marginYTop', '↕️ Distance from top edge')
+        : T('ns.marginYBottom', '↕️ Distance from bottom edge');
+    }
+
+    if ($('#btnPosTestDesktopNotify')) $('#btnPosTestDesktopNotify').style.display = isHubTgt ? 'none' : 'inline-flex';
+    if ($('#btnPosTestDesktopToast'))  $('#btnPosTestDesktopToast').style.display  = isHubTgt ? 'none' : 'inline-flex';
+    if ($('#btnPosTestHubToast'))      $('#btnPosTestHubToast').style.display      = isHubTgt ? 'inline-flex' : 'none';
+    if ($('#btnPosCopyFromDesktop'))   $('#btnPosCopyFromDesktop').style.display   = isHubTgt ? 'inline-flex' : 'none';
+    const toastDur = Number.isFinite(Number(n.toastDurationSec)) ? Math.max(1, Math.min(15, Number(n.toastDurationSec))) : 3;
+    const notifyDur = Number.isFinite(Number(n.notifyDurationSec)) ? Math.max(3, Math.min(30, Math.round(Number(n.notifyDurationSec)))) : 8;
+    if ($('#rngToastDur')) $('#rngToastDur').value = toastDur;
+    if ($('#lblToastDurVal')) $('#lblToastDurVal').textContent = `${toastDur} s`;
+    if ($('#rngNotifyDur')) $('#rngNotifyDur').value = notifyDur;
+    if ($('#lblNotifyDurVal')) $('#lblNotifyDurVal').textContent = `${notifyDur} s`;
+    applyHubToastPosition();
+
     const volPct = Math.round((typeof s.volume === 'number' ? s.volume : 0.7) * 100);
     if ($('#setSoundVolRange')) $('#setSoundVolRange').value = volPct;
-    if ($('#lblSetSoundVol')) $('#lblSetSoundVol').textContent = `${volPct}%`;
+    if ($('#lblSetSoundVol')) $('#lblSetSoundVol').innerHTML = volPct > 100 ? `${volPct}%<span class="vol-boost-badge">⚡ Boost</span>` : `${volPct}%`;
     $('#nsSoundCard')?.classList.toggle('is-muted', s.enabled === false);
 
     const presets = [
@@ -4739,13 +4879,27 @@
   }
 
   function collectNotifSoundsFromUI() {
+    const curN = appState.settings.notifications || {};
+    const isHubTgt = appState.posEditTarget === 'hub';
+    const curMx = $('#rngNotifMarginX') ? Number($('#rngNotifMarginX').value) : null;
+    const curMy = $('#rngNotifMarginY') ? Number($('#rngNotifMarginY').value) : null;
     const notifications = {
       enabled: $('#chkNotifMaster') ? $('#chkNotifMaster').checked : true,
       focusComplete: $('#chkNotifFocus') ? $('#chkNotifFocus').checked : true,
       breakComplete: $('#chkNotifBreak') ? $('#chkNotifBreak').checked : true,
       backup: $('#chkNotifBackup') ? $('#chkNotifBackup').checked : true,
       updates: $('#chkNotifUpdates') ? $('#chkNotifUpdates').checked : true,
-      ahkToasts: $('#chkNotifAhkToasts') ? $('#chkNotifAhkToasts').checked : true
+      ahkToasts: $('#chkNotifAhkToasts') ? $('#chkNotifAhkToasts').checked : true,
+      anchorX: curN.anchorX || 'right',
+      anchorY: curN.anchorY || 'bottom',
+      marginX: (!isHubTgt && curMx !== null) ? curMx : (curN.marginX ?? 24),
+      marginY: (!isHubTgt && curMy !== null) ? curMy : (curN.marginY ?? 24),
+      hubAnchorX: curN.hubAnchorX || 'right',
+      hubAnchorY: curN.hubAnchorY || 'bottom',
+      hubMarginX: (isHubTgt && curMx !== null) ? curMx : (curN.hubMarginX ?? 18),
+      hubMarginY: (isHubTgt && curMy !== null) ? curMy : (curN.hubMarginY ?? 18),
+      toastDurationSec: $('#rngToastDur') ? Number($('#rngToastDur').value) : (curN.toastDurationSec ?? 3),
+      notifyDurationSec: $('#rngNotifyDur') ? Number($('#rngNotifyDur').value) : (curN.notifyDurationSec ?? 8)
     };
     const sounds = {
       enabled: $('#chkSoundMaster') ? $('#chkSoundMaster').checked : true,
@@ -4780,16 +4934,94 @@
   });
   $('#setSoundVolRange')?.addEventListener('input', e => {
     const pct = Number(e.target.value) || 70;
-    $('#lblSetSoundVol').textContent = `${pct}%`;
+    $('#lblSetSoundVol').innerHTML = pct > 100 ? `${pct}%<span class="vol-boost-badge">⚡ Boost</span>` : `${pct}%`;
     if (appState.settings.sounds) appState.settings.sounds.volume = pct / 100;
     appState.focus.data.soundVolume = pct / 100;
   });
-  $('#setSoundVolRange')?.addEventListener('change', () => {
-    playFocusSound('start_focus', true);
-    saveNotifSoundsSettings(true);
+
+  // Positioning target switch (Desktop vs In-Hub WebUI) + anchor grid + sliders + live tests
+  $$('#notifPosTargetSwitch button').forEach(btn => btn.addEventListener('click', () => {
+    appState.posEditTarget = btn.dataset.postarget === 'hub' ? 'hub' : 'desktop';
+    renderNotifSoundsPanel();
+  }));
+
+  $$('#notifAnchorGrid .anchor-cell').forEach(cell => cell.addEventListener('click', async () => {
+    if (!appState.settings.notifications) appState.settings.notifications = {};
+    const isHubTgt = appState.posEditTarget === 'hub';
+    appState.settings.notifications[isHubTgt ? 'hubAnchorX' : 'anchorX'] = cell.dataset.ax;
+    appState.settings.notifications[isHubTgt ? 'hubAnchorY' : 'anchorY'] = cell.dataset.ay;
+    renderNotifSoundsPanel();
+    await saveNotifSoundsSettings(true);
+    if (isHubTgt) {
+      toast(L('💬 Anteprima posizione Toast dentro Hub!', '💬 In-Hub Toast position preview!'));
+    }
+  }));
+
+  $('#rngNotifMarginX')?.addEventListener('input', e => {
+    const v = Number(e.target.value) || 0;
+    const isHubTgt = appState.posEditTarget === 'hub';
+    if (appState.settings.notifications) appState.settings.notifications[isHubTgt ? 'hubMarginX' : 'marginX'] = v;
+    if ($('#lblNotifMarginXVal')) $('#lblNotifMarginXVal').textContent = `${v} px`;
+    if (isHubTgt) applyHubToastPosition();
   });
-  $('#btnSaveNotifSound')?.addEventListener('click', () => saveNotifSoundsSettings(false));
-  $('#btnTestHubNotify')?.addEventListener('click', async () => {
+  $('#rngNotifMarginX')?.addEventListener('change', async () => {
+    await saveNotifSoundsSettings(true);
+    if (appState.posEditTarget === 'hub') toast(L('💬 Margine laterale Hub aggiornato!', '💬 In-Hub side margin updated!'));
+  });
+
+  $('#rngNotifMarginY')?.addEventListener('input', e => {
+    const v = Number(e.target.value) || 0;
+    const isHubTgt = appState.posEditTarget === 'hub';
+    if (appState.settings.notifications) appState.settings.notifications[isHubTgt ? 'hubMarginY' : 'marginY'] = v;
+    if ($('#lblNotifMarginYVal')) $('#lblNotifMarginYVal').textContent = `${v} px`;
+    if (isHubTgt) applyHubToastPosition();
+  });
+  $('#rngNotifMarginY')?.addEventListener('change', async () => {
+    await saveNotifSoundsSettings(true);
+    if (appState.posEditTarget === 'hub') toast(L('💬 Distanza verticale Hub aggiornata!', '💬 In-Hub vertical distance updated!'));
+  });
+
+  $('#btnResetNotifPos')?.addEventListener('click', async () => {
+    if (!appState.settings.notifications) appState.settings.notifications = {};
+    const isHubTgt = appState.posEditTarget === 'hub';
+    if (isHubTgt) {
+      appState.settings.notifications.hubAnchorX = 'right';
+      appState.settings.notifications.hubAnchorY = 'bottom';
+      appState.settings.notifications.hubMarginX = 18;
+      appState.settings.notifications.hubMarginY = 18;
+    } else {
+      appState.settings.notifications.anchorX = 'right';
+      appState.settings.notifications.anchorY = 'bottom';
+      appState.settings.notifications.marginX = 24;
+      appState.settings.notifications.marginY = 24;
+    }
+    renderNotifSoundsPanel();
+    await saveNotifSoundsSettings(true);
+    toast(isHubTgt
+      ? L('↺ Posizione Hub ripristinata (Basso a destra, 18 px)', '↺ Hub position reset (Bottom-Right, 18 px)')
+      : L('↺ Posizione Desktop ripristinata (Basso a destra, 24 px)', '↺ Desktop position reset (Bottom-Right, 24 px)'));
+  });
+
+  $('#btnPosCopyFromDesktop')?.addEventListener('click', async () => {
+    const n = appState.settings.notifications || {};
+    n.hubAnchorX = n.anchorX || 'right';
+    n.hubAnchorY = n.anchorY || 'bottom';
+    n.hubMarginX = n.marginX ?? 24;
+    n.hubMarginY = n.marginY ?? 24;
+    renderNotifSoundsPanel();
+    await saveNotifSoundsSettings(true);
+    toast(L('📋 Posizione Desktop copiata dentro l\'Hub!', '📋 Desktop position copied to Hub!'));
+  });
+
+  async function fireDesktopTestToast() {
+    await saveNotifSoundsSettings(true);
+    await api('/api/hub/test-toast', {
+      method: 'POST',
+      body: { message: L('⚡ Anteprima Toast InfaHub-AHK — nessun testo tagliato!', '⚡ InfaHub-AHK Toast Preview — crisp & unclipped!') }
+    });
+  }
+  async function fireDesktopTestNotify() {
+    await saveNotifSoundsSettings(true);
     playFocusSound('update', true);
     await api('/api/hub/notify', {
       method: 'POST',
@@ -4801,7 +5033,34 @@
         force: true
       }
     });
+  }
+
+  $('#rngToastDur')?.addEventListener('input', e => {
+    const v = Number(e.target.value) || 3;
+    if (appState.settings.notifications) appState.settings.notifications.toastDurationSec = v;
+    if ($('#lblToastDurVal')) $('#lblToastDurVal').textContent = `${v} s`;
   });
+  $('#rngToastDur')?.addEventListener('change', () => saveNotifSoundsSettings(true));
+  $('#rngNotifyDur')?.addEventListener('input', e => {
+    const v = Math.round(Number(e.target.value) || 8);
+    if (appState.settings.notifications) appState.settings.notifications.notifyDurationSec = v;
+    if ($('#lblNotifyDurVal')) $('#lblNotifyDurVal').textContent = `${v} s`;
+  });
+  $('#rngNotifyDur')?.addEventListener('change', () => saveNotifSoundsSettings(true));
+
+  $('#btnTestHubToast')?.addEventListener('click', fireDesktopTestToast);
+  $('#btnPosTestDesktopToast')?.addEventListener('click', fireDesktopTestToast);
+  $('#btnPosTestDesktopNotify')?.addEventListener('click', fireDesktopTestNotify);
+  $('#btnPosTestHubToast')?.addEventListener('click', async () => {
+    await saveNotifSoundsSettings(true);
+    toast(L('💬 Anteprima Toast interno Hub — posizionato e leggibile!', '💬 In-Hub Toast Preview — positioned & crisp!'));
+  });
+  $('#setSoundVolRange')?.addEventListener('change', () => {
+    playFocusSound('start_focus', true);
+    saveNotifSoundsSettings(true);
+  });
+  $('#btnSaveNotifSound')?.addEventListener('click', () => saveNotifSoundsSettings(false));
+  $('#btnTestHubNotify')?.addEventListener('click', fireDesktopTestNotify);
   $('#inpUploadSoundFile')?.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -4825,6 +5084,155 @@
       }
     };
     reader.readAsDataURL(file);
+  });
+
+
+  // --- GitHub Release Checker & Safe Auto-Updater ---
+  async function loadUpdaterStatus(force = false) {
+    try {
+      if (force && $('#lblUpdaterSummary')) {
+        $('#lblUpdaterSummary').textContent = L('Controllo ultima release su GitHub...', 'Checking latest release on GitHub...');
+      }
+      const res = force
+        ? await api('/api/updater/check', { method: 'POST' })
+        : await api('/api/updater/status');
+      if (res) {
+        appState.updater = res;
+        renderUpdaterBox();
+      }
+    } catch {}
+  }
+
+  function renderUpdaterBox() {
+    const u = appState.updater;
+    const box = $('#hubUpdaterBox');
+    const pill = $('#lblUpdaterStatus');
+    const sum = $('#lblUpdaterSummary');
+    const det = $('#updaterDetailsArea');
+    const tabBadge = $('#tabCntUpdate');
+    if (!box || !pill || !sum || !det) return;
+
+    if (!u) {
+      pill.className = 'pill';
+      pill.textContent = `v${appState.version || '4.1.0'}`;
+      sum.textContent = L('Premi "Controlla Update" per verificare nuove release su GitHub.', 'Click "Check for Updates" to check GitHub for new releases.');
+      det.style.display = 'none';
+      return;
+    }
+
+    if (!u.ok) {
+      box.classList.remove('has-update');
+      pill.className = 'pill pill-medium';
+      pill.textContent = L('Offline', 'Offline');
+      sum.textContent = u.error || L('Impossibile verificare aggiornamenti.', 'Could not check for updates.');
+      det.style.display = 'none';
+      if (tabBadge) tabBadge.style.display = 'none';
+      return;
+    }
+
+    const openBtn = $('#btnOpenReleasePage');
+    if (openBtn) openBtn.style.display = u.htmlUrl ? 'inline-flex' : 'none';
+
+    if (!u.updateAvailable) {
+      box.classList.remove('has-update');
+      pill.className = 'pill pill-low';
+      pill.textContent = L(`✅ Aggiornato (v${u.currentVersion})`, `✅ Up to date (v${u.currentVersion})`);
+      const chkTime = u.lastCheckedAt ? ` • ${L('Controllato:', 'Checked:')} ${new Date(u.lastCheckedAt).toLocaleTimeString()}` : '';
+      sum.textContent = L(`Stai usando l'ultima versione disponibile su GitHub (v${u.latestVersion})${chkTime}.`, `You are running the latest GitHub release (v${u.latestVersion})${chkTime}.`);
+      det.style.display = 'none';
+      if (tabBadge) tabBadge.style.display = 'none';
+      return;
+    }
+
+    // New update available!
+    box.classList.add('has-update');
+    pill.className = 'pill pill-accent';
+    pill.textContent = `🆕 v${u.currentVersion} → v${u.latestVersion}`;
+    sum.innerHTML = L(
+      `È disponibile <strong>${esc(u.releaseName || `v${u.latestVersion}`)}</strong>! Le cartelle <code>config/</code>, <code>private/</code> e <code>backups/</code> non vengono mai sovrascritte.`,
+      `<strong>${esc(u.releaseName || `v${u.latestVersion}`)}</strong> is available! Your <code>config/</code>, <code>private/</code>, and <code>backups/</code> folders are never overwritten.`
+    );
+    if (tabBadge) tabBadge.style.display = 'inline-block';
+
+    det.style.display = 'flex';
+    const notesEl = $('#lblUpdaterNotes');
+    if (notesEl) {
+      notesEl.textContent = u.notes || L('Nessuna nota di rilascio aggiuntiva.', 'No additional release notes.');
+    }
+
+    const safety = u.safety || {};
+    const modFiles = Array.isArray(safety.modifiedFiles) ? safety.modifiedFiles : [];
+    const safeBox = $('#lblUpdaterSafetyInfo');
+    const modeRow = $('#updaterModeRow');
+
+    if (safety.isGitRepo) {
+      if (safeBox) {
+        safeBox.innerHTML = L(
+          '⚠️ <strong>Repository Git rilevata:</strong> questa cartella contiene <code>.git</code>. Se sviluppi localmente, ti consigliamo <code>git pull</code>; puoi comunque aggiornare i file con backup preventivo.',
+          '⚠️ <strong>Git repository detected:</strong> this folder contains <code>.git</code>. If you develop locally, <code>git pull</code> is recommended; you can still update with a backup.'
+        );
+      }
+      if (modeRow) modeRow.style.display = modFiles.length > 0 ? 'flex' : 'none';
+    } else if (modFiles.length > 0) {
+      if (safeBox) {
+        safeBox.innerHTML = L(
+          `🛡️ <strong>Rilevati ${modFiles.length} file modificati localmente</strong> (es. hotkey cambiate): <code>${esc(modFiles.slice(0, 4).join(', '))}${modFiles.length > 4 ? '...' : ''}</code>. Usa <b>Aggiornamento Sicuro</b> per non perderli e fai sempre prima un backup.`,
+          `🛡️ <strong>Detected ${modFiles.length} locally modified file(s)</strong> (e.g. rebound hotkeys): <code>${esc(modFiles.slice(0, 4).join(', '))}${modFiles.length > 4 ? '...' : ''}</code>. Use <b>Safe Update</b> to preserve them and back up first.`
+        );
+      }
+      if (modeRow) modeRow.style.display = 'flex';
+    } else {
+      if (safeBox) {
+        safeBox.innerHTML = L(
+          '💡 <strong>Consiglio:</strong> lascia attivo il backup automatico pre-aggiornamento qui sotto. I tuoi script personalizzati aggiunti in <code>Main.ahk</code> vengono preservati automaticamente.',
+          '💡 <strong>Tip:</strong> keep the pre-update backup option enabled below. Custom modules added to <code>Main.ahk</code> are automatically preserved.'
+        );
+      }
+      if (modeRow) modeRow.style.display = 'none';
+    }
+  }
+
+  $('#btnCheckUpdate')?.addEventListener('click', () => loadUpdaterStatus(true));
+  $('#btnOpenReleasePage')?.addEventListener('click', () => {
+    const url = (appState.updater && appState.updater.htmlUrl) || 'https://github.com/Infamousmick/InfaHub-AHK/releases';
+    api('/api/open', { method: 'POST', body: { url } });
+  });
+  $('#btnApplyUpdate')?.addEventListener('click', async () => {
+    const u = appState.updater;
+    if (!u || !u.updateAvailable) return;
+    const createBackup = $('#chkUpdateBackupFirst') ? $('#chkUpdateBackupFirst').checked : true;
+    const mode = ($('#selUpdaterMode') && $('#updaterModeRow')?.style.display !== 'none') ? $('#selUpdaterMode').value : 'safe';
+
+    const confirmMsg = L(
+      `Aggiornare InfaHub-AHK dalla v${u.currentVersion} alla v${u.latestVersion}?
+
+• Cartelle config/, private/ e backups/ protette
+• Backup preventivo: ${createBackup ? 'SÌ (consigliato)' : 'NO'}
+
+L'Hub si riavvierà automaticamente al termine.`,
+      `Update InfaHub-AHK from v${u.currentVersion} to v${u.latestVersion}?
+
+• config/, private/ & backups/ folders are protected
+• Pre-update backup: ${createBackup ? 'YES (recommended)' : 'NO'}
+
+The Hub will restart automatically once applied.`
+    );
+    if (!confirm(confirmMsg)) return;
+
+    const btn = $('#btnApplyUpdate');
+    if (btn) { btn.disabled = true; btn.textContent = L('⏳ Aggiornamento in corso...', '⏳ Updating...'); }
+    toast(createBackup
+      ? L('💾 Creo backup preventivo e scarico la nuova release...', '💾 Creating backup & downloading release...')
+      : L('⬇️ Scarico la nuova release da GitHub...', '⬇️ Downloading release from GitHub...'));
+
+    const res = await api('/api/updater/apply', { method: 'POST', body: { mode, createBackup } });
+    if (res && res.ok) {
+      toast(L(`🚀 Aggiornamento a v${res.latestVersion} avviato! Riavvio dell'Hub in corso...`, `🚀 Updating to v${res.latestVersion}! Restarting Hub...`));
+      setTimeout(() => { try { window.close(); } catch {} }, 1200);
+    } else {
+      if (btn) { btn.disabled = false; btn.textContent = T('upd.installBtn', '⬇️ Download & Update Now'); }
+      toast(`⚠️ ${(res && res.error) || L('Errore durante l\x27aggiornamento', 'Update failed')}`);
+    }
   });
 
   // ==========================================================================
@@ -5005,7 +5413,7 @@
   const bootApp = qs.get('app') || 'onegui';
   const bootAction = qs.get('action') || '';
 
-  loadAppSettings().then(() => Promise.all([loadCustomSoundsList(), loadOneGuiData(), loadProdData(), loadFocusData(), loadMediaData(), loadDevPorts(), loadDevServices(), loadBackupStatus(), loadPsProfile(), loadPcStatus(false)])).then(async () => {
+  loadAppSettings().then(() => Promise.all([loadUpdaterStatus(false), loadCustomSoundsList(), loadOneGuiData(), loadProdData(), loadFocusData(), loadMediaData(), loadDevPorts(), loadDevServices(), loadBackupStatus(), loadPsProfile(), loadPcStatus(false)])).then(async () => {
     // Sync event sequence so we don't replay stale events
     try {
       const p = await api('/api/ping');

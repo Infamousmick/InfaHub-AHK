@@ -848,18 +848,19 @@ Dev_ShowMonitorHub() {
 Dev_RunManualBackup() {
     if !WebUi_EnsureServer()
         return
-    Toast(L("💾 Creo backup completo e sincronizzo su Cloud...", "💾 Creating backup and syncing to Cloud..."), 8000)
-    res := WebUi_Http("POST", "/api/backup/run", "{}", 30000)
+    Toast(L("💾 Creo backup completo e sincronizzo su Cloud...", "💾 Creating backup and syncing to Cloud..."), 15000)
+    res := WebUi_Http("POST", "/api/backup/run", '{"source":"ahk"}', 30000)
+    Toast("", 1) ; Dismiss progress toast cleanly before showing completion notification
     if (res.Ok && InStr(res.Text, '"ok":true')) {
         fileName := ""
         if RegExMatch(res.Text, '"filename":"([^"]+)"', &m)
             fileName := m[1]
         if InStr(res.Text, '"driveSynced":true')
-            Toast(L("✅☁️ Backup creato e caricato su Cloud!`n", "✅☁️ Backup created & uploaded to Cloud!`n") fileName, 3200)
+            InfaGui_Notify(L("💾☁️ Backup + Cloud Sync", "💾☁️ Backup + Cloud Sync"), L("Backup creato e sincronizzato su Cloud:`n", "Backup created & synced to Cloud:`n") fileName, "settings", 8000, "backup")
         else if RegExMatch(res.Text, '"driveError":"([^"]+)"', &em)
-            Toast(L("✅ Backup locale creato, ma errore Cloud:`n", "✅ Local backup created, Cloud error:`n") em[1], 4000)
+            InfaGui_Notify(L("💾 Backup Locale (Errore Cloud)", "💾 Local Backup (Cloud Error)"), fileName "`n" em[1], "settings", 8500, "backup")
         else
-            Toast(L("✅ Backup locale creato:`n", "✅ Local backup created:`n") fileName, 3000)
+            InfaGui_Notify(L("💾 Backup Completato", "💾 Backup Complete"), L("Archivio locale creato:`n", "Local archive created:`n") fileName, "settings", 7500, "backup")
     } else {
         Toast(L("⚠️ Errore durante il backup!", "⚠️ Backup failed!"), 2500)
     }

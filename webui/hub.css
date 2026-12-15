@@ -2153,3 +2153,161 @@
   font-size: 11px;
 }
 .sound-file-chip button:hover { color: var(--red); }
+
+/* ============================================================================
+   GITHUB RELEASE CHECKER & SAFE AUTO-UPDATER (Settings)
+   ============================================================================ */
+.updater-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.updater-box.has-update {
+  border-color: rgba(124, 140, 255, 0.55);
+  background: linear-gradient(180deg, rgba(124, 140, 255, 0.08), var(--surface-2));
+}
+.updater-notes-pre {
+  margin: 0;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.updater-warn-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  font-size: 11.5px;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+
+/* ============================================================================
+   NOTIFICATION & TOAST POSITIONING GRID (6-Point Monitor Anchor)
+   ============================================================================ */
+.ns-pos-section {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.ns-pos-layout {
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+@media (max-width: 560px) { .ns-pos-layout { grid-template-columns: 1fr; } }
+
+.anchor-screen {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 7px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 28px);
+  gap: 5px;
+  position: relative;
+}
+.anchor-cell {
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 0.14s ease;
+}
+.anchor-cell:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.anchor-cell.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(124, 140, 255, 0.45);
+}
+.ns-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ns-slider-row.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.ns-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.vol-boost-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(251, 191, 36, 0.18);
+  color: var(--amber);
+}
+
+/* Dynamic In-Hub Toast Positioning & Theme Safety */
+.toast-container {
+  position: fixed;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  z-index: 2500;
+  pointer-events: none;
+  max-width: calc(100vw - 24px);
+}
+.toast-container .toast {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  max-width: min(420px, calc(100vw - 28px));
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+.ns-pos-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ns-pos-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+.ns-dur-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 560px) { .ns-dur-grid { grid-template-columns: 1fr; } }

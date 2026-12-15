@@ -302,6 +302,12 @@ WebUi_PollAhkBridge() {
                     nCat := "general"
                 SetTimer(() => InfaGui_Notify(nTitle, nBody, nApp, 8500, nCat, nForce), -20)
 
+            Case "toast":
+                tMsg   := WebUi_JsonGetStr(raw, "message")
+                tForce := InStr(raw, '"force":true') > 0
+                if (tMsg != "")
+                    SetTimer(() => Toast(tMsg, 2800, tForce), -20)
+
             Case "focus_hub":
                 fApp := WebUi_JsonGetStr(raw, "app")
                 if (fApp = "")

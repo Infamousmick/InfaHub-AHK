@@ -36,6 +36,13 @@ global g_NotifyBreakComplete := true
 global g_NotifyBackup        := true
 global g_NotifyUpdates       := true
 global g_AhkBridgeBusy       := false
+global g_InfaNotifyGui       := ""
+global g_NotifyAnchorX       := "right"
+global g_NotifyAnchorY       := "bottom"
+global g_NotifyMarginX       := 24
+global g_NotifyMarginY       := 24
+global g_ToastDurationMs     := 3000
+global g_NotifyDurationMs    := 8000
 
 Suite_LoadUserSettings() {
     global g_SettingsFile, g_ConfigFile, g_ObsidianVault, g_ObsidianRoot, g_ObsidianInbox, g_ObsidianJournal, g_ObsidianStudy, g_ObsidianSnips, g_Lang, g_Theme

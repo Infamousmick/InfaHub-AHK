@@ -30,7 +30,7 @@
         <button class="hub-tab" data-app="dev">🖥️ <span data-i18n="tab.dev">Dispositivi</span> <span class="hub-tab-count" id="tabCntDev">0</span></button>
         <button class="hub-tab" data-app="shell">💻 <span data-i18n="tab.shell">Shell & SSH</span> <span class="hub-tab-count" id="tabCntShell">0</span></button>
         <button class="hub-tab" data-app="pc">🔋 <span data-i18n="tab.pc">PC & Dischi</span> <span class="hub-tab-count" id="tabCntPc">--%</span></button>
-        <button class="hub-tab" data-app="settings">⚙️ <span data-i18n="tab.settings">Config</span></button>
+        <button class="hub-tab" data-app="settings">⚙️ <span data-i18n="tab.settings">Config</span> <span class="hub-tab-count" id="tabCntUpdate" style="display:none; background:var(--accent); color:#fff;">NEW</span></button>
       </div>
 
       <div class="hub-nav-right">
@@ -1162,6 +1162,44 @@
                   </div>
                 </div>
 
+                <!-- GITHUB RELEASE CHECKER & SAFE AUTO-UPDATER -->
+                <div class="updater-box" id="hubUpdaterBox">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                      <strong style="font-size:13px;" data-i18n="upd.title">🚀 Aggiornamenti GitHub</strong>
+                      <span class="pill" id="lblUpdaterStatus">...</span>
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      <button class="btn btn-sm" id="btnCheckUpdate" data-i18n="upd.checkBtn">🔄 Controlla Update</button>
+                      <button class="btn btn-ghost btn-sm" id="btnOpenReleasePage" style="display:none;" data-i18n="upd.viewGithub">↗️ GitHub</button>
+                    </div>
+                  </div>
+
+                  <div style="font-size:12px; color:var(--text-2);" id="lblUpdaterSummary">Verifica disponibilità nuove versioni...</div>
+
+                  <div id="updaterDetailsArea" style="display:none; flex-direction:column; gap:8px;">
+                    <pre class="updater-notes-pre" id="lblUpdaterNotes"></pre>
+
+                    <div class="updater-warn-box" id="lblUpdaterSafetyInfo"></div>
+
+                    <div id="updaterModeRow" style="display:none; flex-direction:column; gap:5px;">
+                      <label style="font-size:11.5px; font-weight:600; color:var(--text-2);" data-i18n="upd.modeLbl">Modalità aggiornamento file modificati:</label>
+                      <select class="select" id="selUpdaterMode" style="font-size:12px; padding:5px 8px;">
+                        <option value="safe" data-i18n="upd.modeSafe">🛡️ Sicuro (Consigliato — mantiene i tuoi moduli modificati + config/private)</option>
+                        <option value="full" data-i18n="upd.modeFull">⚡ Completo (aggiorna tutti i moduli ufficiali, mantiene config/private)</option>
+                      </select>
+                    </div>
+
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:4px; border-top:1px solid var(--border);">
+                      <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer; color:var(--text-2);">
+                        <input type="checkbox" id="chkUpdateBackupFirst" checked />
+                        <span data-i18n="upd.backupFirst">💾 Crea backup completo prima di aggiornare (Consigliato)</span>
+                      </label>
+                      <button class="btn btn-primary btn-sm" id="btnApplyUpdate" data-i18n="upd.installBtn">⬇️ Scarica & Aggiorna Ora</button>
+                    </div>
+                  </div>
+                </div>
+
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                   <button class="btn btn-primary btn-sm" id="btnAboutGithub" data-i18n="set.openGithub">🐙 Profilo GitHub</button>
                   <button class="btn btn-sm" id="btnAboutTelegram" data-i18n="set.openTelegram">📢 InfaChannel (Telegram)</button>
@@ -1177,6 +1215,7 @@
               <div class="dev-panel-title" data-i18n="ns.title">🔔 Notifiche & Suoni</div>
               <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
                 <button class="btn btn-sm" id="btnTestHubNotify" data-i18n="ns.testNotify">🔔 Testa Notifica</button>
+                <button class="btn btn-sm" id="btnTestHubToast" data-i18n="ns.testToast">⚡ Testa Toast</button>
                 <button class="btn btn-primary btn-sm" id="btnSaveNotifSound" data-i18n="set.saveAll">💾 Salva Impostazioni</button>
               </div>
             </div>
@@ -1218,6 +1257,83 @@
                   <div style="font-size:11.5px; color:var(--muted); padding:2px 2px 0;" data-i18n="ns.clickHint">
                     💡 Cliccare una notifica porta sempre in primo piano la finestra InfaHub-AHK già aperta.
                   </div>
+
+                  <!-- NOTIFICATION & TOAST DISPLAY DURATION -->
+                  <div class="ns-pos-section">
+                    <strong style="font-size:12.5px;" data-i18n="ns.durHead">⏱️ Durata Visualizzazione (Secondi)</strong>
+                    <div class="ns-dur-grid">
+                      <div class="ns-slider-row">
+                        <div class="ns-slider-head">
+                          <span data-i18n="ns.durToast">⚡ Toast (AHK & Hub)</span>
+                          <strong id="lblToastDurVal">3 s</strong>
+                        </div>
+                        <input type="range" min="1" max="15" step="0.5" value="3" class="vol-slider" id="rngToastDur" />
+                      </div>
+                      <div class="ns-slider-row">
+                        <div class="ns-slider-head">
+                          <span data-i18n="ns.durNotify">🔔 Notifiche Desktop</span>
+                          <strong id="lblNotifyDurVal">8 s</strong>
+                        </div>
+                        <input type="range" min="3" max="30" step="1" value="8" class="vol-slider" id="rngNotifyDur" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- ADVANCED NOTIFICATION & TOAST POSITIONING (DESKTOP & IN-HUB) -->
+                  <div class="ns-pos-section">
+                    <div class="ns-pos-toolbar">
+                      <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                        <strong style="font-size:12.5px;" data-i18n="ns.posHead">📐 Posizione Notifiche & Toast</strong>
+                        <span class="pill" id="lblNotifPosBadge" style="font-size:10.5px;">↘ Basso-Destra</span>
+                      </div>
+                      <button type="button" class="btn btn-ghost btn-sm" id="btnResetNotifPos" style="padding:2px 7px; font-size:11px;" data-i18n="ns.posReset">↺ Default</button>
+                    </div>
+
+                    <div class="segmented" id="notifPosTargetSwitch" style="width:100%;">
+                      <button type="button" data-postarget="desktop" class="active" style="flex:1;" data-i18n="ns.targetDesktop">🖥️ Schermo (Fuori Hub)</button>
+                      <button type="button" data-postarget="hub" style="flex:1;" data-i18n="ns.targetHub">🪟 Dentro Hub (WebUI)</button>
+                    </div>
+
+                    <div style="font-size:11.5px; color:var(--muted);" id="lblNotifPosDesc">
+                      Regola dove appaiono le notifiche desktop e i toast AHK sullo schermo di Windows.
+                    </div>
+
+                    <div class="ns-pos-layout">
+                      <div class="anchor-screen" id="notifAnchorGrid" data-i18n-title="ns.anchorTip" title="Click screen position (Top/Bottom & Left/Center/Right)">
+                        <button type="button" class="anchor-cell" data-ax="left"   data-ay="top"    title="Top-Left">↖</button>
+                        <button type="button" class="anchor-cell" data-ax="center" data-ay="top"    title="Top-Center">↑</button>
+                        <button type="button" class="anchor-cell" data-ax="right"  data-ay="top"    title="Top-Right">↗</button>
+                        <button type="button" class="anchor-cell" data-ax="left"   data-ay="bottom" title="Bottom-Left">↙</button>
+                        <button type="button" class="anchor-cell" data-ax="center" data-ay="bottom" title="Bottom-Center">↓</button>
+                        <button type="button" class="anchor-cell active" data-ax="right" data-ay="bottom" title="Bottom-Right">↘</button>
+                      </div>
+
+                      <div style="display:flex; flex-direction:column; gap:8px;">
+                        <div class="ns-slider-row" id="rowNotifMarginX">
+                          <div class="ns-slider-head">
+                            <span id="lblNotifMarginXTitle" data-i18n="ns.marginX">↔️ Margine dal bordo laterale</span>
+                            <strong id="lblNotifMarginXVal">24 px</strong>
+                          </div>
+                          <input type="range" min="8" max="300" step="2" value="24" class="vol-slider" id="rngNotifMarginX" />
+                        </div>
+
+                        <div class="ns-slider-row" id="rowNotifMarginY">
+                          <div class="ns-slider-head">
+                            <span id="lblNotifMarginYTitle" data-i18n="ns.marginYBottom">↕️ Distanza dal bordo inferiore</span>
+                            <strong id="lblNotifMarginYVal">24 px</strong>
+                          </div>
+                          <input type="range" min="8" max="400" step="2" value="24" class="vol-slider" id="rngNotifMarginY" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="ns-pos-actions">
+                      <button type="button" class="btn btn-sm" id="btnPosTestDesktopNotify" data-i18n="ns.testDesktopNotify">🔔 Testa Notifica Desktop</button>
+                      <button type="button" class="btn btn-sm" id="btnPosTestDesktopToast" data-i18n="ns.testDesktopToast">⚡ Testa Toast AHK</button>
+                      <button type="button" class="btn btn-sm" id="btnPosTestHubToast" style="display:none;" data-i18n="ns.testHubToast">💬 Testa Toast Hub</button>
+                      <button type="button" class="btn btn-ghost btn-sm" id="btnPosCopyFromDesktop" style="display:none;" data-i18n="ns.copyFromDesktop">📋 Copia da Desktop</button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1236,7 +1352,7 @@
                 <div class="ns-list-body" style="display:flex; flex-direction:column; gap:8px;">
                   <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                     <span style="font-size:12px; color:var(--text-2); min-width:95px;"><span data-i18n="focus.soundVol">🔊 Volume Suoni:</span> <strong id="lblSetSoundVol">70%</strong></span>
-                    <input type="range" min="10" max="100" value="70" class="vol-slider" id="setSoundVolRange" style="flex:1; min-width:120px;" />
+                    <input type="range" min="10" max="200" step="5" value="100" class="vol-slider" id="setSoundVolRange" style="flex:1; min-width:120px;" />
                     <label class="btn btn-sm" style="cursor:pointer; margin:0;">
                       <span data-i18n="ns.uploadAudio">📁 Carica Audio</span>
                       <input type="file" id="inpUploadSoundFile" accept=".mp3,.wav,.ogg,.m4a,audio/*" style="display:none;" />
@@ -1910,7 +2026,7 @@
       </div>
       <div class="field">
         <label><span data-i18n="focus.soundVol">🔊 Volume Suoni:</span> <strong id="fsVolLbl">70%</strong></label>
-        <input type="range" min="10" max="100" value="70" class="vol-slider" id="fsSoundVolIn" />
+        <input type="range" min="10" max="200" step="5" value="100" class="vol-slider" id="fsSoundVolIn" />
         <div class="sound-test-row">
           <button type="button" class="btn btn-sm" data-testsnd="start_focus">▶ Start</button>
           <button type="button" class="btn btn-sm" data-testsnd="pause" data-i18n="focus.sndPause">⏸ Pausa</button>
