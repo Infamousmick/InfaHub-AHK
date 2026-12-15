@@ -163,7 +163,7 @@ Suite_CheckAutoBackup() {
             return
         res := WebUi_Http("POST", "/api/backup/check-auto", "{}", 25000)
         if (res.Ok && InStr(res.Text, '"created":true'))
-            Toast(InStr(res.Text, '"driveSynced":true') ? "💾☁️ Backup automatico + sync Google Drive completati!" : "💾 Backup automatico completato!", 2600)
+            Toast(InStr(res.Text, '"driveSynced":true') ? L("💾☁️ Backup automatico + sync Cloud completati!", "💾☁️ Auto-backup + Cloud sync completed!") : L("💾 Backup automatico completato!", "💾 Auto-backup completed!"), 2600)
     }
 }
 SetTimer(Suite_CheckAutoBackup, -8000)

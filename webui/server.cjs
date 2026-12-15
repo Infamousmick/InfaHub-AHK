@@ -134,6 +134,16 @@ function dispatchHubEvent(payload) {
   return evt;
 }
 
+function srvIsIt() {
+  try {
+    const lang = String(loadAppSettings().language || 'auto').toLowerCase();
+    if (lang === 'it') return true;
+    if (lang === 'en') return false;
+    return String(Intl.DateTimeFormat().resolvedOptions().locale || '').toLowerCase().startsWith('it');
+  } catch { return false; }
+}
+function srvL(it, en) { return srvIsIt() ? it : en; }
+
 function ensureDir(dirPath) {
   if (dirPath && !fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
 }
@@ -357,7 +367,7 @@ function logFocusSessionRecord(data, timerObj, durSec, statusLabel = 'completed'
     startTime: timerObj.startedAtHHMM || nowHHMMServer(),
     endTime: nowHHMMServer(),
     durationSec: cleanDur,
-    mode: timerObj.engine === 'stopwatch' ? 'Cronometro' : (timerObj.modeName || 'Pomodoro'),
+    mode: timerObj.engine === 'stopwatch' ? srvL('Cronometro', 'Stopwatch') : (timerObj.modeName || 'Pomodoro'),
     phase: timerObj.phase || 'focus',
     status: statusLabel,
     category: timerObj.category || 'Dev',
@@ -379,7 +389,7 @@ function startBreakAfterFocus(data, prevTimer, autoRun) {
   data.activeTimer = {
     engine: 'countdown',
     phase: 'break',
-    modeName: isLongBreak ? `Pausa Lunga (${breakMin}m)` : `Pausa Breve (${breakMin}m)`,
+    modeName: isLongBreak ? srvL(`Pausa Lunga (${breakMin}m)`, `Long Break (${breakMin}m)`) : srvL(`Pausa Breve (${breakMin}m)`, `Short Break (${breakMin}m)`),
     focusPresetSec: prevTimer.focusPresetSec || prevTimer.targetSec || 1500,
     focusPresetName: prevTimer.focusPresetName || prevTimer.modeName || 'Pomodoro',
     targetSec: breakSec,
@@ -415,8 +425,8 @@ function evaluateFocusTimer(data) {
     saveFocusData(data);
 
     const focusMin = Math.max(1, Math.round(sess.durationSec / 60));
-    const breakLbl = isLongBreak ? `Pausa Lunga (${breakMin}m)` : `Riposo (${breakMin}m)`;
-    const toastMsg = `🎉 Focus completato (+${focusMin}m salvati)! ${data.autoStartBreak ? `Avviato ${breakLbl}` : `Pronto per ${breakLbl}`}`;
+    const breakLbl = isLongBreak ? srvL(`Pausa Lunga (${breakMin}m)`, `Long Break (${breakMin}m)`) : srvL(`Riposo (${breakMin}m)`, `Break (${breakMin}m)`);
+    const toastMsg = srvL(`🎉 Focus completato (+${focusMin}m salvati)! ${data.autoStartBreak ? `Avviato ${breakLbl}` : `Pronto per ${breakLbl}`}`, `🎉 Focus completed (+${focusMin}m saved)! ${data.autoStartBreak ? `Started ${breakLbl}` : `Ready for ${breakLbl}`}`);
     return { changed: true, sound: 'focus_complete', toast: toastMsg, session: sess };
   }
 
@@ -442,8 +452,8 @@ function evaluateFocusTimer(data) {
   };
   saveFocusData(data);
   const toastMsg = autoNext
-    ? `🔔 Riposo terminato! Nuovo ${nextFocusName} avviato`
-    : `🔔 Riposo terminato! Pronto per il prossimo ${nextFocusName}`;
+    ? srvL(`🔔 Riposo terminato! Nuovo ${nextFocusName} avviato`, `🔔 Break ended! Next ${nextFocusName} started`)
+    : srvL(`🔔 Riposo terminato! Pronto per il prossimo ${nextFocusName}`, `🔔 Break ended! Ready for next ${nextFocusName}`);
   return { changed: true, sound: 'break_complete', toast: toastMsg };
 }
 
@@ -475,7 +485,7 @@ function exportFocusToObsidian(mode = '') {
   const focus = getFocusState();
   const appCfg = loadAppSettings();
   const _obs = getObsidianPaths();
-  if (!_obs.root) return { ok: false, error: 'Obsidian vault not configured (check Productivity → Obsidian)' };
+  if (!_obs.root) return { ok: false, error: srvL('Vault Obsidian non configurato (controlla Produttività → Obsidian)', 'Obsidian vault not configured (check Productivity → Obsidian)') };
 
   const targetMode = mode || appCfg.obsidianFocusTarget || 'journal';
   const fmt = appCfg.obsidianFocusFormat || 'bullet';
@@ -717,9 +727,9 @@ async function resolvePlaylistMeta(rawUrl, fallbackTitle = '') {
 async function syncJellyfinPlaylists() {
   const data = loadMediaData();
   const apiKey = (data.jellyfin.apiKey || '').trim();
-  if (!apiKey) return { ok: false, error: 'Inserisci prima la tua API Key Jellyfin in ⚙️ Config.' };
+  if (!apiKey) return { ok: false, error: srvL('Inserisci prima la tua API Key Jellyfin in ⚙️ Config.', 'Enter your Jellyfin API Key in ⚙️ Config first.') };
   const jfStatus = await getJellyfinStatus(data.jellyfin);
-  if (!jfStatus.activeUrl || jfStatus.activeMode === 'offline') return { ok: false, error: 'Server Jellyfin non raggiungibile né su LAN né su Tailscale.' };
+  if (!jfStatus.activeUrl || jfStatus.activeMode === 'offline') return { ok: false, error: srvL('Server Jellyfin non raggiungibile né su LAN né su VPN.', 'Jellyfin server unreachable on both LAN and VPN.') };
 
   const hdrs = jfHeaders(apiKey);
   const base = jfStatus.activeUrl;
@@ -727,11 +737,11 @@ async function syncJellyfinPlaylists() {
 
   let serverId = '';
   if (sysRes.ok) { try { serverId = JSON.parse(sysRes.text).Id || ''; } catch {} }
-  if (!usersRes.ok) return { ok: false, error: `Autenticazione Jellyfin fallita (HTTP ${usersRes.status}). Verifica la API Key.` };
+  if (!usersRes.ok) return { ok: false, error: srvL(`Autenticazione Jellyfin fallita (HTTP ${usersRes.status}). Verifica la API Key.`, `Jellyfin authentication failed (HTTP ${usersRes.status}). Check your API Key.`) };
 
   let users = [];
   try { users = JSON.parse(usersRes.text); } catch {}
-  if (!Array.isArray(users) || users.length === 0) return { ok: false, error: 'Nessun utente trovato sul server Jellyfin.' };
+  if (!Array.isArray(users) || users.length === 0) return { ok: false, error: srvL('Nessun utente trovato sul server Jellyfin.', 'No users found on Jellyfin server.') };
 
   const playlistsParentId = extractTopParentId(data.jellyfin.playlistsLibraryUrl);
   const foundMap = new Map();
@@ -759,7 +769,7 @@ async function syncJellyfinPlaylists() {
   }
 
   const remoteItems = Array.from(foundMap.values());
-  if (remoteItems.length === 0) return { ok: false, error: `Connesso a Jellyfin (${users.length} utenti), ma 0 playlist trovate.` };
+  if (remoteItems.length === 0) return { ok: false, error: srvL(`Connesso a Jellyfin (${users.length} utenti), ma 0 playlist trovate.`, `Connected to Jellyfin (${users.length} users), but 0 playlists found.`) };
 
   let added = 0, updated = 0;
   for (const it of remoteItems) {
@@ -1014,7 +1024,7 @@ function runTailscaleToggle() {
 
 function obsidianQuickCapture(text, tags = '') {
   const paths = getObsidianPaths();
-  if (!paths.root) return { ok: false, error: 'Obsidian Vault path not configured. Set it in Productivity → Obsidian.' };
+  if (!paths.root) return { ok: false, error: srvL('Percorso Vault Obsidian non configurato. Impostalo in Produttività → Obsidian.', 'Obsidian Vault path not configured. Set it in Productivity → Obsidian.') };
   try {
     ensureDir(paths.inboxDir);
     const inboxFile = path.join(paths.inboxDir, 'Inbox.md');
@@ -1027,7 +1037,7 @@ function obsidianQuickCapture(text, tags = '') {
 
 function obsidianDailyLog(entry, category = 'Work/Study') {
   const paths = getObsidianPaths();
-  if (!paths.root) return { ok: false, error: 'Obsidian Vault path not configured.' };
+  if (!paths.root) return { ok: false, error: srvL('Percorso Vault Obsidian non configurato.', 'Obsidian Vault path not configured.') };
   try {
     ensureDir(paths.journalDir);
     const today = todayISO();
@@ -1042,7 +1052,7 @@ function obsidianDailyLog(entry, category = 'Work/Study') {
 function obsidianCreateStudyNote(topic, body = '', openInObsidian = true) {
   const paths = getObsidianPaths();
   const appCfg = loadAppSettings();
-  if (!paths.root) return { ok: false, error: 'Obsidian Vault path not configured.' };
+  if (!paths.root) return { ok: false, error: srvL('Percorso Vault Obsidian non configurato.', 'Obsidian Vault path not configured.') };
   try {
     const rawStudy = (appCfg.obsidianStudySub || '02 - Study').trim();
     const studyDir = path.isAbsolute(rawStudy) ? rawStudy : path.join(paths.root, rawStudy);
@@ -1111,7 +1121,7 @@ function obsidianGetSnippets() {
 }
 
 function exportObsidian(kind, listId) {
-  const _obs = getObsidianPaths(); if (!_obs.root) return { ok: false, error: 'Obsidian vault not configured (check Settings)' };
+  const _obs = getObsidianPaths(); if (!_obs.root) return { ok: false, error: srvL('Vault Obsidian non configurato (controlla Impostazioni)', 'Obsidian vault not configured (check Settings)') };
 
   if (!fs.existsSync(_obs.inbox)) fs.mkdirSync(_obs.inbox, { recursive: true });
   const data = loadProdData();
@@ -1183,8 +1193,8 @@ function getListeningPorts() {
 function killPidSafe(pid) {
   return new Promise((resolve) => {
     const p = parseInt(pid, 10);
-    if (!p || p <= 4) return resolve({ ok: false, error: 'PID non valido' });
-    if (p === process.pid) return resolve({ ok: false, error: 'Non puoi terminare il server di InfaHub-AHK stesso!' });
+    if (!p || p <= 4) return resolve({ ok: false, error: srvL('PID non valido', 'Invalid PID') });
+    if (p === process.pid) return resolve({ ok: false, error: srvL('Non puoi terminare il server di InfaHub-AHK stesso!', 'Cannot terminate the InfaHub-AHK server itself!') });
     execFile('taskkill.exe', ['/F', '/PID', String(p)], { timeout: 4000, windowsHide: true }, (err, stdout, stderr) => {
       if (err) return resolve({ ok: false, error: (stderr || stdout || err.message || 'Errore taskkill').trim() });
       resolve({ ok: true, pid: p });
@@ -1771,7 +1781,7 @@ function syncBackupsToDrive(cfg) {
     const destDir = (cfg.destDir || DEFAULT_BACKUP_DIR).trim();
     const remoteDir = cfg.gdriveRemote.trim();
     if (!fs.existsSync(destDir)) {
-      return resolve({ ok: false, skipped: false, error: 'Cartella locale non trovata' });
+      return resolve({ ok: false, skipped: false, error: srvL('Cartella locale non trovata', 'Local folder not found') });
     }
     execFile(
       'rclone',
@@ -1794,7 +1804,7 @@ function downloadBackupFromDrive(cfg, filename) {
   return new Promise((resolve) => {
     const destDir = (cfg.destDir || DEFAULT_BACKUP_DIR).trim();
     const remoteDir = (cfg.gdriveRemote || '').trim().replace(/\/+$/, '');
-    if (!remoteDir) return resolve({ ok: false, error: 'Remote Google Drive non configurato' });
+    if (!remoteDir) return resolve({ ok: false, error: srvL('Remote Cloud non configurato', 'Cloud remote not configured') });
     if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
     const src = `${remoteDir}/${filename}`;
     const dst = path.join(destDir, filename);
@@ -1879,7 +1889,7 @@ function runBackupNow(reason = 'manual') {
     const cfg = loadBackupConfig();
     const destDir = (cfg.destDir || DEFAULT_BACKUP_DIR).trim();
     try { if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true }); } catch (e) {
-      return resolve({ ok: false, error: `Cartella backup non accessibile: ${e.message}` });
+      return resolve({ ok: false, error: srvL(`Cartella backup non accessibile: ${e.message}`, `Backup folder not accessible: ${e.message}`) });
     }
 
     const now = new Date();
@@ -1901,14 +1911,14 @@ function runBackupNow(reason = 'manual') {
       copySuiteFiltered(SUITE_DIR, stageSuite, skipAbs, Boolean(cfg.includePrivate));
     } catch (e) {
       try { fs.rmSync(stageDir, { recursive: true, force: true }); } catch {}
-      return resolve({ ok: false, error: `Errore preparazione backup: ${e.message}` });
+      return resolve({ ok: false, error: srvL(`Errore preparazione backup: ${e.message}`, `Backup preparation error: ${e.message}`) });
     }
 
     const psCmd = `Compress-Archive -Path '${stageSuite.replace(/'/g, "''")}' -DestinationPath '${zipPath.replace(/'/g, "''")}' -Force`;
     execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCmd], { timeout: 30000, windowsHide: true }, async (err) => {
       try { fs.rmSync(stageDir, { recursive: true, force: true }); } catch {}
       if (err || !fs.existsSync(zipPath)) {
-        return resolve({ ok: false, error: 'Errore durante la creazione dello ZIP di backup.' });
+        return resolve({ ok: false, error: srvL('Errore durante la creazione dello ZIP di backup.', 'Error creating backup ZIP archive.') });
       }
 
       const keep = Math.max(1, Number(cfg.keepCount) || 10);
@@ -2223,13 +2233,13 @@ const RECOMMENDED_PS_PRESETS = [
   {
     id: 'reload-profile', name: 'reload-profile', section: 'Shell', badge: 'Shell',
     desc: 'Ricarica subito il tuo $PROFILE nella sessione PowerShell corrente senza chiuderla.',
-    descEn: 'Reload your PowerShell $PROFILE instantly in the current terminal session.',
+    descEn: 'Instantly reloads your $PROFILE in the current PowerShell session without restarting.',
     body: '. $PROFILE; Write-Host "✅ PowerShell profile reloaded!" -ForegroundColor Green'
   },
   {
     id: 'kill-port', name: 'kill-port', section: 'Dev', badge: 'Dev',
     desc: 'Termina al volo il processo che occupa una porta locale (es. kill-port 5173).',
-    descEn: 'Kill whichever local process is blocking a TCP port (e.g. kill-port 5173).',
+    descEn: 'Instantly kills the process occupying a local TCP port (e.g. kill-port 5173).',
     body: `param([Parameter(Mandatory)][int]$Port)
 $conns = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
 if (-not $conns) { Write-Host "No process listening on port $Port" -ForegroundColor Yellow; return }
@@ -2242,7 +2252,7 @@ $conns.OwningProcess | Sort-Object -Unique | ForEach-Object {
   {
     id: 'dev-ports', name: 'dev-ports', section: 'Dev', badge: 'Dev',
     desc: 'Elenca in tabella tutte le porte dev locali attive (3000, 5173, 8000, 8080, ecc.).',
-    descEn: 'List all active local development ports in a clean table.',
+    descEn: 'Lists all active local dev ports in a clean table (3000, 5173, 8000, 8080, etc.).',
     body: `Get-NetTCPConnection -State Listen | Where-Object { $_.LocalPort -in 3000,3001,4000,4173,5000,5173,5174,5500,8000,8080,8081,27017 } |
   Select-Object LocalPort, OwningProcess, @{N='Process';E={(Get-Process -Id $_.OwningProcess -EA SilentlyContinue).ProcessName}} |
   Sort-Object LocalPort -Unique | Format-Table -AutoSize`
@@ -2250,7 +2260,7 @@ $conns.OwningProcess | Sort-Object -Unique | ForEach-Object {
   {
     id: 'gpush', name: 'gpush', section: 'Git', badge: 'Git',
     desc: 'Esegue git add -A + commit + push in un solo comando (es. gpush "feat: update").',
-    descEn: 'Stage, commit, and push all changes in one command (e.g. gpush "feat: update").',
+    descEn: 'Runs git add -A + commit + push in a single command (e.g. gpush "feat: update").',
     body: `param([Parameter(Mandatory)][string]$Message)
 git add -A
 git commit -m "$Message"
@@ -2259,14 +2269,14 @@ git push`
   {
     id: 'gclean', name: 'gclean', section: 'Git', badge: 'Git',
     desc: 'Pulisce i branch locali già mergiati in main/master e fa git fetch --prune.',
-    descEn: 'Fetch with prune and delete local git branches already merged into main/master.',
+    descEn: 'Cleans up local branches already merged into main/master and runs git fetch --prune.',
     body: `git fetch --prune
 git branch --merged | Where-Object { $_ -notmatch '^\\*|main|master|develop' } | ForEach-Object { git branch -d $_.Trim() }`
   },
   {
     id: 'myip', name: 'myip', section: 'Network', badge: 'Network',
     desc: 'Mostra IP locale (LAN), IP VPN/Tailscale e IP pubblico del PC.',
-    descEn: 'Display local LAN IP, VPN/Tailscale IP, and public IP address.',
+    descEn: 'Displays your local LAN IP, VPN/Tailscale IP, and public IP address.',
     body: `$lan = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -match 'Wi-Fi|Ethernet' -and $_.IPAddress -notlike '169.*' } | Select-Object -First 1).IPAddress
 $vpn = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -match 'Tailscale|WireGuard' } | Select-Object -First 1).IPAddress
 $pub = try { (Invoke-RestMethod -Uri "https://api.ipify.org" -TimeoutSec 3) } catch { "N/A" }
@@ -2275,7 +2285,7 @@ Write-Host "🏠 LAN: $lan  |  🌐 VPN: $vpn  |  🌍 Public: $pub" -Foreground
   {
     id: 'flush-dns', name: 'flush-dns', section: 'Network', badge: 'Network',
     desc: 'Svuota la cache DNS di Windows e mostra i server DNS attivi su Wi-Fi/Ethernet.',
-    descEn: 'Flush Windows DNS cache and display active IPv4 DNS servers.',
+    descEn: 'Flushes the Windows DNS cache and lists active DNS servers on Wi-Fi/Ethernet.',
     body: `Clear-DnsClientCache
 Write-Host "🧹 DNS cache cleared!" -ForegroundColor Green
 Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object { $_.ServerAddresses } | Format-Table InterfaceAlias, ServerAddresses -AutoSize`
@@ -2283,7 +2293,7 @@ Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object { $_.ServerAddress
   {
     id: 'server-ping', name: 'server-ping', section: 'Servers', badge: 'Server',
     desc: 'Controlla da terminale più porte TCP su qualsiasi IP/host (es. server-ping 192.168.1.100 22,80,8096).',
-    descEn: 'Check multiple TCP ports on any host/IP (e.g. server-ping 192.168.1.100 22,80,8096).',
+    descEn: 'Checks multiple TCP ports on any IP/host from terminal (e.g. server-ping 192.168.1.100 22,80,8096).',
     body: `param([Parameter(Mandatory)][string]$TargetHost, [int[]]$Ports = @(22, 80, 443, 8080, 8096))
 Write-Host "📡 Checking $TargetHost..." -ForegroundColor Cyan
 foreach ($p in $Ports) {
@@ -2296,7 +2306,7 @@ foreach ($p in $Ports) {
   {
     id: 'docker-remote', name: 'docker-remote', section: 'Servers', badge: 'Docker',
     desc: 'Esegue comandi Docker su un host SSH (es. docker-remote my-server ps).',
-    descEn: 'Run Docker commands on any SSH host (e.g. docker-remote my-server logs jellyfin).',
+    descEn: 'Runs Docker commands on a remote SSH host (e.g. docker-remote my-server ps).',
     body: `param([Parameter(Mandatory)][string]$HostAlias, [Parameter(ValueFromRemainingArguments=$true)][string[]]$Args)
 $cmd = if ($Args) { "docker " + ($Args -join " ") } else { "docker ps --format 'table {{.Names}}\\t{{.Status}}\\t{{.Ports}}'" }
 ssh $HostAlias $cmd`
@@ -2304,7 +2314,7 @@ ssh $HostAlias $cmd`
   {
     id: 'scp-send', name: 'scp-send', section: 'Servers', badge: 'SSH',
     desc: 'Carica rapidamente un file su qualsiasi host SSH (es. scp-send my-server .\\file.zip).',
-    descEn: 'Upload a local file to any SSH host via SCP (e.g. scp-send my-server .\\file.zip).',
+    descEn: 'Quickly uploads a local file to any SSH host (e.g. scp-send my-server .\\file.zip).',
     body: `param([Parameter(Mandatory)][string]$HostAlias, [Parameter(Mandatory)][string]$File, [string]$Dest = "~/uploads/")
 ssh $HostAlias "mkdir -p $Dest"
 scp "$File" "$($HostAlias):$Dest"`
@@ -2312,7 +2322,7 @@ scp "$File" "$($HostAlias):$Dest"`
   {
     id: 'ssh-copy-key', name: 'ssh-copy-key', section: 'Servers', badge: 'SSH',
     desc: 'Copia la tua chiave pubblica ~/.ssh/id_ed25519.pub su un server Linux (ssh-copy-id per Windows).',
-    descEn: 'Copy your ~/.ssh/id_ed25519.pub public key to a Linux server (Windows ssh-copy-id).',
+    descEn: 'Copies your ~/.ssh/id_ed25519.pub public key to a Linux server (ssh-copy-id for Windows).',
     body: `param([Parameter(Mandatory)][string]$Target, [int]$Port = 22)
 $pub = "$HOME\\.ssh\\id_ed25519.pub"
 if (-not (Test-Path $pub)) { Write-Host "Generate a key first: ssh-keygen -t ed25519" -ForegroundColor Yellow; return }
@@ -2321,7 +2331,7 @@ Get-Content $pub | ssh -p $Port $Target "mkdir -p ~/.ssh && chmod 700 ~/.ssh && 
   {
     id: 'mkcd', name: 'mkcd', section: 'Shell', badge: 'Shell',
     desc: 'Crea una directory e ci entra immediatamente (es. mkcd nuovo-progetto).',
-    descEn: 'Create a directory and immediately cd into it (e.g. mkcd new-project).',
+    descEn: 'Creates a directory and immediately cd into it (e.g. mkcd new-project).',
     body: `param([Parameter(Mandatory)][string]$Path)
 New-Item -ItemType Directory -Path $Path -Force | Out-Null
 Set-Location $Path`
@@ -2329,14 +2339,14 @@ Set-Location $Path`
   {
     id: 'touch', name: 'touch', section: 'Shell', badge: 'Shell',
     desc: 'Crea un file vuoto o aggiorna la data di modifica come su Linux (es. touch .env).',
-    descEn: 'Create an empty file or update its timestamp like Unix touch (e.g. touch .env).',
+    descEn: 'Creates an empty file or updates its timestamp like Linux touch (e.g. touch .env).',
     body: `param([Parameter(Mandatory)][string]$File)
 if (Test-Path $File) { (Get-Item $File).LastWriteTime = Get-Date } else { New-Item -ItemType File -Path $File | Out-Null }`
   },
   {
     id: 'extract', name: 'extract', section: 'Utilities', badge: 'Utils',
     desc: 'Estrae rapidamente archivi .zip in una sottocartella pulita (es. extract archivio.zip).',
-    descEn: 'Quickly extract .zip archives into a clean subfolder (e.g. extract archive.zip).',
+    descEn: 'Quickly extracts a .zip archive into a clean subfolder (e.g. extract archive.zip).',
     body: `param([Parameter(Mandatory)][string]$Archive)
 $dest = [System.IO.Path]::GetFileNameWithoutExtension($Archive)
 Expand-Archive -Path $Archive -DestinationPath $dest -Force
@@ -2345,7 +2355,7 @@ Write-Host "📦 Extracted to .\\$dest" -ForegroundColor Green`
   {
     id: 'http-serve', name: 'http-serve', section: 'Dev', badge: 'Dev',
     desc: 'Avvia un server HTTP statico istantaneo nella cartella corrente (Python o npx serve).',
-    descEn: 'Start an instant static HTTP server in the current directory (Python or npx).',
+    descEn: 'Starts an instant static HTTP server in the current folder (Python or npx serve).',
     body: `param([int]$Port = 8080)
 if (Get-Command python -EA SilentlyContinue) { python -m http.server $Port }
 elseif (Get-Command npx -EA SilentlyContinue) { npx --yes serve -l $Port }
@@ -2354,7 +2364,7 @@ else { Write-Host "Install Python or Node.js to use http-serve" -ForegroundColor
   {
     id: 'sysinfo', name: 'sysinfo', section: 'Utilities', badge: 'System',
     desc: 'Mostra un riepilogo rapido di OS, Uptime, RAM libera e spazio disco C:.',
-    descEn: 'Show a quick summary of OS, uptime, free RAM, and C: drive free space.',
+    descEn: 'Prints a quick summary of OS, Uptime, free RAM, and C: drive space.',
     body: `$os = Get-CimInstance Win32_OperatingSystem
 $up = (Get-Date) - $os.LastBootUpTime
 $disk = Get-PSDrive C
@@ -2664,19 +2674,19 @@ async function getPcHealthSnapshot(forceXml = false) {
   ]);
 
   const b = telemetry.battery || { present: false };
-  let statusText = 'Senza batteria / Desktop';
+  let statusText = srvL('Senza batteria / Desktop', 'No battery / Desktop');
   let statusKind = 'neutral';
   if (b.present) {
     if (b.charging) {
-      statusText = b.chargeRateMw > 0 ? `⚡ In carica (+${(b.chargeRateMw / 1000).toFixed(1)} W)` : '⚡ In carica';
+      statusText = b.chargeRateMw > 0 ? srvL(`⚡ In carica (+${(b.chargeRateMw / 1000).toFixed(1)} W)`, `⚡ Charging (+${(b.chargeRateMw / 1000).toFixed(1)} W)`) : srvL('⚡ In carica', '⚡ Charging');
       statusKind = 'charging';
     } else if (b.powerOnline) {
       statusText = (b.percent >= 78 && b.percent <= 85)
-        ? '🛡️ Collegato (Protezione ~80%)'
-        : (b.percent >= 99 ? '✅ Carica completa (AC)' : '🔌 Collegato (Non in carica)');
+        ? srvL('🛡️ Collegato (Protezione ~80%)', '🛡️ Plugged in (~80% Protection)')
+        : (b.percent >= 99 ? srvL('✅ Carica completa (AC)', '✅ Fully charged (AC)') : srvL('🔌 Collegato (Non in carica)', '🔌 Plugged in (Not charging)'));
       statusKind = 'ac';
     } else {
-      statusText = b.dischargeRateMw > 0 ? `🔋 A batteria (-${(b.dischargeRateMw / 1000).toFixed(1)} W)` : '🔋 A batteria';
+      statusText = b.dischargeRateMw > 0 ? srvL(`🔋 A batteria (-${(b.dischargeRateMw / 1000).toFixed(1)} W)`, `🔋 On battery (-${(b.dischargeRateMw / 1000).toFixed(1)} W)`) : srvL('🔋 A batteria', '🔋 On battery');
       statusKind = b.percent <= 20 ? 'low' : 'battery';
     }
   }
@@ -2724,7 +2734,7 @@ async function getPcHealthSnapshot(forceXml = false) {
 function generatePcReport(type, openAfter = true) {
   return new Promise(async (resolve) => {
     if (!['battery', 'sleepstudy', 'energy'].includes(type)) {
-      return resolve({ ok: false, error: 'Tipo report non valido' });
+      return resolve({ ok: false, error: srvL('Tipo report non valido', 'Invalid report type') });
     }
     const outFile = PC_REPORT_PATHS[type];
     try { if (!fs.existsSync(USER_DESKTOP_DIR)) fs.mkdirSync(USER_DESKTOP_DIR, { recursive: true }); } catch {}
@@ -2764,7 +2774,7 @@ function generatePcReport(type, openAfter = true) {
       }
 
       if (!generated) {
-        return resolve({ ok: false, error: 'Report annullato o permessi Amministratore non concessi (UAC).' });
+        return resolve({ ok: false, error: srvL('Report annullato o permessi Amministratore non concessi (UAC).', 'Report cancelled or Administrator privileges denied (UAC).') });
       }
       const cfg = loadPcHealthConfig();
       if (type === 'sleepstudy') cfg.lastSleepStudyAt = new Date().toISOString();
@@ -2852,10 +2862,10 @@ foreach ($dir in $targets) {
   if (r.ok && r.stdout) {
     try {
       const j = JSON.parse(r.stdout);
-      return { ok: true, deleted: j.deleted || 0, freedMb: j.freedMb || 0, message: `🧹 Temp cleaned: ${j.deleted || 0} items removed (~${j.freedMb || 0} MB freed)` };
+      return { ok: true, deleted: j.deleted || 0, freedMb: j.freedMb || 0, message: srvL(`🧹 Temp pulita: ${j.deleted || 0} elementi rimossi (~${j.freedMb || 0} MB liberati)`, `🧹 Temp cleaned: ${j.deleted || 0} items removed (~${j.freedMb || 0} MB freed)`) };
     } catch {}
   }
-  return { ok: true, deleted: 0, freedMb: 0, message: '🧹 Temp cleanup completed' };
+  return { ok: true, deleted: 0, freedMb: 0, message: srvL('🧹 Pulizia Temp completata', '🧹 Temp cleanup completed') };
 }
 
 async function runPcQuickTool(tool) {
@@ -2871,19 +2881,19 @@ $w3 = (powercfg /devicequery wake_armed 2>&1) -join "\`n"
   }
   if (tool === 'flushdns') {
     const r = await runPsEncoded('ipconfig /flushdns', 5000);
-    return { ok: true, message: '🧹 DNS Cache flushed!', output: r.stdout };
+    return { ok: true, message: srvL('🧹 Cache DNS svuotata!', '🧹 DNS Cache flushed!'), output: r.stdout };
   }
   if (tool === 'clean_temp') {
     return cleanTempFilesSafe();
   }
   if (tool === 'empty_recycle') {
     await runPsEncoded('Clear-RecycleBin -Force -ErrorAction SilentlyContinue', 8000);
-    return { ok: true, message: '🗑️ Recycle Bin emptied!' };
+    return { ok: true, message: srvL('🗑️ Cestino svuotato!', '🗑️ Recycle Bin emptied!') };
   }
   if (tool === 'run_sfc_dism') {
     const psCmd = `Start-Process wt -Verb RunAs -ArgumentList 'cmd','/k','echo === DISM CheckHealth === && DISM /Online /Cleanup-Image /CheckHealth && echo. && echo === SFC System File Checker === && sfc /scannow'`;
     await runPsEncoded(psCmd, 5000);
-    return { ok: true, message: '🛠️ DISM + SFC launched in elevated terminal (accept UAC)' };
+    return { ok: true, message: srvL('🛠️ DISM + SFC avviato in terminale amministratore (accetta UAC)', '🛠️ DISM + SFC launched in elevated terminal (accept UAC)') };
   }
 
   const externalMap = {
@@ -2894,7 +2904,7 @@ $w3 = (powercfg /devicequery wake_armed 2>&1) -join "\`n"
   if (externalMap[tool]) {
     const c = spawn('cmd.exe', ['/c', 'start', '', externalMap[tool]], { detached: true, stdio: 'ignore', windowsHide: true });
     c.unref();
-    return { ok: true, message: '⚙️ Windows Settings opened!' };
+    return { ok: true, message: srvL('⚙️ Impostazioni Windows aperte!', '⚙️ Windows Settings opened!') };
   }
 
   const exeMap = {
@@ -3387,17 +3397,17 @@ function isInsideSuiteDir(targetPath) {
 }
 
 function oneGuiEditDescription(filePath, lineNum, newDesc) {
-  if (!isInsideSuiteDir(filePath) || !fs.existsSync(filePath)) return { ok: false, error: 'File .ahk non valido' };
+  if (!isInsideSuiteDir(filePath) || !fs.existsSync(filePath)) return { ok: false, error: srvL('File .ahk non valido', 'Invalid .ahk file') };
   const { text: raw } = readTextAutoEncoding(filePath);
   const lines = raw.split(/\r?\n/);
   const idx = Number(lineNum) - 1;
-  if (idx < 0 || idx >= lines.length) return { ok: false, error: 'Numero riga non valido' };
+  if (idx < 0 || idx >= lines.length) return { ok: false, error: srvL('Numero riga non valido', 'Invalid line number') };
 
   const oldLine = lines[idx];
   let searchStart = oldLine.indexOf('::') + 2;
   const hsm = oldLine.match(/^\s*:[^:]*:[^:]+::/);
   if (hsm) searchStart = hsm[0].length;
-  if (searchStart < 2) return { ok: false, error: 'Riga hotkey non riconosciuta' };
+  if (searchStart < 2) return { ok: false, error: srvL('Riga hotkey non riconosciuta', 'Unrecognized hotkey line') };
 
   const tail = oldLine.slice(searchStart);
   const cm = tail.match(/\s+;.*$/);
@@ -3415,26 +3425,26 @@ function oneGuiEditDescription(filePath, lineNum, newDesc) {
 }
 
 function oneGuiRebindLine(filePath, lineNum, newCombo, isHotstring) {
-  if (!isInsideSuiteDir(filePath) || !fs.existsSync(filePath)) return { ok: false, error: 'File .ahk non valido' };
+  if (!isInsideSuiteDir(filePath) || !fs.existsSync(filePath)) return { ok: false, error: srvL('File .ahk non valido', 'Invalid .ahk file') };
   const val = String(newCombo || '').trim();
-  if (!val) return { ok: false, error: 'Scorciatoia vuota' };
+  if (!val) return { ok: false, error: srvL('Scorciatoia vuota', 'Empty shortcut') };
 
   const { text: raw } = readTextAutoEncoding(filePath);
   const lines = raw.split(/\r?\n/);
   const idx = Number(lineNum) - 1;
-  if (idx < 0 || idx >= lines.length) return { ok: false, error: 'Numero riga non valido' };
+  if (idx < 0 || idx >= lines.length) return { ok: false, error: srvL('Numero riga non valido', 'Invalid line number') };
   const oldLine = lines[idx];
 
   if (isHotstring) {
     if (val.includes(':')) return { ok: false, error: "Il trigger di una hotstring non può contenere ':'" };
     const m = oldLine.match(/^(\s*:[*?!0-9a-zA-Z]*:)([^:]+)(::.*)$/);
-    if (!m) return { ok: false, error: 'Riga hotstring non riconosciuta' };
+    if (!m) return { ok: false, error: srvL('Riga hotstring non riconosciuta', 'Unrecognized hotstring line') };
     lines[idx] = `${m[1]}${val}${m[3]}`;
   } else {
     const newRaw = oneGuiHumanToAhkRaw(val);
-    if (!newRaw) return { ok: false, error: `Combinazione non riconosciuta: ${val}` };
+    if (!newRaw) return { ok: false, error: srvL(`Combinazione non riconosciuta: ${val}`, `Unrecognized key combo: ${val}`) };
     const m = oldLine.match(/^(\s*)([^;\s"':()=\[\]{},.]+?(?:\s*&\s*[^;\s"':()=\[\]{},.]+)?)(::.*)$/);
-    if (!m) return { ok: false, error: 'Riga hotkey non riconosciuta' };
+    if (!m) return { ok: false, error: srvL('Riga hotkey non riconosciuta', 'Unrecognized hotkey line') };
     lines[idx] = `${m[1]}${newRaw}${m[3]}`;
   }
 
@@ -3444,11 +3454,11 @@ function oneGuiRebindLine(filePath, lineNum, newCombo, isHotstring) {
 }
 
 function oneGuiDisableLine(filePath, lineNum) {
-  if (!isInsideSuiteDir(filePath) || !fs.existsSync(filePath)) return { ok: false, error: 'File .ahk non valido' };
+  if (!isInsideSuiteDir(filePath) || !fs.existsSync(filePath)) return { ok: false, error: srvL('File .ahk non valido', 'Invalid .ahk file') };
   const { text: raw } = readTextAutoEncoding(filePath);
   const lines = raw.split(/\r?\n/);
   const idx = Number(lineNum) - 1;
-  if (idx < 0 || idx >= lines.length) return { ok: false, error: 'Numero riga non valido' };
+  if (idx < 0 || idx >= lines.length) return { ok: false, error: srvL('Numero riga non valido', 'Invalid line number') };
   if (!lines[idx].trimStart().startsWith(';;;')) {
     lines[idx] = `;;; ${lines[idx]}`;
     fs.writeFileSync(filePath, lines.join('\r\n'), 'utf8');
@@ -3516,7 +3526,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (method === 'DELETE' && pathname.startsWith('/api/lists/')) {
       const id = pathname.slice('/api/lists/'.length), data = loadProdData();
-      if (data.lists.length <= 1) return sendJson(res, 400, { ok: false, error: 'Serve almeno una lista' });
+      if (data.lists.length <= 1) return sendJson(res, 400, { ok: false, error: srvL('Serve almeno una lista', 'At least one list is required') });
       data.lists = data.lists.filter(l => l.id !== id); data.tasks = data.tasks.filter(t => t.listId !== id);
       saveProdData(data); return sendJson(res, 200, { ok: true, data });
     }
@@ -3532,7 +3542,7 @@ const server = http.createServer(async (req, res) => {
         tags: Array.isArray(b.tags) ? b.tags.filter(Boolean) : [], url: String(b.url || '').trim(),
         subtasks: Array.isArray(b.subtasks) ? b.subtasks : [], order: Date.now(), createdAt: todayISO(), completedAt: null
       };
-      if (!task.title) return sendJson(res, 400, { ok: false, error: 'Titolo richiesto' });
+      if (!task.title) return sendJson(res, 400, { ok: false, error: srvL('Titolo richiesto', 'Title is required') });
       data.tasks.unshift(task); saveProdData(data); return sendJson(res, 200, { ok: true, task, data });
     }
     if (method === 'PUT' && pathname.startsWith('/api/tasks/')) {
@@ -3561,7 +3571,7 @@ const server = http.createServer(async (req, res) => {
     if (method === 'POST' && pathname === '/api/watchlist') {
       const b = await readJsonBody(req), data = loadProdData();
       const item = { id: uid(), title: String(b.title || '').trim(), url: String(b.url || '').trim(), category: String(b.category || 'Studio'), priority: ['high', 'medium', 'low'].includes(b.priority) ? b.priority : 'medium', dueDate: String(b.dueDate || ''), notes: String(b.notes || ''), done: Boolean(b.done), createdAt: todayISO() };
-      if (!item.title) return sendJson(res, 400, { ok: false, error: 'Titolo richiesto' });
+      if (!item.title) return sendJson(res, 400, { ok: false, error: srvL('Titolo richiesto', 'Title is required') });
       data.watchlist.unshift(item); saveProdData(data); return sendJson(res, 200, { ok: true, item, data });
     }
     if (method === 'PUT' && pathname.startsWith('/api/watchlist/')) {
@@ -3603,7 +3613,7 @@ const server = http.createServer(async (req, res) => {
       const engine = b.engine === 'stopwatch' ? 'stopwatch' : 'countdown';
       const phase = b.phase === 'break' ? 'break' : 'focus';
       const targetSec = Math.max(10, Number(b.targetSec) || (t && t.targetSec) || 1500);
-      const modeName = String(b.modeName || (t && t.modeName) || (phase === 'break' ? 'Riposo' : 'Pomodoro'));
+      const modeName = String(b.modeName || (t && t.modeName) || (phase === 'break' ? srvL('Riposo', 'Break') : 'Pomodoro'));
       const focusPresetSec = phase === 'focus' ? targetSec : (Number(b.focusPresetSec) || (t && t.focusPresetSec) || 1500);
       const focusPresetName = phase === 'focus' ? modeName : (String(b.focusPresetName || (t && t.focusPresetName) || 'Pomodoro'));
 
@@ -3690,7 +3700,7 @@ const server = http.createServer(async (req, res) => {
           note: ''
         };
         saveFocusData(data);
-        return sendJson(res, 200, { ok: true, skipped: 'break', sound: 'skip', toast: '⏭️ Riposo saltato! Pronto per un nuovo Focus', data: buildFocusPayload(data) });
+        return sendJson(res, 200, { ok: true, skipped: 'break', sound: 'skip', toast: srvL('⏭️ Riposo saltato! Pronto per un nuovo Focus', '⏭️ Break skipped! Ready for next Focus'), data: buildFocusPayload(data) });
       }
 
       // Skip dalla fase Focus -> opzionalmente salva se >= 10s, poi passa al riposo!
@@ -3708,15 +3718,15 @@ const server = http.createServer(async (req, res) => {
       const { breakMin } = startBreakAfterFocus(data, t, data.autoStartBreak);
       saveFocusData(data);
       const msg = loggedSess
-        ? `⏭️ Salvati ${Math.max(1, Math.round(elapsed / 60))}m e avviato riposo (${breakMin}m)`
-        : `⏭️ Passato al riposo (${breakMin}m)`;
+        ? srvL(`⏭️ Salvati ${Math.max(1, Math.round(elapsed / 60))}m e avviato riposo (${breakMin}m)`, `⏭️ Saved ${Math.max(1, Math.round(elapsed / 60))}m & started break (${breakMin}m)`)
+        : srvL(`⏭️ Passato al riposo (${breakMin}m)`, `⏭️ Switched to break (${breakMin}m)`);
       return sendJson(res, 200, { ok: true, skipped: 'focus', savedSession: loggedSess, sound: 'skip', toast: msg, data: buildFocusPayload(data) });
     }
     if (method === 'POST' && pathname === '/api/focus/timer/finish') {
       const b = await readJsonBody(req);
       const data = getFocusState();
       const t = data.activeTimer;
-      if (!t) return sendJson(res, 200, { ok: false, error: 'Nessun timer attivo', data: buildFocusPayload(data) });
+      if (!t) return sendJson(res, 200, { ok: false, error: srvL('Nessun timer attivo', 'No active timer'), data: buildFocusPayload(data) });
 
       const elapsed = computeActiveElapsedSec(t);
       if (t.phase === 'break') {
@@ -3725,11 +3735,11 @@ const server = http.createServer(async (req, res) => {
         const nextFocusName = t.focusPresetName || 'Pomodoro';
         data.activeTimer = { ...t, phase: 'focus', modeName: nextFocusName, targetSec: nextFocusSec, running: false, accumulatedSec: 0, segmentStartedAt: 0, startedAtHHMM: '' };
         saveFocusData(data);
-        return sendJson(res, 200, { ok: true, saved: false, sound: 'skip', toast: '☕ Riposo concluso', data: buildFocusPayload(data) });
+        return sendJson(res, 200, { ok: true, saved: false, sound: 'skip', toast: srvL('☕ Riposo concluso', '☕ Break finished'), data: buildFocusPayload(data) });
       }
 
       if (elapsed < 10) {
-        return sendJson(res, 200, { ok: false, tooShort: true, error: 'Sessione troppo breve (< 10s), non salvata', data: buildFocusPayload(data) });
+        return sendJson(res, 200, { ok: false, tooShort: true, error: srvL('Sessione troppo breve (< 10s), non salvata', 'Session too short (< 10s), not saved'), data: buildFocusPayload(data) });
       }
       if (b.category !== undefined) t.category = String(b.category);
       if (b.taskId !== undefined) t.taskId = String(b.taskId);
@@ -3753,7 +3763,7 @@ const server = http.createServer(async (req, res) => {
       }
       saveFocusData(data);
       const mins = Math.max(1, Math.round(elapsed / 60));
-      return sendJson(res, 200, { ok: true, saved: true, session: sess, sound: 'save', toast: `✅ Sessione salvata nel log (${mins}m)!`, data: buildFocusPayload(data) });
+      return sendJson(res, 200, { ok: true, saved: true, session: sess, sound: 'save', toast: srvL(`✅ Sessione salvata nel log (${mins}m)!`, `✅ Session saved to log (${mins}m)!`), data: buildFocusPayload(data) });
     }
     if (method === 'POST' && pathname === '/api/focus/timer/reset') {
       const data = getFocusState();
@@ -3819,7 +3829,7 @@ const server = http.createServer(async (req, res) => {
       if (b.target === 'music') relPath = data.jellyfin.musicLibraryUrl || '/web/index.html';
       else if (b.target === 'playlists') relPath = data.jellyfin.playlistsLibraryUrl || '/web/index.html';
       const finalUrl = rewriteJellyfinUrl(relPath, jfStatus.activeUrl);
-      if (!finalUrl) return sendJson(res, 400, { ok: false, error: 'Configura prima un indirizzo Jellyfin' });
+      if (!finalUrl) return sendJson(res, 400, { ok: false, error: srvL('Configura prima un indirizzo Media Server', 'Configure a Media Server URL first') });
       openExternalTarget(finalUrl, b.openMode || data.jellyfin.openMode || 'app-window', ['--force-renderer-accessibility']);
       return sendJson(res, 200, { ok: true, url: finalUrl, activeMode: jfStatus.activeMode });
     }
@@ -3833,7 +3843,7 @@ const server = http.createServer(async (req, res) => {
       let urlVal = String(b.url || '').trim();
       if (plat === 'Jellyfin') urlVal = normalizeJellyfinStoredUrl(urlVal);
       const item = { id: uid(), platform: plat, name: String(b.name || '').trim(), category: String(b.category || 'Coding').trim() || 'Generale', mode: String(b.mode || 'app').toLowerCase(), url: urlVal, icon: String(b.icon || '🎵').trim() || '🎵', favorite: Boolean(b.favorite), plays: 0, notes: String(b.notes || '') };
-      if (!item.name || !item.url) return sendJson(res, 400, { ok: false, error: 'Nome e URL richiesti' });
+      if (!item.name || !item.url) return sendJson(res, 400, { ok: false, error: srvL('Nome e URL richiesti', 'Name and URL are required') });
       data.playlists.push(item); saveMediaData(data); return sendJson(res, 200, { ok: true, item, playlists: data.playlists });
     }
     if (method === 'PUT' && pathname.startsWith('/api/playlists/')) {
@@ -4164,7 +4174,7 @@ const server = http.createServer(async (req, res) => {
     if (method === 'POST' && pathname === '/api/backup/download') {
       const b = await readJsonBody(req);
       const fn = String(b.filename || '');
-      if (!/^[A-Za-z0-9._ -]+\.zip$/i.test(fn) || fn.includes('..')) return sendJson(res, 400, { ok: false, error: 'Nome file non valido' });
+      if (!/^[A-Za-z0-9._ -]+\.zip$/i.test(fn) || fn.includes('..')) return sendJson(res, 400, { ok: false, error: srvL('Nome file non valido', 'Invalid filename') });
       const cfg = loadBackupConfig();
       const dl = await downloadBackupFromDrive(cfg, fn);
       const { merged, driveReachable } = await listMergedBackups(cfg);
@@ -4186,7 +4196,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (method === 'DELETE' && pathname.startsWith('/api/backup/')) {
       const fn = decodeURIComponent(pathname.slice('/api/backup/'.length));
-      if (!/^[A-Za-z0-9._ -]+\.zip$/i.test(fn) || fn.includes('..')) return sendJson(res, 400, { ok: false, error: 'Nome file non valido' });
+      if (!/^[A-Za-z0-9._ -]+\.zip$/i.test(fn) || fn.includes('..')) return sendJson(res, 400, { ok: false, error: srvL('Nome file non valido', 'Invalid filename') });
       const scope = parsedUrl.searchParams.get('scope') || 'both';
       const cfg = loadBackupConfig();
       if (scope === 'both' || scope === 'local') {
@@ -4237,8 +4247,8 @@ const server = http.createServer(async (req, res) => {
       const chosen = info.editions.find(e => e.id === b.edition) || info.editions[0];
       const fnName = String(b.name || '').trim();
       const fnBody = String(b.body || '').trim();
-      if (!fnName || !/^[A-Za-z0-9_.\-]+$/.test(fnName)) return sendJson(res, 400, { ok: false, error: 'Nome funzione non valido (usa solo lettere, numeri, - o _)' });
-      if (!fnBody) return sendJson(res, 400, { ok: false, error: 'Il corpo dello script è obbligatorio' });
+      if (!fnName || !/^[A-Za-z0-9_.\-]+$/.test(fnName)) return sendJson(res, 400, { ok: false, error: srvL('Nome funzione non valido (usa solo lettere, numeri, - o _)', 'Invalid function name (use only letters, numbers, - or _)') });
+      if (!fnBody) return sendJson(res, 400, { ok: false, error: srvL('Il corpo dello script è obbligatorio', 'Function body is required') });
       const curRaw = fs.existsSync(chosen.path) ? fs.readFileSync(chosen.path, 'utf8') : '';
       const updated = upsertPsFunction(curRaw, { originalName: b.originalName || '', name: fnName, section: b.section || 'Generale', body: fnBody });
       writeFileWithBackup(chosen.path, updated);
@@ -4249,7 +4259,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readJsonBody(req);
       const info = await detectPowerShellProfiles();
       const chosen = info.editions.find(e => e.id === b.edition) || info.editions[0];
-      if (!fs.existsSync(chosen.path)) return sendJson(res, 404, { ok: false, error: 'File profilo non trovato' });
+      if (!fs.existsSync(chosen.path)) return sendJson(res, 404, { ok: false, error: srvL('File profilo non trovato', 'Profile file not found') });
       const curRaw = fs.readFileSync(chosen.path, 'utf8');
       const updated = deletePsFunction(curRaw, b.name);
       writeFileWithBackup(chosen.path, updated);
@@ -4272,7 +4282,7 @@ const server = http.createServer(async (req, res) => {
       const info = await detectPowerShellProfiles();
       const chosen = info.editions.find(e => e.id === b.edition) || info.editions[0];
       const cmdStr = String(b.command || '').trim();
-      if (!cmdStr) return sendJson(res, 400, { ok: false, error: 'Comando vuoto' });
+      if (!cmdStr) return sendJson(res, 400, { ok: false, error: srvL('Comando vuoto', 'Empty command') });
       const psExe = chosen ? chosen.exe : 'pwsh.exe';
       try {
         const c = spawn('wt.exe', [psExe, '-NoExit', '-Command', cmdStr], { detached: true, stdio: 'ignore' });
@@ -4294,7 +4304,7 @@ const server = http.createServer(async (req, res) => {
         const chosen = info.editions.find(e => e.id === b.edition) || info.editions[0];
         targetPath = chosen ? chosen.path : '';
       }
-      if (!targetPath) return sendJson(res, 400, { ok: false, error: 'Percorso non trovato' });
+      if (!targetPath) return sendJson(res, 400, { ok: false, error: srvL('Percorso non trovato', 'Path not found') });
       if (!fs.existsSync(targetPath)) writeFileWithBackup(targetPath, '');
       const editor = b.editor === 'code' ? 'code' : 'notepad.exe';
       const c = spawn('cmd.exe', ['/c', 'start', '', editor, targetPath], { detached: true, stdio: 'ignore', windowsHide: true });
@@ -4318,7 +4328,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readJsonBody(req);
       const alias = String(b.host || '').trim();
       const hostName = String(b.hostName || '').trim();
-      if (!alias || !hostName) return sendJson(res, 400, { ok: false, error: 'Alias Host e HostName/IP richiesti' });
+      if (!alias || !hostName) return sendJson(res, 400, { ok: false, error: srvL('Alias Host e HostName/IP richiesti', 'Host Alias and HostName/IP are required') });
       const curRaw = fs.existsSync(SSH_CONFIG_PATH) ? fs.readFileSync(SSH_CONFIG_PATH, 'utf8') : '';
       const hosts = parseSshConfig(curRaw);
       const orig = String(b.originalHost || alias).trim().toLowerCase();
@@ -4370,7 +4380,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readJsonBody(req);
       const t = String(b.type || 'battery');
       const fp = PC_REPORT_PATHS[t];
-      if (!fp || !fs.existsSync(fp)) return sendJson(res, 404, { ok: false, error: 'Report non ancora presente sul Desktop. Generane uno prima!' });
+      if (!fp || !fs.existsSync(fp)) return sendJson(res, 404, { ok: false, error: srvL('Report non ancora presente sul Desktop. Generane uno prima!', 'Report not found on Desktop yet. Generate one first!') });
       openExternalTarget(fp, 'browser');
       return sendJson(res, 200, { ok: true, path: fp });
     }
@@ -4413,10 +4423,10 @@ const server = http.createServer(async (req, res) => {
     if (method === 'POST' && pathname === '/api/pc/powerplan') {
       const b = await readJsonBody(req);
       const guid = String(b.guid || '').trim();
-      if (!/^[0-9a-fA-F-]{36}$/.test(guid)) return sendJson(res, 400, { ok: false, error: 'GUID piano energetico non valido' });
+      if (!/^[0-9a-fA-F-]{36}$/.test(guid)) return sendJson(res, 400, { ok: false, error: srvL('GUID piano energetico non valido', 'Invalid power plan GUID') });
       return new Promise((resolve) => {
         execFile('powercfg.exe', ['/setactive', guid], { timeout: 5000, windowsHide: true }, async (err) => {
-          if (err) return resolve(sendJson(res, 200, { ok: false, error: 'Impossibile cambiare piano energetico' }));
+          if (err) return resolve(sendJson(res, 200, { ok: false, error: srvL('Impossibile cambiare piano energetico', 'Could not switch power plan') }));
           const snap = await getPcHealthSnapshot(false);
           resolve(sendJson(res, 200, { ok: true, snapshot: snap }));
         });

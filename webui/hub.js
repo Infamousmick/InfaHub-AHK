@@ -5,6 +5,7 @@
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
   const T = (k, fb) => (window.HubI18n ? window.HubI18n.t(k, fb) : (fb || k));
   const isIt = () => (window.HubI18n ? window.HubI18n.isIt() : true);
+  const L = (it, en) => (isIt() ? it : en);
 
   function esc(str) {
     return String(str ?? '')
@@ -442,8 +443,8 @@
             <span class="nav-badge">${cnt}</span>
           </button>
           <div class="list-item-actions">
-            <button class="btn btn-ghost btn-sm" style="padding:1px 5px;" data-edit-list="${l.id}" title="Modifica">✏️</button>
-            <button class="btn btn-ghost btn-sm" style="padding:1px 5px;" data-del-list="${l.id}" title="Elimina">🗑️</button>
+            <button class="btn btn-ghost btn-sm" style="padding:1px 5px;" data-edit-list="${l.id}" title="${L('Modifica', 'Edit')}">✏️</button>
+            <button class="btn btn-ghost btn-sm" style="padding:1px 5px;" data-del-list="${l.id}" title="${L('Elimina', 'Delete')}">🗑️</button>
           </div>
         </div>
       `;
@@ -462,15 +463,15 @@
     $$('[data-del-list]').forEach(btn => btn.addEventListener('click', async (e) => {
       e.stopPropagation();
       const l = getListById(btn.dataset.delList);
-      if (p.data.lists.length <= 1) return toast('⚠️ Devi mantenere almeno una lista');
-      if (!confirm(`Eliminare la lista "${l.name}" e tutti i suoi task?`)) return;
+      if (p.data.lists.length <= 1) return toast(L('⚠️ Devi mantenere almeno una lista', '⚠️ You must keep at least one list'));
+      if (!confirm(L(`Eliminare la lista "${l.name}" e tutti i suoi task?`, `Delete list "${l.name}" and all its tasks?`))) return;
       const res = await api(`/api/lists/${l.id}`, { method: 'DELETE' });
       if (res.ok) {
         p.data = res.data;
         if (p.activeNav === `list:${l.id}`) p.activeNav = 'all';
         renderProdAll();
         updateTopTabBadges();
-        toast(`🗑️ Lista "${l.name}" eliminata`);
+        toast(L(`🗑️ Lista "${l.name}" eliminata`, `🗑️ List "${l.name}" deleted`));
       }
     }));
   }
@@ -502,21 +503,29 @@
     $$('#layoutSwitch button').forEach(b => b.classList.toggle('active', b.dataset.layout === p.layout));
 
     if (isWatch) {
-      const cats = ['Tutte', 'Studio', 'Video', 'Ricerca', 'Corso', 'Articolo', 'Altro'];
+      const cats = [
+        { v: 'Tutte', l: L('Tutte', 'All') },
+        { v: 'Studio', l: L('Studio', 'Study') },
+        { v: 'Video', l: 'Video' },
+        { v: 'Ricerca', l: L('Ricerca', 'Research') },
+        { v: 'Corso', l: L('Corso', 'Course') },
+        { v: 'Articolo', l: L('Articolo', 'Article') },
+        { v: 'Altro', l: L('Altro', 'Other') }
+      ];
       $('#quickBar').innerHTML = `
-        <input type="text" class="input title-in" id="qbWatchTitle" autocomplete="off" placeholder="Aggiungi titolo video o argomento di ricerca..." />
-        <input type="text" class="input" id="qbWatchUrl" autocomplete="off" style="width:210px;" placeholder="URL opzionale (https://...)" />
+        <input type="text" class="input title-in" id="qbWatchTitle" autocomplete="off" placeholder="${L('Aggiungi titolo video o argomento di ricerca...', 'Add video title or research topic...')}" />
+        <input type="text" class="input" id="qbWatchUrl" autocomplete="off" style="width:210px;" placeholder="${L('URL opzionale (https://...)', 'Optional URL (https://...)')}" />
         <select class="select" id="qbWatchCat" style="width:118px;">
-          ${cats.slice(1).map(c => `<option value="${c}">${c}</option>`).join('')}
+          ${cats.slice(1).map(c => `<option value="${c.v}">${c.l}</option>`).join('')}
         </select>
-        <select class="select" id="qbWatchPri" style="width:104px;">
-          <option value="high">🔴 Alta</option>
-          <option value="medium" selected>🟡 Media</option>
-          <option value="low">🟢 Bassa</option>
+        <select class="select" id="qbWatchPri" style="width:108px;">
+          <option value="high">${L('🔴 Alta', '🔴 High')}</option>
+          <option value="medium" selected>${L('🟡 Media', '🟡 Medium')}</option>
+          <option value="low">${L('🟢 Bassa', '🟢 Low')}</option>
         </select>
-        <button class="btn btn-primary" id="btnQbWatchAdd">＋ Salva</button>
+        <button class="btn btn-primary" id="btnQbWatchAdd">＋ ${L('Salva', 'Save')}</button>
         <div class="segmented" style="margin-left:auto;">
-          ${cats.map(c => `<button data-wcat="${c}" class="${p.watchCategory === c ? 'active' : ''}">${c}</button>`).join('')}
+          ${cats.map(c => `<button data-wcat="${c.v}" class="${p.watchCategory === c.v ? 'active' : ''}">${c.l}</button>`).join('')}
         </div>
       `;
       const addW = async () => {
@@ -530,7 +539,7 @@
           p.data = res.data;
           renderProdAll();
           updateTopTabBadges();
-          toast('📺 Aggiunto alla Watchlist!');
+          toast(L('📺 Aggiunto alla Watchlist!', '📺 Added to Watchlist!'));
           $('#qbWatchTitle').focus();
         }
       };
@@ -543,11 +552,11 @@
       const defaultPri = p.activeNav === 'high' ? 'high' : 'medium';
       $('#quickBar').innerHTML = `
         <input type="text" class="input title-in" id="qbTaskTitle" autocomplete="off" placeholder="${isIt() ? 'Nuovo task... (supporta #tag, !alta, @oggi, @domani)' : 'New task... (supports #tag, !high, @today, @tomorrow)'}" />
-        <input type="date" class="input date-in" id="qbTaskDue" value="${defaultDate}" title="Data scadenza" />
-        <select class="select" id="qbTaskPri" style="width:108px;">
-          <option value="high" ${defaultPri === 'high' ? 'selected' : ''}>🔴 Alta</option>
-          <option value="medium" ${defaultPri === 'medium' ? 'selected' : ''}>🟡 Media</option>
-          <option value="low">🟢 Bassa</option>
+        <input type="date" class="input date-in" id="qbTaskDue" value="${defaultDate}" title="${L('Data scadenza', 'Due date')}" />
+        <select class="select" id="qbTaskPri" style="width:112px;">
+          <option value="high" ${defaultPri === 'high' ? 'selected' : ''}>${L('🔴 Alta', '🔴 High')}</option>
+          <option value="medium" ${defaultPri === 'medium' ? 'selected' : ''}>${L('🟡 Media', '🟡 Medium')}</option>
+          <option value="low">${L('🟢 Bassa', '🟢 Low')}</option>
         </select>
         <select class="select" id="qbTaskList" style="width:155px;">
           ${p.data.lists.map(l => `<option value="${l.id}" ${l.id === activeListId ? 'selected' : ''}>${esc(l.icon)} ${esc(l.name)}</option>`).join('')}
@@ -574,7 +583,7 @@
           renderProdAll();
           populateFocusTaskDropdown();
           updateTopTabBadges();
-          toast('✅ Task aggiunto!');
+          toast(L('✅ Task aggiunto!', '✅ Task added!'));
           $('#qbTaskTitle').focus();
         }
       };
@@ -616,25 +625,25 @@
     return `
       <div class="task-card pri-${t.priority} ${isDone ? 'done' : ''} ${p.editingTaskId === t.id ? 'selected' : ''}"
            data-task-id="${t.id}" draggable="${compact ? 'true' : 'false'}">
-        <div class="check-circle ${isDone ? 'checked' : ''}" data-toggle-task="${t.id}" title="Segna completato">${isDone ? '✓' : ''}</div>
+        <div class="check-circle ${isDone ? 'checked' : ''}" data-toggle-task="${t.id}" title="${L('Segna completato', 'Toggle complete')}">${isDone ? '✓' : ''}</div>
         <div class="task-body">
           <div class="task-title">${esc(t.title)}</div>
           <div class="task-meta">
             ${!p.activeNav.startsWith('list:') ? `<span class="pill"><span class="nav-dot" style="background:${esc(listObj.color)}"></span>${esc(listObj.name)}</span>` : ''}
-            ${t.status === 'doing' ? `<span class="pill pill-accent">⚡ In corso</span>` : ''}
+            ${t.status === 'doing' ? `<span class="pill pill-accent">${L('⚡ In corso', '⚡ In Progress')}</span>` : ''}
             <span class="pill pill-${t.priority}">${priLabel(t.priority)}</span>
-            ${t.dueDate ? `<span class="pill due-pill ${isOverdue ? 'overdue' : (isToday ? 'today' : '')}">📅 ${formatDateHuman(t.dueDate)}${isOverdue ? ' (Scaduto)' : ''}</span>` : ''}
+            ${t.dueDate ? `<span class="pill due-pill ${isOverdue ? 'overdue' : (isToday ? 'today' : '')}">📅 ${formatDateHuman(t.dueDate)}${isOverdue ? L(' (Scaduto)', ' (Overdue)') : ''}</span>` : ''}
             ${t.recurrence && t.recurrence !== 'none' ? `<span class="pill pill-purple">${recLabel(t.recurrence)}</span>` : ''}
             ${subTotal > 0 ? `<span class="pill">☑️ ${subDone}/${subTotal}</span>` : ''}
-            ${t.notes ? `<span class="pill" title="Contiene note">📝</span>` : ''}
+            ${t.notes ? `<span class="pill" title="${L('Contiene note', 'Has notes')}">📝</span>` : ''}
             ${(t.tags || []).map(tg => `<span class="pill">#${esc(tg)}</span>`).join('')}
           </div>
         </div>
         <div class="task-actions">
-          ${t.url ? `<button class="btn btn-ghost btn-icon" data-open-url="${esc(t.url)}" title="Apri link">↗️</button>` : ''}
-          ${!isDone && !compact ? `<button class="btn btn-ghost btn-icon" data-focus-task="${t.id}" title="Avvia Focus su questo task">⏱️</button>` : ''}
-          ${!isDone && !compact ? `<button class="btn btn-ghost btn-icon" data-doing-task="${t.id}" title="Segna In Corso / Da Fare">${t.status === 'doing' ? '⏸' : '⚡'}</button>` : ''}
-          <button class="btn btn-ghost btn-icon" data-del-task="${t.id}" title="Elimina">🗑️</button>
+          ${t.url ? `<button class="btn btn-ghost btn-icon" data-open-url="${esc(t.url)}" title="${L('Apri link', 'Open link')}">↗️</button>` : ''}
+          ${!isDone && !compact ? `<button class="btn btn-ghost btn-icon" data-focus-task="${t.id}" title="${L('Avvia Focus su questo task', 'Start Focus on this task')}">⏱️</button>` : ''}
+          ${!isDone && !compact ? `<button class="btn btn-ghost btn-icon" data-doing-task="${t.id}" title="${L('Segna In Corso / Da Fare', 'Toggle In Progress / To Do')}">${t.status === 'doing' ? '⏸' : '⚡'}</button>` : ''}
+          <button class="btn btn-ghost btn-icon" data-del-task="${t.id}" title="${L('Elimina', 'Delete')}">🗑️</button>
         </div>
       </div>
     `;
@@ -659,7 +668,7 @@
         p.data = res.data;
         renderProdAll();
         updateTopTabBadges();
-        if (res.spawned) toast(`🔁 Completato! Creata prossima scadenza (${formatDateHuman(res.spawned.dueDate)})`);
+        if (res.spawned) toast(L(`🔁 Completato! Creata prossima scadenza (${formatDateHuman(res.spawned.dueDate)})`, `🔁 Completed! Next due created (${formatDateHuman(res.spawned.dueDate)})`));
       }
     }));
 
@@ -684,7 +693,7 @@
         if (p.editingTaskId === btn.dataset.delTask) closeTaskDrawer();
         renderProdAll();
         updateTopTabBadges();
-        toast('🗑️ Task eliminato');
+        toast(L('🗑️ Task eliminato', '🗑️ Task deleted'));
       }
     }));
 
@@ -704,7 +713,7 @@
 
     const tasks = getFilteredTasks();
     if (tasks.length === 0) {
-      area.innerHTML = `<div class="empty-state"><div style="font-size:32px; margin-bottom:8px;">✨</div><div>Nessun task in questa vista.<br/>Usa la barra in alto o <b>Win + Alt + N</b> per aggiungerne uno.</div></div>`;
+      area.innerHTML = `<div class="empty-state"><div style="font-size:32px; margin-bottom:8px;">✨</div><div>${L('Nessun task in questa vista.<br/>Usa la barra in alto o <b>Win + Alt + N</b> per aggiungerne uno.', 'No tasks in this view.<br/>Use the bar above or press <b>Win + Alt + N</b> to add one.')}</div></div>`;
       return;
     }
     area.innerHTML = `<div class="task-list">${tasks.map(t => taskCardHtml(t, false)).join('')}</div>`;
@@ -724,7 +733,7 @@
           <div class="kanban-col" data-drop-status="${c.key}">
             <div class="kanban-head"><span>${c.title}</span><span class="nav-badge">${c.items.length}</span></div>
             <div class="kanban-cards">
-              ${c.items.length ? c.items.map(t => taskCardHtml(t, true)).join('') : '<div style="color:var(--muted); font-size:12px; padding:12px; text-align:center;">Trascina qui un task</div>'}
+              ${c.items.length ? c.items.map(t => taskCardHtml(t, true)).join('') : `<div style="color:var(--muted); font-size:12px; padding:12px; text-align:center;">${L('Trascina qui un task', 'Drop a task here')}</div>`}
             </div>
           </div>
         `).join('')}
@@ -747,8 +756,8 @@
 
   function renderCalendar(area) {
     const p = appState.prod;
-    const monthNames = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-    const dows = ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+    const monthNames = isIt() ? ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'] : ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const dows = isIt() ? ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
     const first = new Date(p.calYear, p.calMonth, 1);
     const startOffset = (first.getDay() + 6) % 7;
     const startDate = new Date(p.calYear, p.calMonth, 1 - startOffset);
@@ -771,7 +780,7 @@
         <div class="cal-cell ${isCurMonth ? '' : 'other-month'} ${iso === today ? 'is-today' : ''}" data-cal-date="${iso}">
           <div class="cal-day-num"><span>${d.getDate()}</span>${items.length ? `<span style="font-size:10px; color:var(--muted);">${items.length}</span>` : ''}</div>
           ${items.slice(0, 3).map(t => `<div class="cal-chip pri-${t.priority} ${t.status === 'done' ? 'done' : ''}" data-cal-task="${t.id}">${esc(t.title)}</div>`).join('')}
-          ${items.length > 3 ? `<div style="font-size:10.5px; color:var(--muted);">+${items.length - 3} altri</div>` : ''}
+          ${items.length > 3 ? `<div style="font-size:10.5px; color:var(--muted);">+${items.length - 3} ${L('altri', 'more')}</div>` : ''}
         </div>
       `;
     }
@@ -782,9 +791,9 @@
           <button class="btn btn-sm" id="btnCalPrev">◀</button>
           <strong style="font-size:15px; min-width:150px; text-align:center;">${monthNames[p.calMonth]} ${p.calYear}</strong>
           <button class="btn btn-sm" id="btnCalNext">▶</button>
-          <button class="btn btn-ghost btn-sm" id="btnCalToday">Oggi</button>
+          <button class="btn btn-ghost btn-sm" id="btnCalToday">${L('Oggi', 'Today')}</button>
         </div>
-        <span style="font-size:12px; color:var(--muted);">Clicca un giorno per creare un task in quella data</span>
+        <span style="font-size:12px; color:var(--muted);">${L('Clicca un giorno per creare un task in quella data', 'Click any day to create a task on that date')}</span>
       </div>
       <div class="cal-grid">${dows.map(d => `<div class="cal-dow">${d}</div>`).join('')}${cells}</div>
     `;
@@ -799,7 +808,7 @@
   function renderWatchlist(area) {
     const items = getFilteredWatchlist();
     if (items.length === 0) {
-      area.innerHTML = `<div class="empty-state"><div style="font-size:32px; margin-bottom:8px;">📺</div><div>Watchlist vuota.<br/>Premi <b>Win + Alt + E</b> su Chrome per salvare un video o articolo al volo!</div></div>`;
+      area.innerHTML = `<div class="empty-state"><div style="font-size:32px; margin-bottom:8px;">📺</div><div>${L('Watchlist vuota.<br/>Premi <b>Win + Alt + E</b> su Chrome per salvare un video o articolo al volo!', 'Watchlist is empty.<br/>Press <b>Win + Alt + E</b> in your browser to quick-save any video or article!')}</div></div>`;
       return;
     }
     const getSrc = (url, cat) => /youtube\.com|youtu\.be/i.test(url) ? '▶️ YouTube' : (/github\.com/i.test(url) ? '🐙 GitHub' : (/developer\.mozilla\.org/i.test(url) ? '📘 MDN' : (url ? '🌐 Web' : `🔍 ${cat}`)));
@@ -825,7 +834,7 @@
             <div class="watch-footer">
               <div style="display:flex; gap:5px; flex-wrap:wrap;">
                 ${/^https?:\/\//i.test(w.url || '')
-                  ? `<button class="btn btn-primary btn-sm" data-w-open="${esc(w.url)}">▶️ Apri</button>`
+                  ? `<button class="btn btn-primary btn-sm" data-w-open="${esc(w.url)}">▶️ ${L('Apri', 'Open')}</button>`
                   : `<button class="btn btn-sm" data-w-search="google" data-w-q="${esc(w.title)}">Google</button>
                      <button class="btn btn-sm" data-w-search="yt" data-w-q="${esc(w.title)}">YouTube</button>
                      <button class="btn btn-sm" data-w-search="mdn" data-w-q="${esc(w.title)}">MDN</button>`
@@ -833,8 +842,8 @@
                 <button class="btn btn-sm" data-w-totask="${w.id}">➡️ Task</button>
               </div>
               <div style="display:flex; gap:3px;">
-                <button class="btn btn-ghost btn-icon" data-w-edit="${w.id}" title="Modifica">✏️</button>
-                <button class="btn btn-ghost btn-icon" data-w-del="${w.id}" title="Elimina">🗑️</button>
+                <button class="btn btn-ghost btn-icon" data-w-edit="${w.id}" title="${L('Modifica', 'Edit')}">✏️</button>
+                <button class="btn btn-ghost btn-icon" data-w-del="${w.id}" title="${L('Elimina', 'Delete')}">🗑️</button>
               </div>
             </div>
           </div>
@@ -862,7 +871,7 @@
         method: 'POST',
         body: { title: w.title, url: w.url, notes: w.notes, priority: w.priority, dueDate: w.dueDate || todayISO(), listId: studioList.id, tags: [w.category.toLowerCase()] }
       });
-      if (res.ok) { appState.prod.data = res.data; renderProdSidebar(); updateTopTabBadges(); toast(`✅ Convertito in Task in "${studioList.name}"!`); }
+      if (res.ok) { appState.prod.data = res.data; renderProdSidebar(); updateTopTabBadges(); toast(L(`✅ Convertito in Task in "${studioList.name}"!`, `✅ Converted to Task in "${studioList.name}"!`)); }
     }));
     area.querySelectorAll('[data-w-edit]').forEach(b => b.addEventListener('click', () => {
       const w = appState.prod.data.watchlist.find(x => x.id === b.dataset.wEdit);
@@ -870,7 +879,7 @@
     }));
     area.querySelectorAll('[data-w-del]').forEach(b => b.addEventListener('click', async () => {
       const res = await api(`/api/watchlist/${b.dataset.wDel}`, { method: 'DELETE' });
-      if (res.ok) { appState.prod.data = res.data; renderProdAll(); updateTopTabBadges(); toast('🗑️ Voce rimossa'); }
+      if (res.ok) { appState.prod.data = res.data; renderProdAll(); updateTopTabBadges(); toast(L('🗑️ Voce rimossa', '🗑️ Item removed')); }
     }));
   }
 
@@ -886,13 +895,13 @@
 
     area.innerHTML = `
       <div class="stats-grid">
-        <div class="stat-card"><div class="stat-lbl">Task Completati</div><div class="stat-num" style="color:var(--green)">${done} <span style="font-size:14px; color:var(--muted)">/ ${total} (${pct}%)</span></div></div>
-        <div class="stat-card"><div class="stat-lbl">In Corso</div><div class="stat-num" style="color:var(--accent)">${doing}</div></div>
-        <div class="stat-card"><div class="stat-lbl">Scaduti</div><div class="stat-num" style="color:var(--red)">${overdue}</div></div>
-        <div class="stat-card"><div class="stat-lbl">Watchlist Completati</div><div class="stat-num" style="color:var(--purple)">${watchDone} / ${p.watchlist.length}</div></div>
+        <div class="stat-card"><div class="stat-lbl">${L('Task Completati', 'Completed Tasks')}</div><div class="stat-num" style="color:var(--green)">${done} <span style="font-size:14px; color:var(--muted)">/ ${total} (${pct}%)</span></div></div>
+        <div class="stat-card"><div class="stat-lbl">${L('In Corso', 'In Progress')}</div><div class="stat-num" style="color:var(--accent)">${doing}</div></div>
+        <div class="stat-card"><div class="stat-lbl">${L('Scaduti', 'Overdue')}</div><div class="stat-num" style="color:var(--red)">${overdue}</div></div>
+        <div class="stat-card"><div class="stat-lbl">${L('Watchlist Completati', 'Watchlist Completed')}</div><div class="stat-num" style="color:var(--purple)">${watchDone} / ${p.watchlist.length}</div></div>
       </div>
       <div class="chart-card">
-        <div style="font-weight:600; margin-bottom:12px;">Avanzamento per Lista</div>
+        <div style="font-weight:600; margin-bottom:12px;">${L('Avanzamento per Lista', 'Progress by List')}</div>
         ${p.lists.map(l => {
           const lt = p.tasks.filter(t => t.listId === l.id);
           const ld = lt.filter(t => t.status === 'done').length;
@@ -952,7 +961,7 @@
     const box = $('#dSubtasksList');
     const subs = appState.prod.drawerSubtasks;
     if (subs.length === 0) {
-      box.innerHTML = `<div style="font-size:12px; color:var(--muted); padding:4px 0;">Nessuna sotto-attività</div>`;
+      box.innerHTML = `<div style="font-size:12px; color:var(--muted); padding:4px 0;">${L('Nessuna sotto-attività', 'No subtasks yet')}</div>`;
       return;
     }
     box.innerHTML = subs.map((st, idx) => `
@@ -988,7 +997,7 @@
     const tid = appState.prod.editingTaskId;
     if (!tid) return;
     const title = $('#dTitle').value.trim();
-    if (!title) return toast('⚠️ Il titolo è obbligatorio');
+    if (!title) return toast(L('⚠️ Il titolo è obbligatorio', '⚠️ Title is required'));
     const tags = $('#dTags').value.split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean);
     const res = await api(`/api/tasks/${tid}`, {
       method: 'PUT',
@@ -998,13 +1007,13 @@
         url: $('#dUrl').value.trim(), notes: $('#dNotes').value, subtasks: appState.prod.drawerSubtasks
       }
     });
-    if (res.ok) { appState.prod.data = res.data; closeTaskDrawer(); renderProdAll(); updateTopTabBadges(); toast('💾 Task salvato!'); }
+    if (res.ok) { appState.prod.data = res.data; closeTaskDrawer(); renderProdAll(); updateTopTabBadges(); toast(L('💾 Task salvato!', '💾 Task saved!')); }
   });
   $('#btnDeleteTask').addEventListener('click', async () => {
     const tid = appState.prod.editingTaskId;
     if (!tid) return;
     const res = await api(`/api/tasks/${tid}`, { method: 'DELETE' });
-    if (res.ok) { appState.prod.data = res.data; closeTaskDrawer(); renderProdAll(); updateTopTabBadges(); toast('🗑️ Task eliminato'); }
+    if (res.ok) { appState.prod.data = res.data; closeTaskDrawer(); renderProdAll(); updateTopTabBadges(); toast(L('🗑️ Task eliminato', '🗑️ Task deleted')); }
   });
   $('#btnCloseDrawer').addEventListener('click', closeTaskDrawer);
   $('#taskDrawerBackdrop').addEventListener('click', e => { if (e.target.id === 'taskDrawerBackdrop') closeTaskDrawer(); });
@@ -1013,7 +1022,7 @@
   function openListModal(editId = null) {
     appState.prod.editingListId = editId;
     const l = editId ? getListById(editId) : null;
-    $('#listModalTitle').textContent = l ? 'Modifica Lista' : 'Nuova Lista';
+    $('#listModalTitle').textContent = l ? L('Modifica Lista', 'Edit List') : L('Nuova Lista', 'New List');
     $('#lmName').value = l ? l.name : '';
     $('#lmIcon').value = l ? l.icon : '📋';
     $('#lmColor').value = l ? l.color : '#7c8cff';
@@ -1023,7 +1032,7 @@
   $('#btnAddList').addEventListener('click', () => openListModal(null));
   $('#btnSaveList').addEventListener('click', async () => {
     const name = $('#lmName').value.trim();
-    if (!name) return toast('⚠️ Inserisci un nome');
+    if (!name) return toast(L('⚠️ Inserisci un nome', '⚠️ Enter a name'));
     const body = { name, icon: $('#lmIcon').value.trim() || '📋', color: $('#lmColor').value };
     const res = appState.prod.editingListId
       ? await api(`/api/lists/${appState.prod.editingListId}`, { method: 'PUT', body })
@@ -1033,13 +1042,13 @@
       if (!appState.prod.editingListId && res.list) appState.prod.activeNav = `list:${res.list.id}`;
       closeModal('listModal');
       renderProdAll();
-      toast(`✅ Lista "${name}" salvata!`);
+      toast(L(`✅ Lista "${name}" salvata!`, `✅ List "${name}" saved!`));
     }
   });
 
   function openWatchModal(item = null, prefill = null) {
     appState.prod.editingWatchId = item ? item.id : null;
-    $('#watchModalTitle').textContent = item ? 'Modifica Voce Watchlist' : '📺 Salva Video / Ricerca';
+    $('#watchModalTitle').textContent = item ? L('Modifica Voce Watchlist', 'Edit Watchlist Item') : L('📺 Salva Video / Ricerca', '📺 Save Video / Research');
     $('#wmTitle').value = item ? item.title : (prefill?.title || '');
     $('#wmUrl').value = item ? (item.url || '') : (prefill?.url || '');
     $('#wmCategory').value = item ? item.category : (prefill?.category || 'Studio');
@@ -1053,12 +1062,12 @@
   $('#wmUrl').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnSaveWatch').click(); });
   $('#btnSaveWatch').addEventListener('click', async () => {
     const title = $('#wmTitle').value.trim();
-    if (!title) return toast('⚠️ Inserisci un titolo');
+    if (!title) return toast(L('⚠️ Inserisci un titolo', '⚠️ Enter a title'));
     const body = { title, url: $('#wmUrl').value.trim(), category: $('#wmCategory').value, priority: $('#wmPriority').value, dueDate: $('#wmDue').value, notes: $('#wmNotes').value };
     const res = appState.prod.editingWatchId
       ? await api(`/api/watchlist/${appState.prod.editingWatchId}`, { method: 'PUT', body })
       : await api('/api/watchlist', { method: 'POST', body });
-    if (res.ok) { appState.prod.data = res.data; closeModal('watchModal'); renderProdAll(); updateTopTabBadges(); toast('📺 Watchlist salvata!'); }
+    if (res.ok) { appState.prod.data = res.data; closeModal('watchModal'); renderProdAll(); updateTopTabBadges(); toast(L('📺 Watchlist salvata!', '📺 Watchlist saved!')); }
   });
 
   function openQuickTaskModal(prefill = {}) {
@@ -1073,14 +1082,14 @@
   }
   $('#btnSaveQuickTask').addEventListener('click', async () => {
     const raw = $('#qtTitle').value;
-    if (!raw.trim()) return toast('⚠️ Scrivi cosa devi fare');
+    if (!raw.trim()) return toast(L('⚠️ Scrivi cosa devi fare', '⚠️ Enter a task title'));
     const parsed = parseQuickText(raw);
     const manualTags = $('#qtTags').value.split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean);
     const res = await api('/api/tasks', {
       method: 'POST',
       body: { title: parsed.title || raw.trim(), listId: $('#qtList').value, priority: parsed.priority || $('#qtPriority').value, dueDate: parsed.dueDate || $('#qtDue').value, tags: [...new Set([...parsed.tags, ...manualTags])] }
     });
-    if (res.ok) { appState.prod.data = res.data; closeModal('quickTaskModal'); renderProdAll(); updateTopTabBadges(); toast('✅ Task aggiunto!'); }
+    if (res.ok) { appState.prod.data = res.data; closeModal('quickTaskModal'); renderProdAll(); updateTopTabBadges(); toast(L('✅ Task aggiunto!', '✅ Task added!')); }
   });
   $('#qtTitle').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnSaveQuickTask').click(); });
 
@@ -1091,18 +1100,18 @@
   $('#btnCleanDone').addEventListener('click', async () => {
     if (appState.prod.activeNav === 'watchlist') {
       const res = await api('/api/watchlist/clean-done', { method: 'POST' });
-      if (res.ok) { appState.prod.data = res.data; renderProdAll(); updateTopTabBadges(); toast(`🧹 Rimossi ${res.removed} completati`); }
+      if (res.ok) { appState.prod.data = res.data; renderProdAll(); updateTopTabBadges(); toast(L(`🧹 Rimossi ${res.removed} completati`, `🧹 Removed ${res.removed} completed`)); }
     } else {
       const listId = appState.prod.activeNav.startsWith('list:') ? appState.prod.activeNav.slice(5) : '';
       const res = await api('/api/tasks/clean-done', { method: 'POST', body: { listId } });
-      if (res.ok) { appState.prod.data = res.data; renderProdAll(); updateTopTabBadges(); toast(`🧹 Rimossi ${res.removed} task completati`); }
+      if (res.ok) { appState.prod.data = res.data; renderProdAll(); updateTopTabBadges(); toast(L(`🧹 Rimossi ${res.removed} task completati`, `🧹 Removed ${res.removed} completed tasks`)); }
     }
   });
   $('#btnExportObs').addEventListener('click', async () => {
     const kind = appState.prod.activeNav === 'watchlist' ? 'watchlist' : 'tasks';
     const listId = appState.prod.activeNav.startsWith('list:') ? appState.prod.activeNav.slice(5) : '';
     const res = await api('/api/export/obsidian', { method: 'POST', body: { kind, listId } });
-    if (res.ok) toast('📥 Esportato in Obsidian (00 - Inbox)!');
+    if (res.ok) toast(L('📥 Esportato in Obsidian (00 - Inbox)!', '📥 Exported to Obsidian (00 - Inbox)!'));
   });
 
   // ==========================================================================
@@ -1226,7 +1235,7 @@
     const liveDelta = (t.running && t.segmentStartedAt) ? Math.max(0, Math.floor((nowEst - t.segmentStartedAt) / 1000)) : 0;
     f.engine = t.engine === 'stopwatch' ? 'stopwatch' : 'countdown';
     f.phase = t.phase === 'break' ? 'break' : 'focus';
-    f.modeName = t.modeName || (f.phase === 'break' ? 'Riposo' : 'Pomodoro');
+    f.modeName = t.modeName || (f.phase === 'break' ? L('Riposo', 'Break') : 'Pomodoro');
     f.targetSec = Math.max(10, Number(t.targetSec) || 1500);
     f.focusPresetSec = Math.max(10, Number(t.focusPresetSec) || 1500);
     f.focusPresetName = t.focusPresetName || 'Pomodoro';
@@ -1264,8 +1273,8 @@
     if (opts.sound) playFocusSound(opts.sound);
     if (opts.toast) {
       toast(opts.toast);
-      if (opts.sound === 'focus_complete') showFocusDesktopNotification('🎉 Focus completato!', opts.toast);
-      else if (opts.sound === 'break_complete') showFocusDesktopNotification('🔔 Riposo terminato!', opts.toast);
+      if (opts.sound === 'focus_complete') showFocusDesktopNotification(L('🎉 Focus completato!', '🎉 Focus completed!'), opts.toast);
+      else if (opts.sound === 'break_complete') showFocusDesktopNotification(L('🔔 Riposo terminato!', '🔔 Break finished!'), opts.toast);
     }
   }
 
@@ -1280,7 +1289,7 @@
     const sel = $('#focusTaskLink');
     const prev = sel.value || (appState.focus.data.activeTimer && appState.focus.data.activeTimer.taskId) || '';
     const openTasks = appState.prod.data.tasks.filter(t => t.status !== 'done');
-    sel.innerHTML = `<option value="">(Nessun task collegato)</option>`
+    sel.innerHTML = `<option value="">${L('(Nessun task collegato)', '(No linked task)')}</option>`
       + openTasks.map(t => `<option value="${t.id}">${esc(t.title.slice(0, 48))}</option>`).join('');
     if (prev && openTasks.some(t => t.id === prev)) sel.value = prev;
   }
@@ -1300,7 +1309,8 @@
     const txt = fmtSec(displaySec);
 
     $('#focusClock').textContent = txt;
-    $('#focusModeLbl').textContent = f.engine === 'stopwatch' ? 'Cronometro' : f.modeName;
+    const dispMode = (n) => { const m = String(n||''); if (isIt()) return m.replace(/^Short Break/i,'Pausa Breve').replace(/^Long Break/i,'Pausa Lunga').replace(/^Gym Rest/i,'Recupero Palestra').replace(/^Stopwatch/i,'Cronometro'); return m.replace(/^Pausa Breve/i,'Short Break').replace(/^Pausa Lunga/i,'Long Break').replace(/^Recupero Palestra/i,'Gym Rest').replace(/^Cronometro/i,'Stopwatch').replace(/^Riposo/i,'Break'); };
+    $('#focusModeLbl').textContent = f.engine === 'stopwatch' ? L('Cronometro', 'Stopwatch') : dispMode(f.modeName);
     $('#btnFocusStart').textContent = f.running ? T('focus.pause', '⏸ Pause') : (f.elapsedSec > 0 ? T('focus.resume', '▶ Resume') : T('focus.start', '▶ Start'));
     $('#btnFocusSoundToggle').textContent = f.data.soundEnabled === false ? '🔇' : '🔊';
 
@@ -1343,8 +1353,8 @@
       skipBtn.style.display = 'inline-flex';
       skipBtn.textContent = isBreak ? T('focus.skipBreak', '⏭️ Skip Break') : T('focus.toBreak', '⏭️ Break');
       skipBtn.title = isBreak
-        ? 'Salta il riposo e torna subito al prossimo Focus'
-        : 'Passa subito alla fase di riposo (se hai già lavorato puoi salvare i minuti)';
+        ? L('Salta il riposo e torna subito al prossimo Focus', 'Skip break and jump straight to next Focus')
+        : L('Passa subito alla fase di riposo (se hai già lavorato puoi salvare i minuti)', 'Jump to break phase now (you can save logged minutes)');
     }
 
     // Ring SVG progress + color
@@ -1376,7 +1386,7 @@
     const liveDeltaEl = $('#statFocusLiveDelta');
     if (liveDeltaEl) {
       liveDeltaEl.textContent = (!isBreak && f.running)
-        ? (liveFocusMin > 0 ? `(+${liveFocusMin}m live)` : '(in corso...)')
+        ? (liveFocusMin > 0 ? `(+${liveFocusMin}m live)` : L('(in corso...)', '(running...)'))
         : '';
     }
 
@@ -1442,7 +1452,7 @@
     let savePartial = false;
     if (f.phase === 'focus' && f.elapsedSec >= 60) {
       const mins = Math.max(1, Math.round(f.elapsedSec / 60));
-      savePartial = confirm(`Hai già svolto ${mins} minuti di Focus.\nVuoi salvare questa sessione nel log prima di passare al riposo?\n\nOK = Salva e passa al riposo\nAnnulla = Passa al riposo senza salvare`);
+      savePartial = confirm(L(`Hai già svolto ${mins} minuti di Focus.\nVuoi salvare questa sessione nel log prima di passare al riposo?\n\nOK = Salva e passa al riposo\nAnnulla = Passa al riposo senza salvare`, `You already logged ${mins} minutes of Focus.\nSave this session before starting the break?\n\nOK = Save & start break\nCancel = Start break without saving`));
     }
 
     const taskId = $('#focusTaskLink').value;
@@ -1459,7 +1469,7 @@
     });
     if (res && res.ok) {
       if (savePartial) $('#focusNote').value = '';
-      applyFocusServerData(res.data, { sound: res.sound || 'skip', toast: res.toast || '⏭️ Fase saltata' });
+      applyFocusServerData(res.data, { sound: res.sound || 'skip', toast: res.toast || L('⏭️ Fase saltata', '⏭️ Phase skipped') });
     }
   }
 
@@ -1483,7 +1493,7 @@
       $('#focusNote').value = '';
       applyFocusServerData(res.data, { sound: res.sound || 'save', toast: res.toast });
     } else if (res && res.tooShort) {
-      toast('ℹ️ Sessione troppo breve (< 10s), non salvata');
+      toast(L('ℹ️ Sessione troppo breve (< 10s), non salvata', 'ℹ️ Session too short (< 10s), not saved'));
     }
   }
 
@@ -1537,7 +1547,7 @@
     const goalPct = Math.min(100, Math.round((todayMin / goal) * 100));
 
     // Last 7 days bar chart
-    const dayNames = ['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
+    const dayNames = isIt() ? ['Dom','Lun','Mar','Mer','Gio','Ven','Sab'] : ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
     const days7 = [];
     let weekMin = 0;
     for (let i = -6; i <= 0; i++) {
@@ -1577,12 +1587,12 @@
 
     const hBox = $('#focusHistoryList');
     if (visible.length === 0) {
-      hBox.innerHTML = `<div style="color:var(--muted); font-size:12.5px; text-align:center; padding:18px;">Nessuna sessione registrata ancora. Avvia il timer per iniziare il tracking!</div>`;
+      hBox.innerHTML = `<div style="color:var(--muted); font-size:12.5px; text-align:center; padding:18px;">${L('Nessuna sessione registrata ancora. Avvia il timer per iniziare il tracking!', 'No sessions recorded yet. Start the timer to begin tracking!')}</div>`;
       return;
     }
     hBox.innerHTML = visible.map(s => {
       const mins = Math.max(1, Math.round((s.durationSec || 0) / 60));
-      const badgeSt = s.status === 'completed' ? `<span class="pill pill-low">✓ Completato</span>` : '';
+      const badgeSt = s.status === 'completed' ? `<span class="pill pill-low">${L('✓ Completato', '✓ Completed')}</span>` : '';
       return `
         <div class="session-row">
           <div style="min-width:0;">
@@ -1596,7 +1606,7 @@
             ${s.taskTitle ? `<div style="font-size:12.5px; margin-top:3px;">✅ ${esc(s.taskTitle)}</div>` : ''}
             ${s.note ? `<div style="font-size:12px; color:var(--text-2); margin-top:2px;">📝 ${esc(s.note)}</div>` : ''}
           </div>
-          <button class="btn btn-ghost btn-icon" data-del-sess="${s.id}" title="Elimina">🗑️</button>
+          <button class="btn btn-ghost btn-icon" data-del-sess="${s.id}" title="${L('Elimina', 'Delete')}">🗑️</button>
         </div>
       `;
     }).join('');
@@ -1632,13 +1642,13 @@
   $$('#focusEngineSwitch button').forEach(b => b.addEventListener('click', () => {
     const eng = b.dataset.fengine;
     const f = appState.focus;
-    selectFocusPreset(f.focusPresetSec || 1500, eng === 'stopwatch' ? 'Cronometro' : (f.focusPresetName || 'Pomodoro'), 'focus', eng);
+    selectFocusPreset(f.focusPresetSec || 1500, eng === 'stopwatch' ? L('Cronometro', 'Stopwatch') : (f.focusPresetName || 'Pomodoro'), 'focus', eng);
   }));
   $$('#focusPresets [data-fsec]').forEach(b => b.addEventListener('click', () => {
     selectFocusPreset(Number(b.dataset.fsec), b.dataset.fname, b.dataset.fphase || 'focus', 'countdown');
   }));
   $('#btnFocusCustom').addEventListener('click', () => {
-    const val = prompt('Inserisci durata Focus in minuti (es. 45):', '45');
+    const val = prompt(L('Inserisci durata Focus in minuti (es. 45):', 'Enter Focus duration in minutes (e.g. 45):'), '45');
     const mins = parseInt(val || '', 10);
     if (mins > 0 && mins <= 360) {
       selectFocusPreset(mins * 60, `Custom ${mins}m`, 'focus', 'countdown');
@@ -1656,7 +1666,7 @@
     if (res && res.ok) {
       applyFocusServerData(res.data, { preserveNote: true });
       if (nextEnabled) playFocusSound('save', true);
-      toast(nextEnabled ? '🔊 Suoni Focus attivati' : '🔇 Suoni Focus disattivati');
+      toast(nextEnabled ? L('🔊 Suoni Focus attivati', '🔊 Focus sounds enabled') : L('🔇 Suoni Focus disattivati', '🔇 Focus sounds muted'));
     }
   });
   $('#btnFocusSettings').addEventListener('click', openFocusSettingsModal);
@@ -1683,23 +1693,23 @@
     if (res && res.ok) {
       applyFocusServerData(res.data, { preserveNote: true });
       closeModal('focusSettingsModal');
-      toast('✅ Impostazioni Focus salvate!');
+      toast(L('✅ Impostazioni Focus salvate!', '✅ Focus settings saved!'));
     }
   });
   $('#btnResetFocusCycles').addEventListener('click', async () => {
     const res = await api('/api/focus/settings', { method: 'PUT', body: { resetCycles: true } });
     if (res && res.ok) {
       applyFocusServerData(res.data, { preserveNote: true });
-      toast('↺ Contatore cicli azzerato');
+      toast(L('↺ Contatore cicli azzerato', '↺ Cycle counter reset'));
     }
   });
   $('#btnFocusExpJournal').addEventListener('click', async () => {
     const res = await api('/api/focus/export-obsidian', { method: 'POST', body: { mode: 'journal' } });
-    if (res.ok) toast('📓 Sessioni di oggi salvate nel Daily Journal Obsidian!');
+    if (res.ok) toast(L('📓 Sessioni di oggi salvate nel Daily Journal Obsidian!', '📓 Today\x27s sessions appended to Obsidian Daily Journal!'));
   });
   $('#btnFocusExpInbox').addEventListener('click', async () => {
     const res = await api('/api/focus/export-obsidian', { method: 'POST', body: { mode: 'inbox' } });
-    if (res.ok) toast('📥 Storico Focus esportato in Obsidian (00 - Inbox)!');
+    if (res.ok) toast(L('📥 Storico Focus esportato in Obsidian (00 - Inbox)!', '📥 Focus history exported to Obsidian (00 - Inbox)!'));
   });
 
   // ==========================================================================
@@ -1776,7 +1786,7 @@
     }));
     box.querySelectorAll('[data-pmgr-del]').forEach(b => b.addEventListener('click', async () => {
       const res = await api(`/api/media/platforms/${encodeURIComponent(b.dataset.pmgrDel)}`, { method: 'DELETE' });
-      if (res.ok) { appState.media.streamingPlatforms = res.streamingPlatforms; renderStreamDock(); renderPlatformsManager(); toast('🗑️ Piattaforma rimossa'); }
+      if (res.ok) { appState.media.streamingPlatforms = res.streamingPlatforms; renderStreamDock(); renderPlatformsManager(); toast(L('🗑️ Piattaforma rimossa', '🗑️ Platform removed')); }
     }));
   }
 
@@ -1840,8 +1850,8 @@
       $('#btnMute').textContent = st.muted ? '🔇' : (st.volume < 40 ? '🔉' : '🔊');
 
       if (st.hasSession && (st.title || st.app)) {
-        $('#npTitle').textContent = st.title || 'Active media';
-        $('#npArtist').textContent = st.artist || 'Now playing';
+        $('#npTitle').textContent = st.title || L('Media attivo', 'Active media');
+        $('#npArtist').textContent = st.artist || L('In riproduzione', 'Now playing');
         const cleanApp = String(st.app || '').replace(/\.exe$/i, '').split('!').pop();
         $('#npAppBadge').textContent = `${st.status === 'Playing' ? '▶' : '⏸'} ${cleanApp || 'Media'}`;
         $('#btnPlayPause').textContent = st.status === 'Playing' ? '⏸' : '▶';
@@ -1913,21 +1923,21 @@
                 <span class="pill">${esc(p.category || 'General')}</span>
               </div>
             </div>
-            <button class="fav-btn ${p.favorite ? 'active' : ''}" data-fav="${p.id}" title="Favorite">${p.favorite ? '⭐' : '☆'}</button>
+            <button class="fav-btn ${p.favorite ? 'active' : ''}" data-fav="${p.id}" title="${L('Preferito', 'Favorite')}">${p.favorite ? '⭐' : '☆'}</button>
           </div>
           ${p.notes ? `<div class="pl-notes">${esc(p.notes)}</div>` : ''}
           <div class="pl-url" title="${esc(p.url)}">${esc(p.url)}</div>
           <div class="pl-playbar">
             <button class="btn btn-sm btn-play-card" data-launch="${p.id}" data-act="play">▶️ ${isIt() ? 'Riproduci' : 'Play'}</button>
             <button class="btn btn-sm btn-shuffle-card" data-launch="${p.id}" data-act="shuffle">🔀 Shuffle</button>
-            <button class="btn btn-sm" data-launch="${p.id}" data-act="open" title="Open">↗️</button>
+            <button class="btn btn-sm" data-launch="${p.id}" data-act="open" title="${L('Apri', 'Open')}">↗️</button>
           </div>
           <div class="pl-card-footer">
             <span>▶ ${p.plays || 0} ${isIt() ? 'avvii' : 'plays'}</span>
             <div style="display:flex; gap:4px;">
-              <button class="btn btn-ghost btn-sm" style="padding:2px 6px;" data-copy="${esc(p.url)}" title="Copy URL">📋</button>
-              <button class="btn btn-ghost btn-sm" style="padding:2px 6px;" data-edit="${p.id}" title="Edit">✏️</button>
-              <button class="btn btn-ghost btn-sm" style="padding:2px 6px;" data-del="${p.id}" title="Delete">🗑️</button>
+              <button class="btn btn-ghost btn-sm" style="padding:2px 6px;" data-copy="${esc(p.url)}" title="${L('Copia URL', 'Copy URL')}">📋</button>
+              <button class="btn btn-ghost btn-sm" style="padding:2px 6px;" data-edit="${p.id}" title="${L('Modifica', 'Edit')}">✏️</button>
+              <button class="btn btn-ghost btn-sm" style="padding:2px 6px;" data-del="${p.id}" title="${L('Elimina', 'Delete')}">🗑️</button>
             </div>
           </div>
         </div>
@@ -1953,7 +1963,7 @@
     }));
     grid.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => {
       navigator.clipboard?.writeText(b.dataset.copy).catch(() => {});
-      toast('📋 Copied!');
+      toast(L('📋 Copiato!', '📋 Copied!'));
     }));
     grid.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => {
       const pl = appState.media.playlists.find(x => x.id === b.dataset.edit);
@@ -1961,9 +1971,9 @@
     }));
     grid.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
       const pl = appState.media.playlists.find(x => x.id === b.dataset.del);
-      if (!pl || !confirm(`Delete "${pl.name}"?`)) return;
+      if (!pl || !confirm(L(`Eliminare "${pl.name}"?`, `Delete "${pl.name}"?`))) return;
       const res = await api(`/api/playlists/${pl.id}`, { method: 'DELETE' });
-      if (res.ok) { appState.media.playlists = res.playlists; renderPlaylists(); updateTopTabBadges(); toast('🗑️ Deleted'); }
+      if (res.ok) { appState.media.playlists = res.playlists; renderPlaylists(); updateTopTabBadges(); toast(L('🗑️ Eliminata', '🗑️ Deleted')); }
     }));
   }
 
@@ -1982,7 +1992,7 @@
 
   function openPlaylistModal(item = null, prefill = null) {
     appState.media.editingId = item ? item.id : null;
-    $('#plModalTitle').textContent = item ? '✏️ Edit Playlist / Link' : '✨ New Playlist / Link';
+    $('#plModalTitle').textContent = item ? L('✏️ Modifica Playlist / Link', '✏️ Edit Playlist / Link') : L('✨ Nuova Playlist / Link', '✨ New Playlist / Link');
     $('#pmUrl').value = item ? item.url : (prefill?.url || '');
     $('#pmName').value = item ? item.name : (prefill?.name || '');
     $('#pmCat').value = item ? (item.category || 'Coding') : (prefill?.category || 'Music');
@@ -2001,7 +2011,7 @@
   $('#btnAddCustomPlatform').addEventListener('click', async () => {
     const name = $('#newPlatName').value.trim();
     const url = $('#newPlatUrl').value.trim();
-    if (!name || !url) return toast('⚠️ Enter Name and URL');
+    if (!name || !url) return toast(L('⚠️ Inserisci Nome e URL', '⚠️ Enter Name and URL'));
     const res = await api('/api/media/platforms', {
       method: 'POST',
       body: { name, kind: $('#newPlatKind').value, url, icon: $('#newPlatIcon').value.trim() || '🎵', mode: $('#newPlatMode').value, enabled: true }
@@ -2012,15 +2022,15 @@
       $('#newPlatUrl').value = '';
       renderStreamDock();
       renderPlatformsManager();
-      toast(`✅ ${name} added!`);
+      toast(L(`✅ ${name} aggiunta!`, `✅ ${name} added!`));
     }
   });
 
   $('#btnResolveMeta').addEventListener('click', async () => {
     const u = $('#pmUrl').value.trim();
-    if (!u) return toast('⚠️ Paste a URL first');
+    if (!u) return toast(L('⚠️ Incolla prima un URL', '⚠️ Paste a URL first'));
     await resolveAndFillMeta(u, $('#pmName').value);
-    toast('✅ Metadata resolved!');
+    toast(L('✅ Metadati rilevati!', '✅ Metadata resolved!'));
   });
   $('#btnSmartCapture').addEventListener('click', async () => {
     try {
@@ -2034,7 +2044,7 @@
   $('#btnSavePlaylist').addEventListener('click', async () => {
     const name = $('#pmName').value.trim();
     const url = $('#pmUrl').value.trim();
-    if (!name || !url) return toast('⚠️ Enter Name and URL');
+    if (!name || !url) return toast(L('⚠️ Inserisci Nome e URL', '⚠️ Enter Name and URL'));
     const plat = $('#pmPlat').value;
     const body = {
       name, url, category: $('#pmCat').value.trim() || 'General', platform: plat,
@@ -2045,7 +2055,7 @@
     const res = appState.media.editingId
       ? await api(`/api/playlists/${appState.media.editingId}`, { method: 'PUT', body })
       : await api('/api/playlists', { method: 'POST', body });
-    if (res.ok) { appState.media.playlists = res.playlists; closeModal('playlistModal'); renderPlaylists(); updateTopTabBadges(); toast('💾 Saved!'); }
+    if (res.ok) { appState.media.playlists = res.playlists; closeModal('playlistModal'); renderPlaylists(); updateTopTabBadges(); toast(L('💾 Salvata!', '💾 Saved!')); }
   });
 
   $('#btnRevealKey').addEventListener('click', () => $('#jfApiKeyIn').classList.toggle('revealed'));
@@ -2081,7 +2091,7 @@
       appState.media.jellyfinStatus = res.jellyfinStatus;
       closeModal('jfConfigModal');
       renderJellyfin();
-      toast('✅ Media Server configuration saved!');
+      toast(L('✅ Configurazione Media Server salvata!', '✅ Media Server configuration saved!'));
     }
   });
   $$('#jfModeSwitch button').forEach(b => b.addEventListener('click', async () => {
@@ -2106,7 +2116,7 @@
       appState.media.playlists = res.playlists;
       renderPlaylists();
       updateTopTabBadges();
-      toast(`✅ Sync: +${res.added} new, ${res.updated} updated`);
+      toast(L(`✅ Sync: +${res.added} nuove, ${res.updated} aggiornate`, `✅ Sync: +${res.added} new, ${res.updated} updated`));
     } else {
       toast(`⚠️ ${res.error}`);
       if (res.error && res.error.includes('API Key')) $('#btnConfigJf').click();
@@ -2114,7 +2124,7 @@
   });
   $('#btnToggleTailscale').addEventListener('click', async () => {
     const res = await api('/api/tailscale/toggle', { method: 'POST' });
-    toast(res.connected ? '🟢 Tailscale connected!' : '🔴 Tailscale disconnected');
+    toast(res.connected ? L('🟢 Tailscale connesso!', '🟢 Tailscale connected!') : L('🔴 Tailscale disconnesso', '🔴 Tailscale disconnected'));
     setTimeout(refreshJellyfinStatus, 1400);
   });
   $('#btnPingJf').addEventListener('click', refreshJellyfinStatus);
@@ -2223,7 +2233,7 @@
     }));
     box.querySelectorAll('[data-kill-pid]').forEach(b => b.addEventListener('click', async () => {
       const res = await api('/api/dev/kill-pid', { method: 'POST', body: { pid: Number(b.dataset.killPid) } });
-      if (res.ok) { toast(`💀 Killed ${b.dataset.killName}`); setTimeout(loadDevPorts, 250); }
+      if (res.ok) { toast(L(`💀 Terminato ${b.dataset.killName}`, `💀 Killed ${b.dataset.killName}`)); setTimeout(loadDevPorts, 250); }
       else toast(`⚠️ ${res.error || 'Error'}`);
     }));
   }
@@ -2286,8 +2296,8 @@
                 </span>
               ` : ''}
               <button class="btn btn-primary btn-sm" data-svc-open="${esc(s.activeUrl)}" data-svc-mode="${esc(s.openMode || 'browser')}">↗️</button>
-              <button class="btn btn-ghost btn-sm" style="padding:2px 6px;" data-svc-edit="${s.id}" title="Edit">✏️</button>
-              <button class="btn btn-ghost btn-sm" style="padding:2px 6px;" data-svc-del="${s.id}" title="Delete">🗑️</button>
+              <button class="btn btn-ghost btn-sm" style="padding:2px 6px;" data-svc-edit="${s.id}" title="${L('Modifica', 'Edit')}">✏️</button>
+              <button class="btn btn-ghost btn-sm" style="padding:2px 6px;" data-svc-del="${s.id}" title="${L('Elimina', 'Delete')}">🗑️</button>
             </div>
           </div>
         </div>
@@ -2303,9 +2313,9 @@
     }));
     gridEl.querySelectorAll('[data-svc-del]').forEach(b => b.addEventListener('click', async () => {
       const s = appState.dev.services.find(x => x.id === b.dataset.svcDel);
-      if (!s || !confirm(`Remove "${s.name}"?`)) return;
+      if (!s || !confirm(L(`Rimuovere "${s.name}"?`, `Remove "${s.name}"?`))) return;
       const res = await api(`/api/dev/services/${s.id}`, { method: 'DELETE' });
-      if (res.ok) { applyServicesSnapshot(res); toast('🗑️ Service removed'); }
+      if (res.ok) { applyServicesSnapshot(res); toast(L('🗑️ Servizio rimosso', '🗑️ Service removed')); }
     }));
     gridEl.querySelectorAll('[data-svc-move]').forEach(b => b.addEventListener('click', async () => {
       const id = b.dataset.svcMove, dir = Number(b.dataset.dir), did = b.dataset.dev || '';
@@ -2448,10 +2458,10 @@
             </div>
             <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
               <select class="select" data-dev-sort="${dev.id}" style="width:146px; padding:4px 8px; font-size:12px;">
-                <option value="manual" ${dev.sortMode === 'manual' ? 'selected' : ''}>✋ Manual</option>
-                <option value="online" ${dev.sortMode === 'online' ? 'selected' : ''}>🟢 Online first</option>
-                <option value="name" ${dev.sortMode === 'name' ? 'selected' : ''}>🔤 Name (A-Z)</option>
-                <option value="latency" ${dev.sortMode === 'latency' ? 'selected' : ''}>⚡ Latency (ms)</option>
+                <option value="manual" ${dev.sortMode === 'manual' ? 'selected' : ''}>${L('✋ Manuale', '✋ Manual')}</option>
+                <option value="online" ${dev.sortMode === 'online' ? 'selected' : ''}>${L('🟢 Online prima', '🟢 Online first')}</option>
+                <option value="name" ${dev.sortMode === 'name' ? 'selected' : ''}>${L('🔤 Nome (A-Z)', '🔤 Name (A-Z)')}</option>
+                <option value="latency" ${dev.sortMode === 'latency' ? 'selected' : ''}>${L('⚡ Latenza (ms)', '⚡ Latency (ms)')}</option>
               </select>
               <button class="btn btn-ghost btn-sm" data-dev-ping="1">🔄 Ping</button>
               <button class="btn btn-primary btn-sm" data-dev-addsvc="${dev.id}">＋ ${isIt() ? 'Servizio' : 'Service'}</button>
@@ -2600,7 +2610,7 @@
     grid.innerHTML = actions.map(a => `<button class="btn ${a.cls}" data-dpwr="${a.act}" ${a.full ? 'style="grid-column:1/-1;"' : ''}>${a.lbl}</button>`).join('');
     grid.querySelectorAll('[data-dpwr]').forEach(b => b.addEventListener('click', async () => {
       const act = b.dataset.dpwr;
-      if (act !== 'wol' && !confirm(`Send '${act.toUpperCase()}' to ${dev.name}?`)) return;
+      if (act !== 'wol' && !confirm(L(`Inviare '${act.toUpperCase()}' a ${dev.name}?`, `Send '${act.toUpperCase()}' to ${dev.name}?`))) return;
       closeModal('devicePowerModal');
       const res = await api(`/api/dev/devices/${encodeURIComponent(dev.id)}/action`, { method: 'POST', body: { action: act } });
       toast(res.ok ? `✅ ${res.message}` : `⚠️ ${res.error}`);
@@ -2611,7 +2621,7 @@
   function openServiceModal(item = null, defaultDeviceId = '') {
     appState.dev.editingServiceId = item ? item.id : null;
     const did = item ? (item.deviceId || '') : (defaultDeviceId || '');
-    $('#svcModalTitle').textContent = item ? '✏️ Edit Service' : '🌐 New Monitored Service';
+    $('#svcModalTitle').textContent = item ? L('✏️ Modifica Servizio', '✏️ Edit Service') : L('🌐 Nuovo Servizio da Monitorare', '🌐 New Monitored Service');
 
     const sel = $('#smDeviceId');
     sel.innerHTML = `<option value="">🌐 ${isIt() ? 'Standalone / Local Dev' : 'Standalone / Local Dev'}</option>`
@@ -2670,14 +2680,14 @@
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => { $('#dmCustomImg').value = String(reader.result || ''); toast('🖼️ Image loaded!'); };
+    reader.onload = () => { $('#dmCustomImg').value = String(reader.result || ''); toast(L('🖼️ Immagine caricata!', '🖼️ Image loaded!')); };
     reader.readAsDataURL(file);
   });
 
   $('#btnAddDeviceTop').addEventListener('click', () => openDeviceModal(null, 'linux'));
   $('#btnSaveDevice').addEventListener('click', async () => {
     const name = $('#dmName').value.trim();
-    if (!name) return toast('⚠️ Enter a device name');
+    if (!name) return toast(L('⚠️ Inserisci un nome dispositivo', '⚠️ Enter a device name'));
     const type = $('#dmType').value;
     const body = {
       name, type,
@@ -2698,13 +2708,13 @@
     const res = appState.dev.editingDeviceId
       ? await api(`/api/dev/devices/${encodeURIComponent(appState.dev.editingDeviceId)}`, { method: 'PUT', body })
       : await api('/api/dev/devices', { method: 'POST', body });
-    if (res.ok) { applyServicesSnapshot(res); closeModal('deviceModal'); toast('✅ Device saved!'); }
+    if (res.ok) { applyServicesSnapshot(res); closeModal('deviceModal'); toast(L('✅ Dispositivo salvato!', '✅ Device saved!')); }
   });
   $('#btnDeleteDevice').addEventListener('click', async () => {
     const id = appState.dev.editingDeviceId;
-    if (!id || !confirm('Delete this device and its attached services?')) return;
+    if (!id || !confirm(L('Eliminare questo dispositivo e i servizi collegati?', 'Delete this device and its attached services?'))) return;
     const res = await api(`/api/dev/devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (res.ok) { applyServicesSnapshot(res); closeModal('deviceModal'); toast('🗑️ Device deleted'); }
+    if (res.ok) { applyServicesSnapshot(res); closeModal('deviceModal'); toast(L('🗑️ Dispositivo eliminato', '🗑️ Device deleted')); }
   });
 
   $('#btnAddService').addEventListener('click', () => openServiceModal(null, ''));
@@ -2712,7 +2722,7 @@
     const name = $('#smName').value.trim();
     const url = $('#smUrl').value.trim();
     const port = Number($('#smPort').value) || 0;
-    if (!name || (!url && !port)) return toast('⚠️ Enter Name and URL (or Port)');
+    if (!name || (!url && !port)) return toast(L('⚠️ Inserisci Nome e URL (o Porta)', '⚠️ Enter Name and URL (or Port)'));
     const body = {
       deviceId: $('#smDeviceId').value || '',
       port, name, url,
@@ -2724,7 +2734,7 @@
     const res = appState.dev.editingServiceId
       ? await api(`/api/dev/services/${appState.dev.editingServiceId}`, { method: 'PUT', body })
       : await api('/api/dev/services', { method: 'POST', body });
-    if (res.ok) { applyServicesSnapshot(res); closeModal('serviceModal'); toast('✅ Service saved!'); }
+    if (res.ok) { applyServicesSnapshot(res); closeModal('serviceModal'); toast(L('✅ Servizio salvato!', '✅ Service saved!')); }
   });
 
   $('#selSortOther').addEventListener('change', async (e) => {
@@ -2811,14 +2821,14 @@
 
     box.querySelectorAll('[data-dl-bkp]').forEach(b => b.addEventListener('click', async () => {
       const res = await api('/api/backup/download', { method: 'POST', body: { filename: b.dataset.dlBkp } });
-      if (res.ok) { appState.dev.backups = res.backups; renderBackupPanel(); toast('✅ Downloaded locally!'); }
+      if (res.ok) { appState.dev.backups = res.backups; renderBackupPanel(); toast(L('✅ Scaricato in locale!', '✅ Downloaded locally!')); }
       else toast(`⚠️ ${res.error}`);
     }));
     box.querySelectorAll('[data-del-bkp]').forEach(b => b.addEventListener('click', async () => {
       const fn = b.dataset.delBkp;
-      if (!confirm(`Delete "${fn}"?`)) return;
+      if (!confirm(L(`Eliminare "${fn}"?`, `Delete "${fn}"?`))) return;
       const res = await api(`/api/backup/${encodeURIComponent(fn)}?scope=both`, { method: 'DELETE' });
-      if (res.ok) { appState.dev.backups = res.backups; renderBackupPanel(); toast('🗑️ Deleted'); }
+      if (res.ok) { appState.dev.backups = res.backups; renderBackupPanel(); toast(L('🗑️ Eliminato', '🗑️ Deleted')); }
     }));
   }
 
@@ -2847,7 +2857,7 @@
       appState.dev.backups = res.backups;
       appState.dev.driveReachable = Boolean(res.driveReachable);
       renderBackupPanel();
-      toast(res.driveSynced ? `✅☁️ Backup + Cloud Sync: ${res.filename}` : `✅ Backup created: ${res.filename}`);
+      toast(res.driveSynced ? L(`✅☁️ Backup + Sync Cloud: ${res.filename}`, `✅☁️ Backup + Cloud Sync: ${res.filename}`) : L(`✅ Backup creato: ${res.filename}`, `✅ Backup created: ${res.filename}`));
     } else toast(`⚠️ ${res.error || 'Backup error'}`);
   }
 
@@ -2863,22 +2873,22 @@
   $('#btnRefreshBackups').addEventListener('click', loadBackupStatus);
   $('#btnKillOtherNode').addEventListener('click', async () => {
     const res = await api('/api/dev/kill-node', { method: 'POST' });
-    toast(res.killed > 0 ? `💣 Killed ${res.killed} node.exe` : 'ℹ️ No other node.exe running');
+    toast(res.killed > 0 ? L(`💣 Terminati ${res.killed} node.exe`, `💣 Killed ${res.killed} node.exe`) : L('ℹ️ Nessun altro node.exe attivo', 'ℹ️ No other node.exe running'));
     setTimeout(loadDevPorts, 250);
   });
   $('#btnBackupNow').addEventListener('click', triggerManualBackupUI);
   $('#btnBackupGuide').addEventListener('click', openRcloneGuideModal);
-  $('#btnRunRcloneConfig').addEventListener('click', async () => { await api('/api/backup/rclone-config', { method: 'POST' }); toast('⚙️ rclone config opened'); });
-  $('#btnGuideLaunchRclone').addEventListener('click', async () => { await api('/api/backup/rclone-config', { method: 'POST' }); toast('⚙️ rclone config opened'); });
+  $('#btnRunRcloneConfig').addEventListener('click', async () => { await api('/api/backup/rclone-config', { method: 'POST' }); toast(L('⚙️ Aperto rclone config', '⚙️ rclone config opened')); });
+  $('#btnGuideLaunchRclone').addEventListener('click', async () => { await api('/api/backup/rclone-config', { method: 'POST' }); toast(L('⚙️ Aperto rclone config', '⚙️ rclone config opened')); });
   $('#btnTestRcloneRemote').addEventListener('click', async () => {
-    toast('🧪 Testing remote...');
+    toast(L('🧪 Test remote in corso...', '🧪 Testing remote...'));
     const res = await api('/api/backup/test-remote', { method: 'POST', body: { remote: $('#inpBackupRemote').value.trim() } });
     toast(res.ok ? `✅ ${res.message}` : `⚠️ ${res.error}`);
   });
   $('#btnSyncDriveNow').addEventListener('click', async () => {
-    toast('☁️ Syncing...');
+    toast(L('☁️ Sincronizzazione...', '☁️ Syncing...'));
     const res = await api('/api/backup/sync-drive', { method: 'POST' });
-    if (res.ok) { appState.dev.backupConfig = res.config; appState.dev.backups = res.backups; appState.dev.driveReachable = Boolean(res.driveReachable); renderBackupPanel(); toast('☁️ Cloud synced!'); }
+    if (res.ok) { appState.dev.backupConfig = res.config; appState.dev.backups = res.backups; appState.dev.driveReachable = Boolean(res.driveReachable); renderBackupPanel(); toast(L('☁️ Cloud sincronizzato!', '☁️ Cloud synced!')); }
     else toast(`⚠️ ${res.error || 'Sync error'}`);
   });
   $('#btnOpenBackupDir').addEventListener('click', () => api('/api/backup/open-folder', { method: 'POST' }));
@@ -2898,7 +2908,7 @@
         dateFormat: $('#selBackupDateFmt')?.value || 'YYYY-MM-DD_HH-mm-ss'
       }
     });
-    if (res.ok) { appState.dev.backupConfig = res.config; appState.dev.backups = res.backups; appState.dev.driveReachable = Boolean(res.driveReachable); renderBackupPanel(); toast('✅ Backup settings saved!'); }
+    if (res.ok) { appState.dev.backupConfig = res.config; appState.dev.backups = res.backups; appState.dev.driveReachable = Boolean(res.driveReachable); renderBackupPanel(); toast(L('✅ Impostazioni backup salvate!', '✅ Backup settings saved!')); }
   });
 
   // ==========================================================================
@@ -2950,7 +2960,7 @@
   function renderPsProfile() {
     const sh = appState.shell;
     $('#selPsEdition').innerHTML = sh.editions.map(e => `<option value="${esc(e.id)}" ${e.id === sh.edition ? 'selected' : ''}>${esc(e.label)}</option>`).join('');
-    $('#lblPsProfilePath').textContent = sh.profilePath || 'Non rilevato';
+    $('#lblPsProfilePath').textContent = sh.profilePath || L('Non rilevato', 'Not detected');
     $('#psRawEditor').value = sh.profileRaw;
     $('#psDoubleIexBanner').classList.toggle('visible', sh.hasDoubleIex);
 
@@ -2967,14 +2977,14 @@
 
     const box = $('#psFunctionsContainer');
     if (filtered.length === 0) {
-      box.innerHTML = `<div class="empty-state">Nessuna funzione trovata nel profilo PowerShell.<br/>Clicca <b>＋ Nuova Funzione</b> o esplora <b>✨ Comandi Consigliati</b>!</div>`;
+      box.innerHTML = `<div class="empty-state">${L('Nessuna funzione trovata nel profilo PowerShell.<br/>Clicca <b>＋ Nuova Funzione</b> o esplora <b>✨ Comandi Consigliati</b>!', 'No functions found in your PowerShell profile.<br/>Click <b>＋ New Function</b> or explore <b>✨ Recommended Commands</b>!')}</div>`;
       return;
     }
 
     // Raggruppa per sezione ##
     const groups = new Map();
     for (const f of filtered) {
-      const sec = f.section || 'Generale';
+      const sec = f.section || L('Generale', 'General');
       if (!groups.has(sec)) groups.set(sec, []);
       groups.get(sec).push(f);
     }
@@ -2995,12 +3005,12 @@
               <div class="ps-fn-code">${esc(fn.body)}</div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:auto;">
                 <div style="display:flex; gap:5px;">
-                  <button class="btn btn-primary btn-sm" data-ps-run="${esc(fn.name)}" data-ps-hasp="${fn.hasParams ? '1' : '0'}" title="Avvia in Windows Terminal">▶️ ${isIt() ? 'Esegui' : 'Run'}</button>
-                  <button class="btn btn-ghost btn-sm" data-ps-copy="${esc(fn.name)}" title="Copia nome comando">📋</button>
+                  <button class="btn btn-primary btn-sm" data-ps-run="${esc(fn.name)}" data-ps-hasp="${fn.hasParams ? '1' : '0'}" title="${L('Avvia in Windows Terminal', 'Run in Windows Terminal')}">▶️ ${L('Esegui', 'Run')}</button>
+                  <button class="btn btn-ghost btn-sm" data-ps-copy="${esc(fn.name)}" title="${L('Copia nome comando', 'Copy command name')}">📋</button>
                 </div>
                 <div style="display:flex; gap:3px;">
-                  <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-ps-edit="${esc(fn.name)}" title="Modifica funzione">✏️</button>
-                  <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-ps-del="${esc(fn.name)}" title="Elimina dal $PROFILE">🗑️</button>
+                  <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-ps-edit="${esc(fn.name)}" title="${L('Modifica funzione', 'Edit function')}">✏️</button>
+                  <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-ps-del="${esc(fn.name)}" title="${L('Elimina dal $PROFILE', 'Delete from $PROFILE')}">🗑️</button>
                 </div>
               </div>
             </div>
@@ -3013,16 +3023,16 @@
       const name = b.dataset.psRun;
       let cmd = name;
       if (b.dataset.psHasp === '1') {
-        const extra = prompt(`Parametri opzionali per "${name}" (es. -Lan, -Connect — lascia vuoto per default):`, '');
+        const extra = prompt(L(`Parametri opzionali per "${name}" (es. -Lan, -Connect — lascia vuoto per default):`, `Optional parameters for "${name}" (e.g. -Lan, -Connect — leave blank for default):`), '');
         if (extra === null) return;
         if (extra.trim()) cmd = `${name} ${extra.trim()}`;
       }
-      toast(`⚡ Avvio "${cmd}" nel terminale...`);
+      toast(L(`⚡ Avvio "${cmd}" nel terminale...`, `⚡ Running "${cmd}" in terminal...`));
       await api('/api/shell/profile/run', { method: 'POST', body: { edition: sh.edition, command: cmd } });
     }));
     box.querySelectorAll('[data-ps-copy]').forEach(b => b.addEventListener('click', () => {
       navigator.clipboard?.writeText(b.dataset.psCopy).catch(() => {});
-      toast(`📋 Copiato: ${b.dataset.psCopy}`);
+      toast(L(`📋 Copiato: ${b.dataset.psCopy}`, `📋 Copied: ${b.dataset.psCopy}`));
     }));
     box.querySelectorAll('[data-ps-edit]').forEach(b => b.addEventListener('click', () => {
       const fn = sh.functions.find(x => x.name === b.dataset.psEdit);
@@ -3030,19 +3040,19 @@
     }));
     box.querySelectorAll('[data-ps-del]').forEach(b => b.addEventListener('click', async () => {
       const fnName = b.dataset.psDel;
-      if (!confirm(`Eliminare la funzione "${fnName}" dal tuo $PROFILE? (Verrà creato un .bak)`)) return;
+      if (!confirm(L(`Eliminare la funzione "${fnName}" dal tuo $PROFILE? (Verrà creato un .bak)`, `Delete function "${fnName}" from your $PROFILE? (A .bak backup will be created)`))) return;
       const res = await api('/api/shell/profile/function', { method: 'DELETE', body: { edition: sh.edition, name: fnName } });
       if (res.ok) {
         sh.profileRaw = res.raw; sh.functions = res.functions; sh.sections = res.sections; sh.hasDoubleIex = res.hasDoubleIex;
         renderPsProfile(); renderPsPresets(); updateTopTabBadges();
-        toast(`🗑️ Funzione "${fnName}" rimossa`);
+        toast(L(`🗑️ Funzione "${fnName}" rimossa`, `🗑️ Function "${fnName}" removed`));
       }
     }));
   }
 
   function openPsFuncModal(fn = null) {
     appState.shell.editingPsName = fn ? fn.name : null;
-    $('#psFuncModalTitle').textContent = fn ? `✏️ Modifica: ${fn.name}` : '⚡ Nuova Funzione PowerShell';
+    $('#psFuncModalTitle').textContent = fn ? L(`✏️ Modifica: ${fn.name}`, `✏️ Edit: ${fn.name}`) : L('⚡ Nuova Funzione PowerShell', '⚡ New PowerShell Function');
     $('#psfName').value = fn ? fn.name : '';
     $('#psfSection').value = fn ? (fn.section || 'General') : 'Dev';
     $('#psfBody').value = fn ? fn.body : '';
@@ -3062,7 +3072,7 @@
 
     const grid = $('#sshHostsGrid');
     if (sh.sshHosts.length === 0) {
-      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Nessun host trovato in <code>~/.ssh/config</code>. Clicca <b>＋ Nuovo Host</b>.</div>`;
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">${L('Nessun host trovato in <code>~/.ssh/config</code>. Clicca <b>＋ Nuovo Host</b>.', 'No hosts found in <code>~/.ssh/config</code>. Click <b>＋ New Host</b>.')}</div>`;
       return;
     }
     grid.innerHTML = sh.sshHosts.map(h => `
@@ -3079,7 +3089,7 @@
         <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:auto; padding-top:4px;">
           <div style="display:flex; gap:5px;">
             <button class="btn btn-primary btn-sm" data-ssh-conn="${esc(h.host)}">💻 SSH</button>
-            <button class="btn btn-sm" data-ssh-copy="ssh ${esc(h.host)}" title="Copia comando ssh">📋</button>
+            <button class="btn btn-sm" data-ssh-copy="ssh ${esc(h.host)}" title="${L('Copia comando ssh', 'Copy ssh command')}">📋</button>
           </div>
           <div style="display:flex; gap:3px;">
             <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-ssh-edit="${esc(h.host)}">✏️</button>
@@ -3090,12 +3100,12 @@
     `).join('');
 
     grid.querySelectorAll('[data-ssh-conn]').forEach(b => b.addEventListener('click', async () => {
-      toast(`💻 Connessione SSH a ${b.dataset.sshConn}...`);
+      toast(L(`💻 Connessione SSH a ${b.dataset.sshConn}...`, `💻 Connecting via SSH to ${b.dataset.sshConn}...`));
       await api('/api/shell/ssh/connect', { method: 'POST', body: { host: b.dataset.sshConn } });
     }));
     grid.querySelectorAll('[data-ssh-copy]').forEach(b => b.addEventListener('click', () => {
       navigator.clipboard?.writeText(b.dataset.sshCopy).catch(() => {});
-      toast(`📋 Copiato: ${b.dataset.sshCopy}`);
+      toast(L(`📋 Copiato: ${b.dataset.sshCopy}`, `📋 Copied: ${b.dataset.sshCopy}`));
     }));
     grid.querySelectorAll('[data-ssh-edit]').forEach(b => b.addEventListener('click', () => {
       const h = sh.sshHosts.find(x => x.host === b.dataset.sshEdit);
@@ -3103,15 +3113,15 @@
     }));
     grid.querySelectorAll('[data-ssh-del]').forEach(b => b.addEventListener('click', async () => {
       const hostName = b.dataset.sshDel;
-      if (!confirm(`Eliminare l'host "${hostName}" da ~/.ssh/config?`)) return;
+      if (!confirm(L(`Eliminare l'host "${hostName}" da ~/.ssh/config?`, `Delete host "${hostName}" from ~/.ssh/config?`))) return;
       const res = await api('/api/shell/ssh/host', { method: 'DELETE', body: { host: hostName } });
-      if (res.ok) { sh.sshRaw = res.raw; sh.sshHosts = res.hosts; renderSshConfig(); toast(`🗑️ Host "${hostName}" eliminato`); }
+      if (res.ok) { sh.sshRaw = res.raw; sh.sshHosts = res.hosts; renderSshConfig(); toast(L(`🗑️ Host "${hostName}" eliminato`, `🗑️ Host "${hostName}" deleted`)); }
     }));
   }
 
   function openSshHostModal(h = null) {
     appState.shell.editingSshHost = h ? h.host : null;
-    $('#sshModalTitle').textContent = h ? `✏️ Modifica Host: ${h.host}` : '🔑 Nuovo Host SSH';
+    $('#sshModalTitle').textContent = h ? L(`✏️ Modifica Host: ${h.host}`, `✏️ Edit Host: ${h.host}`) : L('🔑 Nuovo Host SSH', '🔑 New SSH Host');
     $('#shAlias').value = h ? h.host : '';
     $('#shHostName').value = h ? h.hostName : '';
     $('#shUser').value = h ? (h.user || '') : 'user';
@@ -3155,7 +3165,7 @@
       if (res.ok) {
         sh.profileRaw = res.raw; sh.functions = res.functions; sh.sections = res.sections; sh.hasDoubleIex = res.hasDoubleIex;
         renderPsProfile(); renderPsPresets(); updateTopTabBadges();
-        toast(`✅ "${pr.name}" aggiunto al tuo $PROFILE!`);
+        toast(L(`✅ "${pr.name}" aggiunto al tuo $PROFILE!`, `✅ "${pr.name}" added to your $PROFILE!`));
       }
     }));
   }
@@ -3166,14 +3176,14 @@
   $$('#sshModeSwitch button').forEach(b => b.addEventListener('click', () => { appState.shell.sshMode = b.dataset.sshmode; renderSshConfig(); }));
   $('#selPsEdition').addEventListener('change', e => loadPsProfile(e.target.value));
   $('#psSearch').addEventListener('input', e => { appState.shell.psSearch = e.target.value; renderPsProfile(); });
-  $('#btnShellRefresh').addEventListener('click', () => { toast('🔄 Ricarico $PROFILE e ~/.ssh/config...'); loadShellAll(); });
+  $('#btnShellRefresh').addEventListener('click', () => { toast(L('🔄 Ricarico $PROFILE e ~/.ssh/config...', '🔄 Reloading $PROFILE & ~/.ssh/config...')); loadShellAll(); });
   $('#btnAddPsFunc').addEventListener('click', () => openPsFuncModal(null));
   $('#btnSavePsFunc').addEventListener('click', async () => {
     const sh = appState.shell;
     const name = $('#psfName').value.trim();
     const section = $('#psfSection').value.trim() || 'Generale';
     const body = $('#psfBody').value.trim();
-    if (!name || !body) return toast('⚠️ Inserisci Nome e Corpo della funzione');
+    if (!name || !body) return toast(L('⚠️ Inserisci Nome e Corpo della funzione', '⚠️ Enter Function Name and Body'));
     const res = await api('/api/shell/profile/function', {
       method: 'POST',
       body: { edition: sh.edition, originalName: sh.editingPsName || '', name, section, body }
@@ -3181,9 +3191,9 @@
     if (res.ok) {
       sh.profileRaw = res.raw; sh.functions = res.functions; sh.sections = res.sections; sh.hasDoubleIex = res.hasDoubleIex;
       closeModal('psFuncModal'); renderPsProfile(); renderPsPresets(); updateTopTabBadges();
-      toast(`💾 Funzione "${name}" salvata nel $PROFILE!`);
+      toast(L(`💾 Funzione "${name}" salvata nel $PROFILE!`, `💾 Function "${name}" saved to $PROFILE!`));
     } else {
-      toast(`⚠️ ${res.error || 'Errore salvataggio'}`);
+      toast(`⚠️ ${res.error || L('Errore salvataggio', 'Save error')}`);
     }
   });
   $('#btnSavePsRaw').addEventListener('click', async () => {
@@ -3192,7 +3202,7 @@
     if (res.ok) {
       sh.profileRaw = res.raw; sh.functions = res.functions; sh.sections = res.sections; sh.hasDoubleIex = res.hasDoubleIex;
       renderPsProfile(); renderPsPresets(); updateTopTabBadges();
-      toast('💾 File $PROFILE salvato (creato .bak)!');
+      toast(L('💾 File $PROFILE salvato (creato .bak)!', '💾 $PROFILE saved (.bak backup created)!'));
     }
   });
   $('#btnFixDoubleIex').addEventListener('click', async () => {
@@ -3201,12 +3211,12 @@
     if (res.ok) {
       sh.profileRaw = res.raw; sh.functions = res.functions; sh.sections = res.sections; sh.hasDoubleIex = res.hasDoubleIex;
       renderPsProfile();
-      toast('✅ Doppio Invoke-Expression corretto!');
+      toast(L('✅ Doppio Invoke-Expression corretto!', '✅ Duplicate Invoke-Expression fixed!'));
     }
   });
   $('#btnCopyPsPath').addEventListener('click', () => {
     navigator.clipboard?.writeText(appState.shell.profilePath || '').catch(() => {});
-    toast('📋 Percorso $PROFILE copiato!');
+    toast(L('📋 Percorso $PROFILE copiato!', '📋 $PROFILE path copied!'));
   });
   $('#btnOpenPsCode').addEventListener('click', () => api('/api/shell/open-file', { method: 'POST', body: { target: 'ps', edition: appState.shell.edition, editor: 'code' } }));
   $('#btnOpenPsNotepad').addEventListener('click', () => api('/api/shell/open-file', { method: 'POST', body: { target: 'ps', edition: appState.shell.edition, editor: 'notepad' } }));
@@ -3216,7 +3226,7 @@
     const sh = appState.shell;
     const host = $('#shAlias').value.trim();
     const hostName = $('#shHostName').value.trim();
-    if (!host || !hostName) return toast('⚠️ Inserisci Alias Host e HostName/IP');
+    if (!host || !hostName) return toast(L('⚠️ Inserisci Alias Host e HostName/IP', '⚠️ Enter Host Alias and HostName/IP'));
     const res = await api('/api/shell/ssh/host', {
       method: 'POST',
       body: {
@@ -3232,12 +3242,12 @@
     if (res.ok) {
       sh.sshRaw = res.raw; sh.sshHosts = res.hosts;
       closeModal('sshHostModal'); renderSshConfig();
-      toast(`💾 Host SSH "${host}" salvato!`);
+      toast(L(`💾 Host SSH "${host}" salvato!`, `💾 SSH Host "${host}" saved!`));
     }
   });
   $('#btnSaveSshRaw').addEventListener('click', async () => {
     const res = await api('/api/shell/ssh/raw', { method: 'PUT', body: { raw: $('#sshRawEditor').value } });
-    if (res.ok) { appState.shell.sshRaw = res.raw; appState.shell.sshHosts = res.hosts; renderSshConfig(); toast('💾 ~/.ssh/config salvato (creato .bak)!'); }
+    if (res.ok) { appState.shell.sshRaw = res.raw; appState.shell.sshHosts = res.hosts; renderSshConfig(); toast(L('💾 ~/.ssh/config salvato (creato .bak)!', '💾 ~/.ssh/config saved (.bak backup created)!')); }
   });
   $('#btnOpenSshCode').addEventListener('click', () => api('/api/shell/open-file', { method: 'POST', body: { target: 'ssh', editor: 'code' } }));
   $('#btnOpenSshNotepad').addEventListener('click', () => api('/api/shell/open-file', { method: 'POST', body: { target: 'ssh', editor: 'notepad' } }));
@@ -3251,7 +3261,7 @@
     const d = Math.floor(s / 86400);
     const h = Math.floor((s % 86400) / 3600);
     const m = Math.floor((s % 3600) / 60);
-    if (d > 0) return `${d}g ${h}h ${m}m`;
+    if (d > 0) return `${d}${isIt() ? 'g' : 'd'} ${h}h ${m}m`;
     if (h > 0) return `${h}h ${m}m`;
     return `${m}m`;
   }
@@ -3278,27 +3288,27 @@
     const badge = $('#pcCalibBadge');
 
     if (cal.lastCalibrationAt) {
-      const dTxt = new Date(`${cal.lastCalibrationAt}T12:00:00`).toLocaleDateString('it-IT');
-      const agoTxt = cal.daysSince === 0 ? 'oggi' : (cal.daysSince === 1 ? '1 giorno fa' : `${cal.daysSince} giorni fa`);
-      $('#pcCalibTitle').textContent = `Ultima calibrazione: ${dTxt} (${agoTxt})`;
+      const dTxt = new Date(`${cal.lastCalibrationAt}T12:00:00`).toLocaleDateString(isIt() ? 'it-IT' : 'en-US');
+      const agoTxt = cal.daysSince === 0 ? L('oggi', 'today') : (cal.daysSince === 1 ? L('1 giorno fa', '1 day ago') : L(`${cal.daysSince} giorni fa`, `${cal.daysSince} days ago`));
+      $('#pcCalibTitle').textContent = L(`Ultima calibrazione: ${dTxt} (${agoTxt})`, `Last calibration: ${dTxt} (${agoTxt})`);
       if (cal.due) {
         box.classList.add('due');
         badge.className = 'pill pill-medium';
-        badge.textContent = isIt() ? '⚠️ Consigliata ora' : '⚠️ Calibration due';
-        $('#pcCalibSub').textContent = `Sono passati più di ${cal.calibrationIntervalDays} giorni dall'ultima calibrazione.`;
+        badge.textContent = L('⚠️ Consigliata ora', '⚠️ Calibration due');
+        $('#pcCalibSub').textContent = L(`Sono passati più di ${cal.calibrationIntervalDays} giorni dall'ultima calibrazione.`, `More than ${cal.calibrationIntervalDays} days since your last calibration.`);
       } else {
         box.classList.remove('due');
         badge.className = 'pill pill-low';
-        badge.textContent = isIt() ? '✅ In regola' : '✅ Up to date';
+        badge.textContent = L('✅ In regola', '✅ Up to date');
         const rem = Math.max(1, cal.calibrationIntervalDays - (cal.daysSince || 0));
-        $('#pcCalibSub').textContent = `Prossima calibrazione consigliata tra circa ${rem} giorni.`;
+        $('#pcCalibSub').textContent = L(`Prossima calibrazione consigliata tra circa ${rem} giorni.`, `Next recommended calibration in ~${rem} days.`);
       }
     } else {
       box.classList.remove('due');
       $('#pcCalibTitle').textContent = isIt() ? 'Ultima calibrazione: mai registrata' : 'Last calibration: never logged';
       badge.className = 'pill';
       badge.textContent = isIt() ? 'ℹ️ Non tracciata' : 'ℹ️ Not tracked';
-      $('#pcCalibSub').textContent = 'Premi "✅ Fatta Oggi" o "📅 Registra Data" per iniziare il monitoraggio.';
+      $('#pcCalibSub').textContent = L('Premi "✅ Fatta Oggi" o "📅 Registra Data" per iniziare il monitoraggio.', 'Click "✅ Done Today" or "📅 Log Date / Note" to start tracking.');
     }
 
     const histBox = $('#pcCalibHistory');
@@ -3307,15 +3317,15 @@
       histBox.innerHTML = '';
     } else {
       histBox.innerHTML = hist.slice(0, 6).map(h => {
-        const dt = new Date(`${h.date}T12:00:00`).toLocaleDateString('it-IT');
-        const hp = h.healthPct !== null && h.healthPct !== undefined ? ` • Salute ${h.healthPct}%` : '';
-        const cyc = h.cycleCount ? ` • ${h.cycleCount} cicli` : '';
+        const dt = new Date(`${h.date}T12:00:00`).toLocaleDateString(isIt() ? 'it-IT' : 'en-US');
+        const hp = h.healthPct !== null && h.healthPct !== undefined ? L(` • Salute ${h.healthPct}%`, ` • Health ${h.healthPct}%`) : '';
+        const cyc = h.cycleCount ? L(` • ${h.cycleCount} cicli`, ` • ${h.cycleCount} cycles`) : '';
         return `
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 8px; margin-top:4px; border-radius:7px; background:var(--surface); border:1px solid var(--border); font-size:11.5px;">
             <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
               <strong>${dt}</strong>${hp}${cyc}${h.note ? ` — <span style="color:var(--text-2);">${esc(h.note)}</span>` : ''}
             </div>
-            <button class="btn btn-ghost btn-sm" style="padding:1px 5px;" data-del-calib="${esc(h.id)}" title="Rimuovi voce">✕</button>
+            <button class="btn btn-ghost btn-sm" style="padding:1px 5px;" data-del-calib="${esc(h.id)}" title="${L('Rimuovi voce', 'Remove entry')}">✕</button>
           </div>
         `;
       }).join('');
@@ -3325,7 +3335,7 @@
         if (res && res.ok) {
           if (appState.pc.snapshot) appState.pc.snapshot.calibration = res.calibration;
           renderPcCalibration(res.calibration);
-          toast('🗑️ Voce calibrazione rimossa');
+          toast(L('🗑️ Voce calibrazione rimossa', '🗑️ Calibration entry removed'));
         }
       }));
     }
@@ -3352,22 +3362,22 @@
       if (b.estimatedRunMin > 0 && !b.powerOnline) {
         const rh = Math.floor(b.estimatedRunMin / 60);
         const rm = b.estimatedRunMin % 60;
-        subParts.push(`Autonomia stimata: ${rh > 0 ? `${rh}h ` : ''}${rm}m`);
+        subParts.push(`${L('Autonomia stimata', 'Estimated runtime')}: ${rh > 0 ? `${rh}h ` : ''}${rm}m`);
       }
       if (b.manufacturer) subParts.push(b.manufacturer);
       if (b.batteryName) subParts.push(b.batteryName);
-      $('#pcBatSubInfo').textContent = subParts.length ? subParts.join(' • ') : 'Batteria rilevata e attiva';
+      $('#pcBatSubInfo').textContent = subParts.length ? subParts.join(' • ') : L('Batteria rilevata e attiva', 'Battery detected and active');
     } else {
       $('#pcBatPct').textContent = 'AC';
       $('#pcBatFill').style.width = '100%';
       $('#pcBatFill').className = 'bat-fill ac';
-      $('#pcBatSubInfo').textContent = 'Nessuna batteria interna rilevata';
+      $('#pcBatSubInfo').textContent = L('Nessuna batteria interna rilevata', 'No internal battery detected');
     }
 
     $('#pcBatHealth').textContent = b.healthPct !== null && b.healthPct !== undefined ? `${b.healthPct}%` : 'N/D';
     $('#pcBatHealth').style.color = (b.healthPct !== null && b.healthPct < 75) ? 'var(--amber)' : 'var(--green)';
     $('#pcBatWear').textContent = b.wearPct !== null && b.wearPct !== undefined ? `${b.wearPct}%` : 'N/D';
-    $('#pcBatCycles').textContent = b.cycleCount > 0 ? String(b.cycleCount) : (b.hasXmlData ? '0 / N/D' : '--');
+    $('#pcBatCycles').textContent = b.cycleCount > 0 ? String(b.cycleCount) : (b.hasXmlData ? L('0 / N/D', '0 / N/A') : '--');
 
     if (b.designCapacityMwh > 0 && b.fullChargeCapacityMwh > 0) {
       $('#pcBatCap').textContent = `${(b.fullChargeCapacityMwh / 1000).toFixed(1)} / ${(b.designCapacityMwh / 1000).toFixed(1)} Wh`;
@@ -3381,8 +3391,8 @@
     const trendBox = $('#pcBatTrendBars');
     const hist = b.capacityHistory || [];
     if (hist.length === 0) {
-      trendBox.innerHTML = `<div style="font-size:11.5px; color:var(--muted); margin:auto;">Storico capacità non ancora disponibile (genera un Battery Report).</div>`;
-      $('#pcBatHistRange').textContent = 'Nessuno storico';
+      trendBox.innerHTML = `<div style="font-size:11.5px; color:var(--muted); margin:auto;">${L('Storico capacità non ancora disponibile (genera un Battery Report).', 'Capacity history not available yet (generate a Battery Report).')}</div>`;
+      $('#pcBatHistRange').textContent = L('Nessuno storico', 'No history');
     } else {
       $('#pcBatHistRange').textContent = `${hist[0].date} → ${hist[hist.length - 1].date}`;
       trendBox.innerHTML = hist.map(pt => {
@@ -3404,8 +3414,8 @@
     // 3. Reports status
     const reps = snap.reports || {};
     const fmtRep = (obj, fname) => obj && obj.exists
-      ? `Desktop\\${fname} • Aggiornato ${new Date(obj.mtime).toLocaleString('it-IT')}`
-      : `Desktop\\${fname} • non ancora generato`;
+      ? `Desktop\\${fname} • ${L('Aggiornato', 'Updated')} ${new Date(obj.mtime).toLocaleString(isIt() ? 'it-IT' : 'en-US')}`
+      : `Desktop\\${fname} • ${L('non ancora generato', 'not generated yet')}`;
     $('#lblRepBattery').textContent = fmtRep(reps.battery, 'battery-report.html');
     $('#lblRepSleep').textContent = fmtRep(reps.sleepstudy, 'sleepstudy-report.html');
     $('#lblRepEnergy').textContent = fmtRep(reps.energy, 'energy-report.html');
@@ -3451,7 +3461,7 @@
       net.wifiName ? `<span class="pill pill-accent">📶 ${esc(net.wifiName)}${net.wifiSignal ? ` (${esc(net.wifiSignal)})` : ''}</span>` : '',
       net.lanIp ? `<span class="pill">🏠 LAN: ${esc(net.lanIp)}</span>` : '',
       net.tailscaleIp ? `<span class="pill pill-purple">🌐 Tailscale: ${esc(net.tailscaleIp)}</span>` : '',
-      sys.lastBootIso ? `<span class="pill">🔄 Boot: ${new Date(sys.lastBootIso).toLocaleString('it-IT')}</span>` : ''
+      sys.lastBootIso ? `<span class="pill">🔄 Boot: ${new Date(sys.lastBootIso).toLocaleString(isIt() ? 'it-IT' : 'en-US')}</span>` : ''
     ].filter(Boolean).join('');
 
     // 5. Power Plans
@@ -3460,17 +3470,17 @@
     if (plans.length > 0) {
       selPlan.innerHTML = plans.map(p => `<option value="${esc(p.guid)}" ${p.active ? 'selected' : ''}>${p.active ? '⚡ ' : ''}${esc(p.name)}</option>`).join('');
     } else {
-      selPlan.innerHTML = `<option value="">(Nessun piano rilevato)</option>`;
+      selPlan.innerHTML = `<option value="">${L('(Nessun piano rilevato)', '(No power plan detected)')}</option>`;
     }
   }
 
   async function triggerPcReport(type) {
     const msgs = {
-      battery: '📊 Genero battery-report.html sul Desktop...',
-      sleepstudy: '🌙 Genero sleepstudy-report.html (accetta eventuale UAC)...',
-      energy: isIt() ? '⚡ Energy Report (60s) in corso — accetta UAC e attendi...' : '⚡ Energy Report (60s) running — accept UAC and wait...'
+      battery: L('📊 Genero battery-report.html sul Desktop...', '📊 Generating battery-report.html on Desktop...'),
+      sleepstudy: L('🌙 Genero sleepstudy-report.html (accetta eventuale UAC)...', '🌙 Generating sleepstudy-report.html (accept UAC)...'),
+      energy: L('⚡ Energy Report (60s) in corso — accetta UAC e attendi...', '⚡ Energy Report (60s) running — accept UAC and wait...')
     };
-    toast(msgs[type] || '⏳ Generazione report...');
+    toast(msgs[type] || L('⏳ Generazione report...', '⏳ Generating report...'));
     const res = await api('/api/pc/report', { method: 'POST', body: { type, openAfter: true } });
     if (res && res.ok) {
       if (res.snapshot) {
@@ -3478,29 +3488,29 @@
         renderPcPanel();
         updateTopTabBadges();
       }
-      toast(`✅ Report creato e aperto: ${res.path}`);
+      toast(L(`✅ Report creato e aperto: ${res.path}`, `✅ Report created & opened: ${res.path}`));
     } else {
-      toast(`⚠️ ${(res && res.error) || 'Errore generazione report'}`);
+      toast(`⚠️ ${(res && res.error) || L('Errore generazione report', 'Report generation error')}`);
     }
   }
 
-  $('#btnPcRefresh').addEventListener('click', () => { toast('🔄 Aggiorno telemetria PC & Batteria...'); loadPcStatus(true); });
+  $('#btnPcRefresh').addEventListener('click', () => { toast(L('🔄 Aggiorno telemetria PC & Batteria...', '🔄 Refreshing PC & Battery telemetry...')); loadPcStatus(true); });
   $('#btnPcGenBatteryTop').addEventListener('click', () => triggerPcReport('battery'));
   $('#btnPcGenSleepTop').addEventListener('click', () => triggerPcReport('sleepstudy'));
   $('#btnPcGenEnergyTop').addEventListener('click', () => triggerPcReport('energy'));
   $$('[data-gen-rep]').forEach(b => b.addEventListener('click', () => triggerPcReport(b.dataset.genRep)));
   $$('[data-open-rep]').forEach(b => b.addEventListener('click', async () => {
     const res = await api('/api/pc/report/open', { method: 'POST', body: { type: b.dataset.openRep } });
-    if (!res || !res.ok) toast(`⚠️ ${(res && res.error) || 'Report non trovato'}`);
+    if (!res || !res.ok) toast(`⚠️ ${(res && res.error) || L('Report non trovato', 'Report not found')}`);
   }));
 
   $('#btnCalibGuide').addEventListener('click', () => openModal('pcCalibGuideModal'));
   $('#btnCalibToday').addEventListener('click', async () => {
-    const res = await api('/api/pc/calibration/log', { method: 'POST', body: { date: todayISO(), note: 'Calibrazione completata' } });
+    const res = await api('/api/pc/calibration/log', { method: 'POST', body: { date: todayISO(), note: L('Calibrazione completata', 'Calibration completed') } });
     if (res && res.ok) {
       if (appState.pc.snapshot) appState.pc.snapshot.calibration = res.calibration;
       renderPcCalibration(res.calibration);
-      toast('✅ Calibrazione batteria registrata per oggi!');
+      toast(L('✅ Calibrazione batteria registrata per oggi!', '✅ Battery calibration logged for today!'));
     }
   });
   $('#btnCalibCustom').addEventListener('click', () => {
@@ -3517,7 +3527,7 @@
       if (appState.pc.snapshot) appState.pc.snapshot.calibration = res.calibration;
       renderPcCalibration(res.calibration);
       closeModal('pcCalibModal');
-      toast('✅ Calibrazione salvata nel log!');
+      toast(L('✅ Calibrazione salvata nel log!', '✅ Calibration saved to log!'));
     }
   });
   $('#selCalibInterval').addEventListener('change', async (e) => {
@@ -3525,7 +3535,7 @@
     if (res && res.ok) {
       if (appState.pc.snapshot) appState.pc.snapshot.calibration = res.calibration;
       renderPcCalibration(res.calibration);
-      toast(`📅 Promemoria calibrazione: ogni ${e.target.value} giorni`);
+      toast(L(`📅 Promemoria calibrazione: ogni ${e.target.value} giorni`, `📅 Calibration reminder: every ${e.target.value} days`));
     }
   });
 
@@ -3535,31 +3545,31 @@
     const res = await api('/api/pc/powerplan', { method: 'POST', body: { guid } });
     if (res && res.ok) {
       if (res.snapshot) { appState.pc.snapshot = res.snapshot; renderPcPanel(); }
-      toast('⚡ Piano energetico applicato!');
+      toast(L('⚡ Piano energetico applicato!', '⚡ Power plan applied!'));
     } else {
-      toast(`⚠️ ${(res && res.error) || 'Errore cambio piano'}`);
+      toast(`⚠️ ${(res && res.error) || L('Errore cambio piano', 'Power plan error')}`);
     }
   });
 
   $$('[data-pctool]').forEach(b => b.addEventListener('click', async () => {
     const tool = b.dataset.pctool;
-    if (tool === 'wake_diag') toast('🔍 Analizzo risvegli e timer Windows...');
+    if (tool === 'wake_diag') toast(L('🔍 Analizzo risvegli e timer Windows...', '🔍 Analyzing Windows wake sources & timers...'));
     const res = await api('/api/pc/tool', { method: 'POST', body: { tool } });
     if (res && res.ok) {
       if (tool === 'wake_diag') {
-        $('#pcDiagTitle').textContent = res.title || '🔍 Diagnostica Risvegli';
-        $('#pcDiagOutput').textContent = res.output || 'Nessun output.';
+        $('#pcDiagTitle').textContent = res.title || L('🔍 Diagnostica Risvegli', '🔍 Wake Diagnostics');
+        $('#pcDiagOutput').textContent = res.output || L('Nessun output.', 'No output.');
         openModal('pcDiagModal');
       } else if (res.message) {
         toast(res.message);
       }
     } else {
-      toast(`⚠️ ${(res && res.error) || 'Errore esecuzione strumento'}`);
+      toast(`⚠️ ${(res && res.error) || L('Errore esecuzione strumento', 'Tool execution error')}`);
     }
   }));
   $('#btnCopyPcDiag').addEventListener('click', () => {
     navigator.clipboard?.writeText($('#pcDiagOutput').textContent || '').catch(() => {});
-    toast('📋 Copied!');
+    toast(L('📋 Copiato!', '📋 Copied!'));
   });
 
   async function loadPcProcesses() {
@@ -3594,8 +3604,8 @@
         <div class="proc-cpu">${p.cpuSec.toFixed(0)}s</div>
         <div>
           ${p.protected
-            ? `<span class="pill" style="font-size:10px;" title="Protected">🔒</span>`
-            : `<button class="btn btn-danger btn-sm" style="padding:2px 7px;" data-kill-pcproc="${p.pid}" data-proc-name="${esc(p.name)}" title="Kill Process">💀</button>`
+            ? `<span class="pill" style="font-size:10px;" title="${L('Protetto', 'Protected')}">🔒</span>`
+            : `<button class="btn btn-danger btn-sm" style="padding:2px 7px;" data-kill-pcproc="${p.pid}" data-proc-name="${esc(p.name)}" title="${L('Termina processo', 'Kill Process')}">💀</button>`
           }
         </div>
       </div>
@@ -3607,7 +3617,7 @@
       if (!confirm(isIt() ? `Terminare il processo "${pname}.exe" (PID ${pid})?` : `Terminate process "${pname}.exe" (PID ${pid})?`)) return;
       const res = await api('/api/pc/processes/kill', { method: 'POST', body: { pid } });
       if (res && res.ok) {
-        toast(`💀 ${pname}.exe (PID ${pid}) terminated`);
+        toast(L(`💀 ${pname}.exe (PID ${pid}) terminato`, `💀 ${pname}.exe (PID ${pid}) terminated`));
         setTimeout(loadPcProcesses, 300);
       } else {
         toast(`⚠️ ${(res && res.error) || 'Error'}`);
@@ -3615,7 +3625,7 @@
     }));
   }
 
-  $('#btnRefreshProcs').addEventListener('click', () => { toast('🔄 Refreshing processes...'); loadPcProcesses(); });
+  $('#btnRefreshProcs').addEventListener('click', () => { toast(L('🔄 Aggiorno processi...', '🔄 Refreshing processes...')); loadPcProcesses(); });
   $('#pcProcSort').addEventListener('change', e => { appState.pc.procSort = e.target.value; loadPcProcesses(); });
   $('#pcProcSearch').addEventListener('input', e => { appState.pc.procSearch = e.target.value; renderPcProcesses(); });
 
@@ -3898,8 +3908,8 @@
     const isSel = og.selectedId === e.id;
     const clsExtra = e.dupStatus === 'conflict' ? 'is-conflict' : (e.dupStatus === 'overlap' ? 'is-overlap' : '');
     const dupBadge = e.dupStatus === 'conflict'
-      ? `<span class="pill pill-high">⚠️ Conflitto</span>`
-      : (e.dupStatus === 'overlap' ? `<span class="pill pill-medium">🔀 Condivisa</span>` : '');
+      ? `<span class="pill pill-high">${L('⚠️ Conflitto', '⚠️ Conflict')}</span>`
+      : (e.dupStatus === 'overlap' ? `<span class="pill pill-medium">${L('🔀 Condivisa', '🔀 Shared')}</span>` : '');
     const fileLabel = isSingleFile ? `${isIt() ? 'Riga' : 'Line'} ${e.lineNum}` : `${e.moduleName}.ahk:${e.lineNum}`;
     const ctxCls = ogContextPillClass(e.context);
 
@@ -3917,15 +3927,15 @@
         </div>
         <div class="og-meta-cell">
           <span class="pill ${ctxCls}">${esc(e.context)}</span>
-          <span class="pill" title="Utilizzi registrati">${e.uses > 0 ? `🔥 ${e.uses}` : '0'}</span>
+          <span class="pill" title="${L('Utilizzi registrati', 'Recorded uses')}">${e.uses > 0 ? `🔥 ${e.uses}` : '0'}</span>
         </div>
         <div class="og-actions-cell">
-          <button class="btn btn-primary btn-sm" style="padding:3px 8px;" data-og-act="launch" data-og-eid="${esc(e.id)}" title="Lancia comando">🚀</button>
-          <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="code" data-og-eid="${esc(e.id)}" title="Apri in VS Code">💻</button>
-          <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="rebind" data-og-eid="${esc(e.id)}" title="Cambia scorciatoia">⌨️</button>
-          <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="desc" data-og-eid="${esc(e.id)}" title="Modifica descrizione">✏️</button>
-          <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="copy" data-og-eid="${esc(e.id)}" title="Copia hotkey">📋</button>
-          <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="disable" data-og-eid="${esc(e.id)}" title="Disabilita (;;;)">❌</button>
+          <button class="btn btn-primary btn-sm" style="padding:3px 8px;" data-og-act="launch" data-og-eid="${esc(e.id)}" title="${L('Lancia comando', 'Launch command')}">🚀</button>
+          <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="code" data-og-eid="${esc(e.id)}" title="${L('Apri in VS Code', 'Open in VS Code')}">💻</button>
+          <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="rebind" data-og-eid="${esc(e.id)}" title="${L('Cambia scorciatoia', 'Rebind shortcut')}">⌨️</button>
+          <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="desc" data-og-eid="${esc(e.id)}" title="${L('Modifica descrizione', 'Edit description')}">✏️</button>
+          <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="copy" data-og-eid="${esc(e.id)}" title="${L('Copia hotkey', 'Copy hotkey')}">📋</button>
+          <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="disable" data-og-eid="${esc(e.id)}" title="${L('Disabilita (;;;)', 'Disable (;;;)')}">❌</button>
         </div>
       </div>
     `;
@@ -3947,12 +3957,12 @@
         container.innerHTML = `
           <div class="og-free-card">
             <div style="font-size:32px;">✅</div>
-            <div style="font-size:15px; font-weight:700; color:var(--green);">Combinazione LIBERA!</div>
-            <div style="font-size:13px; color:var(--text-2);">Nessun comando attivo usa <strong>${esc(sObj.raw)}</strong> nella suite.</div>
+            <div style="font-size:15px; font-weight:700; color:var(--green);">${L('Combinazione LIBERA!', 'Shortcut is FREE!')}</div>
+            <div style="font-size:13px; color:var(--text-2);">${L(`Nessun comando attivo usa <strong>${esc(sObj.raw)}</strong> nella suite.`, `No active command uses <strong>${esc(sObj.raw)}</strong> in the suite.`)}</div>
           </div>
         `;
       } else {
-        container.innerHTML = `<div class="empty-state"><div style="font-size:28px; margin-bottom:8px;">🔍</div><div>Nessun comando corrisponde alla ricerca.</div></div>`;
+        container.innerHTML = `<div class="empty-state"><div style="font-size:28px; margin-bottom:8px;">🔍</div><div>${L('Nessun comando corrisponde alla ricerca.', 'No commands match your search.')}</div></div>`;
       }
       return;
     }
@@ -3972,7 +3982,7 @@
     } else {
       const groupsMap = new Map();
       for (const e of filtered) {
-        const gName = e.group || 'Senza gruppo';
+        const gName = e.group || L('Senza gruppo', 'Ungrouped');
         if (!groupsMap.has(gName)) groupsMap.set(gName, { name: gName, items: [], totalUses: 0, firstLine: e.lineNum });
         const g = groupsMap.get(gName);
         g.items.push(e);
@@ -4051,7 +4061,7 @@
       else if (act === 'code') api('/api/onegui/open-vscode', { method: 'POST', body: { filePath: entry.filePath, lineNum: entry.lineNum } });
       else if (act === 'rebind') openOgRebindModal(entry);
       else if (act === 'desc') openOgDescModal(entry);
-      else if (act === 'copy') { navigator.clipboard?.writeText(entry.hk_display).catch(() => {}); toast(`📋 Copiato: ${entry.hk_display}`); }
+      else if (act === 'copy') { navigator.clipboard?.writeText(entry.hk_display).catch(() => {}); toast(L(`📋 Copiato: ${entry.hk_display}`, `📋 Copied: ${entry.hk_display}`)); }
       else if (act === 'disable') ogDisableEntry(entry);
     }));
   }
@@ -4068,8 +4078,8 @@
   }
 
   async function ogLaunchEntry(entry) {
-    if (!entry) return toast('⚠️ Seleziona prima un comando!');
-    toast(`🚀 Avvio: ${entry.hk_display}...`);
+    if (!entry) return toast(L('⚠️ Seleziona prima un comando!', '⚠️ Select a command first!'));
+    toast(L(`🚀 Avvio: ${entry.hk_display}...`, `🚀 Launching: ${entry.hk_display}...`));
     await api('/api/onegui/launch', {
       method: 'POST',
       body: { hk_raw: entry.hk_raw, hk_display: entry.hk_display, context: entry.context }
@@ -4081,14 +4091,14 @@
     if (appState.onegui.capturing) return;
     appState.onegui.capturing = true;
     const oldTxt = btnEl ? btnEl.textContent : '';
-    if (btnEl) btnEl.textContent = '⏺ Premi tasti...';
-    toast('⌨️ Premi la combinazione fisica (anche Win / Rotellina) — Esc per annullare');
+    if (btnEl) btnEl.textContent = L('⏺ Premi tasti...', '⏺ Press keys...');
+    toast(L('⌨️ Premi la combinazione fisica (anche Win / Rotellina) — Esc per annullare', '⌨️ Press physical key combo (Win / Wheel supported) — Esc to cancel'));
     try {
       const res = await api('/api/onegui/capture', { method: 'POST', body: { prompt: promptMsg } });
       if (res && res.ok && res.captured) {
         onCaptured(res.captured);
       } else if (res && res.timeout) {
-        toast('ℹ️ Cattura scaduta');
+        toast(L('ℹ️ Cattura scaduta', 'ℹ️ Capture timed out'));
       }
     } finally {
       appState.onegui.capturing = false;
@@ -4097,7 +4107,7 @@
   }
 
   async function ogDisableEntry(entry, reloadAfter = true) {
-    if (!confirm(`Vuoi disabilitare "${entry.hk_display}" in ${entry.moduleName}.ahk (riga ${entry.lineNum})?\nVerrà commentata con ';;; '.`)) return;
+    if (!confirm(L(`Vuoi disabilitare "${entry.hk_display}" in ${entry.moduleName}.ahk (riga ${entry.lineNum})?\nVerrà commentata con ';;; '.`, `Disable "${entry.hk_display}" in ${entry.moduleName}.ahk (line ${entry.lineNum})?\nIt will be commented with ';;; '.`))) return;
     const res = await api('/api/onegui/disable', {
       method: 'POST',
       body: { filePath: entry.filePath, lineNum: entry.lineNum, reloadAfter }
@@ -4105,9 +4115,9 @@
     if (res && res.ok) {
       applyOneGuiSnapshot(res.snapshot);
       if ($('#ogConflictsModal').classList.contains('open')) renderOgConflictsModal();
-      toast(`❌ Disabilitato in ${entry.moduleName}.ahk`);
+      toast(L(`❌ Disabilitato in ${entry.moduleName}.ahk`, `❌ Disabled in ${entry.moduleName}.ahk`));
     } else {
-      toast(`⚠️ ${(res && res.error) || 'Errore disabilitazione'}`);
+      toast(`⚠️ ${(res && res.error) || L('Errore disabilitazione', 'Disable error')}`);
     }
   }
 
@@ -4119,19 +4129,19 @@
       .sort((a, b) => `${a.dupStatus}|${a.hk_canonical}|${a.context}`.localeCompare(`${b.dupStatus}|${b.hk_canonical}|${b.context}`));
 
     $('#ogConfSummary').textContent = list.length === 0
-      ? `✅ Nessun conflitto trovato nei ${og.entries.length} comandi attivi!`
-      : `⚠️ Conflitti reali: ${og.conflictsCount}  •  🔀 Condivise tra contesti: ${og.overlapsCount}`;
+      ? L(`✅ Nessun conflitto trovato nei ${og.entries.length} comandi attivi!`, `✅ No conflicts found across ${og.entries.length} active commands!`)
+      : L(`⚠️ Conflitti reali: ${og.conflictsCount}  •  🔀 Condivise tra contesti: ${og.overlapsCount}`, `⚠️ Real conflicts: ${og.conflictsCount}  •  🔀 Context overlaps: ${og.overlapsCount}`);
 
     const box = $('#ogConflictsList');
     if (list.length === 0) {
-      box.innerHTML = `<div class="og-free-card"><div style="font-size:28px;">✅</div><div style="font-weight:700; color:var(--green);">Tutta la suite è priva di conflitti!</div></div>`;
+      box.innerHTML = `<div class="og-free-card"><div style="font-size:28px;">✅</div><div style="font-weight:700; color:var(--green);">${L('Tutta la suite è priva di conflitti!', 'Your entire suite is conflict-free!')}</div></div>`;
       return;
     }
 
     box.innerHTML = list.map(e => `
       <div class="og-conflict-row">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0; flex:1;">
-          <span class="pill ${e.dupStatus === 'conflict' ? 'pill-high' : 'pill-medium'}">${e.dupStatus === 'conflict' ? '⚠️ Conflitto' : '🔀 Condivisa'}</span>
+          <span class="pill ${e.dupStatus === 'conflict' ? 'pill-high' : 'pill-medium'}">${e.dupStatus === 'conflict' ? L('⚠️ Conflitto', '⚠️ Conflict') : L('🔀 Condivisa', '🔀 Shared')}</span>
           <span class="og-keys-cell">${ogRenderKeycaps(e)}</span>
           <span class="pill ${ogContextPillClass(e.context)}">${esc(e.context)}</span>
           <div style="min-width:0;">
@@ -4140,7 +4150,7 @@
           </div>
         </div>
         <div style="display:flex; gap:5px; flex-shrink:0;">
-          <button class="btn btn-primary btn-sm" data-ogc-rebind="${esc(e.id)}">⌨️ Cambia</button>
+          <button class="btn btn-primary btn-sm" data-ogc-rebind="${esc(e.id)}">⌨️ ${L('Cambia', 'Rebind')}</button>
           <button class="btn btn-sm" data-ogc-code="${esc(e.id)}">💻</button>
           <button class="btn btn-danger btn-sm" data-ogc-dis="${esc(e.id)}">❌</button>
         </div>
@@ -4169,7 +4179,7 @@
     const out = $('#ogRbLiveCheck');
     if (!val) {
       out.style.color = 'var(--amber)';
-      out.textContent = '⚠️ Inserisci una scorciatoia valida.';
+      out.textContent = L('⚠️ Inserisci una scorciatoia valida.', '⚠️ Enter a valid shortcut.');
       return;
     }
     const candCanon = e.isHotstring ? `hs:${val.toLowerCase()}` : ogCanonicalizeHuman(val);
@@ -4180,21 +4190,21 @@
     );
     if (hits.length > 0) {
       out.style.color = 'var(--red)';
-      out.textContent = `⚠️ CONFLITTO nel contesto ${e.context}: già usata in ${hits[0].moduleName}.ahk:${hits[0].lineNum} (${hits[0].info})`;
+      out.textContent = L(`⚠️ CONFLITTO nel contesto ${e.context}: già usata in ${hits[0].moduleName}.ahk:${hits[0].lineNum} (${hits[0].info})`, `⚠️ CONFLICT in context ${e.context}: already used in ${hits[0].moduleName}.ahk:${hits[0].lineNum} (${hits[0].info})`);
     } else {
       out.style.color = 'var(--green)';
-      out.textContent = `✅ Combinazione LIBERA nel contesto ${e.context}!`;
+      out.textContent = L(`✅ Combinazione LIBERA nel contesto ${e.context}!`, `✅ Shortcut is FREE in context ${e.context}!`);
     }
   }
 
   function openOgRebindModal(entry) {
     appState.onegui.rebindEntry = entry;
-    $('#ogRebindTitle').textContent = `⌨️ Cambia Scorciatoia — ${entry.moduleName}.ahk:${entry.lineNum}`;
+    $('#ogRebindTitle').textContent = L(`⌨️ Cambia Scorciatoia — ${entry.moduleName}.ahk:${entry.lineNum}`, `⌨️ Rebind Shortcut — ${entry.moduleName}.ahk:${entry.lineNum}`);
     $('#ogRbCmdName').textContent = entry.info;
-    $('#ogRbCmdMeta').textContent = `Attuale: ${entry.hk_display} • Contesto: ${entry.context} • ${entry.moduleName}.ahk:${entry.lineNum}`;
+    $('#ogRbCmdMeta').textContent = L(`Attuale: ${entry.hk_display} • Contesto: ${entry.context} • ${entry.moduleName}.ahk:${entry.lineNum}`, `Current: ${entry.hk_display} • Context: ${entry.context} • ${entry.moduleName}.ahk:${entry.lineNum}`);
     $('#ogRbInputLbl').textContent = entry.isHotstring
-      ? 'Nuovo trigger parola (es. !nuovo):'
-      : 'Nuova combinazione (es. Alt+Shift+Z oppure premi Cattura):';
+      ? L('Nuovo trigger parola (es. !nuovo):', 'New hotstring trigger (e.g. !new):')
+      : L('Nuova combinazione (es. Alt+Shift+Z oppure premi Cattura):', 'New key combo (e.g. Alt+Shift+Z or click Capture):');
     $('#ogRbInput').value = entry.isHotstring ? entry.hk_trigger : entry.hk_display;
     $('#btnOgRbCapture').style.display = entry.isHotstring ? 'none' : 'inline-flex';
     checkOgRebindConflictLive();
@@ -4205,7 +4215,7 @@
   // --- Edit Description Modal ---
   function openOgDescModal(entry) {
     appState.onegui.descEntry = entry;
-    $('#ogDescMeta').textContent = `${entry.hk_display} • ${entry.moduleName}.ahk (riga ${entry.lineNum})`;
+    $('#ogDescMeta').textContent = `${entry.hk_display} • ${entry.moduleName}.ahk (${L('riga', 'line')} ${entry.lineNum})`;
     $('#ogDescInput').value = entry.rawInfo || entry.info || '';
     openModal('ogDescModal');
     setTimeout(() => { $('#ogDescInput').focus(); $('#ogDescInput').select(); }, 40);
@@ -4219,7 +4229,7 @@
   $('#ogSearch').addEventListener('input', e => { appState.onegui.search = e.target.value; renderOneGuiList(); });
   $('#btnOgClearSearch').addEventListener('click', () => { appState.onegui.search = ''; $('#ogSearch').value = ''; renderOneGuiList(); $('#ogSearch').focus(); });
   $('#btnOgCapture').addEventListener('click', () => {
-    ogCapturePhysicalCombo($('#btnOgCapture'), '⌨️ Premi la combinazione da cercare\n(Esc per annullare)', (cap) => {
+    ogCapturePhysicalCombo($('#btnOgCapture'), L('⌨️ Premi la combinazione da cercare\n(Esc per annullare)', '⌨️ Press the key combo to search\n(Esc to cancel)'), (cap) => {
       appState.onegui.activeNode = { kind: 'all', key: 'all', label: 'Tutti' };
       appState.onegui.search = `key:${cap}`;
       $('#ogSearch').value = `key:${cap}`;
@@ -4238,14 +4248,14 @@
     const e = ogGetSelectedEntry();
     if (e) api('/api/onegui/open-vscode', { method: 'POST', body: { filePath: e.filePath, lineNum: e.lineNum } });
     else if (appState.onegui.activeNode.kind === 'file') api('/api/onegui/open-vscode', { method: 'POST', body: { filePath: appState.onegui.activeNode.filePath, lineNum: 1 } });
-    else toast('⚠️ Seleziona prima un comando o un file!');
+    else toast(L('⚠️ Seleziona prima un comando o un file!', '⚠️ Select a command or file first!'));
   });
-  $('#btnOgDescSel').addEventListener('click', () => { const e = ogGetSelectedEntry(); if (e) openOgDescModal(e); else toast('⚠️ Seleziona prima un comando!'); });
-  $('#btnOgRebindSel').addEventListener('click', () => { const e = ogGetSelectedEntry(); if (e) openOgRebindModal(e); else toast('⚠️ Seleziona prima un comando!'); });
+  $('#btnOgDescSel').addEventListener('click', () => { const e = ogGetSelectedEntry(); if (e) openOgDescModal(e); else toast(L('⚠️ Seleziona prima un comando!', '⚠️ Select a command first!')); });
+  $('#btnOgRebindSel').addEventListener('click', () => { const e = ogGetSelectedEntry(); if (e) openOgRebindModal(e); else toast(L('⚠️ Seleziona prima un comando!', '⚠️ Select a command first!')); });
 
   $('#btnOgConflicts').addEventListener('click', () => { renderOgConflictsModal(); openModal('ogConflictsModal'); });
   $('#chkOgShowOverlaps').addEventListener('change', renderOgConflictsModal);
-  $('#btnOgConfReload').addEventListener('click', async () => { toast('🔄 Ricarico InfaHub-AHK...'); await api('/api/onegui/reload', { method: 'POST' }); setTimeout(loadOneGuiData, 800); });
+  $('#btnOgConfReload').addEventListener('click', async () => { toast(L('🔄 Ricarico InfaHub-AHK...', '🔄 Reloading InfaHub-AHK...')); await api('/api/onegui/reload', { method: 'POST' }); setTimeout(loadOneGuiData, 800); });
   $('#btnOgReload').addEventListener('click', async () => { toast(isIt() ? '🔄 Ricarico InfaHub-AHK...' : '🔄 Reloading InfaHub-AHK...'); await api('/api/onegui/reload', { method: 'POST' }); setTimeout(loadOneGuiData, 800); });
 
   function openOgNewScriptModal(preFolder = 'modules') {
@@ -4308,7 +4318,7 @@
   $('#ogRbInput').addEventListener('input', checkOgRebindConflictLive);
   $('#ogRbInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnOgRbSave').click(); });
   $('#btnOgRbCapture').addEventListener('click', () => {
-    ogCapturePhysicalCombo($('#btnOgRbCapture'), '⌨️ Premi la NUOVA combinazione desiderata\n(Esc per annullare)', (cap) => {
+    ogCapturePhysicalCombo($('#btnOgRbCapture'), L('⌨️ Premi la NUOVA combinazione desiderata\n(Esc per annullare)', '⌨️ Press the NEW key combination\n(Esc to cancel)'), (cap) => {
       $('#ogRbInput').value = cap;
       checkOgRebindConflictLive();
       $('#ogRbInput').focus();
@@ -4318,7 +4328,7 @@
     const entry = appState.onegui.rebindEntry;
     if (!entry) return;
     const newCombo = $('#ogRbInput').value.trim();
-    if (!newCombo) return toast('⚠️ Inserisci una combinazione');
+    if (!newCombo) return toast(L('⚠️ Inserisci una combinazione', '⚠️ Enter a key combination'));
     const res = await api('/api/onegui/rebind', {
       method: 'PUT',
       body: { filePath: entry.filePath, lineNum: entry.lineNum, newCombo, isHotstring: entry.isHotstring }
@@ -4327,9 +4337,9 @@
       applyOneGuiSnapshot(res.snapshot);
       closeModal('ogRebindModal');
       if ($('#ogConflictsModal').classList.contains('open')) renderOgConflictsModal();
-      toast(`✅ Scorciatoia aggiornata in ${entry.moduleName}.ahk! Premi 🔄 Ricarica per applicare.`);
+      toast(L(`✅ Scorciatoia aggiornata in ${entry.moduleName}.ahk! Premi 🔄 Ricarica per applicare.`, `✅ Shortcut updated in ${entry.moduleName}.ahk! Click 🔄 Reload to apply.`));
     } else {
-      toast(`⚠️ ${(res && res.error) || 'Errore salvataggio'}`);
+      toast(`⚠️ ${(res && res.error) || L('Errore salvataggio', 'Save error')}`);
     }
   });
 
@@ -4344,9 +4354,9 @@
     if (res && res.ok) {
       applyOneGuiSnapshot(res.snapshot);
       closeModal('ogDescModal');
-      toast('✅ Descrizione aggiornata!');
+      toast(L('✅ Descrizione aggiornata!', '✅ Description updated!'));
     } else {
-      toast(`⚠️ ${(res && res.error) || 'Errore salvataggio'}`);
+      toast(`⚠️ ${(res && res.error) || L('Errore salvataggio', 'Save error')}`);
     }
   });
 
@@ -4451,8 +4461,8 @@
     try { renderStreamDock(); renderJellyfin(); renderPlaylists(); } catch {}
     try { renderDevPorts(); renderDevDevices(); renderServiceGroupGrid($('#devOtherServicesGrid'), '', appState.dev.sortOther || 'manual'); renderBackupPanel(); } catch {}
     try { renderPsProfile(); renderSshConfig(); renderPsPresets(); } catch {}
-    try { renderPcPanel(); renderPcProcesses(); } catch {}
-    try { loadSystemDeps(); } catch {}
+    try { renderPcPanel(); renderPcProcesses(); renderObsidianSnippets(); } catch {}
+    try { loadSystemDeps(); loadPcStatus(false); } catch {}
     if (window.HubI18n) window.HubI18n.applyDomI18n();
   }
 
@@ -4526,13 +4536,13 @@
 
   $('#btnSaveAppSettings').addEventListener('click', saveAppSettingsFromUI);
   $('#btnSaveAppSettingsTop').addEventListener('click', saveAppSettingsFromUI);
-  $('#btnRefreshDeps').addEventListener('click', () => { loadSystemDeps(); toast('🔄 Checked!'); });
+  $('#btnRefreshDeps').addEventListener('click', () => { loadSystemDeps(); toast(L('🔄 Verificato!', '🔄 Checked!')); });
   $('#btnDetectObsidian').addEventListener('click', async () => {
     const res = await api('/api/settings/detect-obsidian', { method: 'POST' });
     if (res && res.ok && res.root) {
       $('#setObsVault').value = res.vault || '';
       $('#setObsRoot').value = res.root || '';
-      toast(`✅ Found vault: ${res.vault}`);
+      toast(L(`✅ Vault trovato: ${res.vault}`, `✅ Found vault: ${res.vault}`));
     } else {
       toast(isIt() ? 'ℹ️ Nessun vault trovato in Documenti\\Obsidian' : 'ℹ️ No vault detected in Documents\\Obsidian');
     }
@@ -4647,7 +4657,7 @@
     `).join('');
     box.querySelectorAll('[data-copy-obsnip]').forEach(b => b.addEventListener('click', () => {
       const item = list[Number(b.dataset.copyObsnip)];
-      if (item) { navigator.clipboard?.writeText(item.code).catch(() => {}); toast(`📋 Copied: ${item.title}`); }
+      if (item) { navigator.clipboard?.writeText(item.code).catch(() => {}); toast(L(`📋 Copiato: ${item.title}`, `📋 Copied: ${item.title}`)); }
     }));
   }
   async function loadObsidianSnippets() {
@@ -4661,23 +4671,23 @@
   $('#btnObsRefreshSnips')?.addEventListener('click', loadObsidianSnippets);
   $('#btnObsCaptureSend')?.addEventListener('click', async () => {
     const text = $('#obsCapText').value.trim();
-    if (!text) return toast('⚠️ Write a note first');
+    if (!text) return toast(L('⚠️ Scrivi prima una nota', '⚠️ Write a note first'));
     const res = await api('/api/obsidian/capture', { method: 'POST', body: { text, tags: $('#obsCapTags').value.trim() } });
-    if (res.ok) { $('#obsCapText').value = ''; $('#obsCapTags').value = ''; toast('📥 Saved to Obsidian Inbox!'); }
+    if (res.ok) { $('#obsCapText').value = ''; $('#obsCapTags').value = ''; toast(L('📥 Salvato in Obsidian Inbox!', '📥 Saved to Obsidian Inbox!')); }
     else toast(`⚠️ ${res.error}`);
   });
   $('#btnObsDailySend')?.addEventListener('click', async () => {
     const entry = $('#obsDailyText').value.trim();
-    if (!entry) return toast('⚠️ Enter a log message');
+    if (!entry) return toast(L('⚠️ Inserisci un messaggio', '⚠️ Enter a log message'));
     const res = await api('/api/obsidian/daily-log', { method: 'POST', body: { entry, category: $('#obsDailyCat').value } });
-    if (res.ok) { $('#obsDailyText').value = ''; toast('📓 Appended to Daily Journal!'); }
+    if (res.ok) { $('#obsDailyText').value = ''; toast(L('📓 Aggiunto al Daily Journal!', '📓 Appended to Daily Journal!')); }
     else toast(`⚠️ ${res.error}`);
   });
   $('#btnObsStudyCreate')?.addEventListener('click', async () => {
     const topic = $('#obsStudyTopic').value.trim();
-    if (!topic) return toast('⚠️ Enter a topic title');
+    if (!topic) return toast(L('⚠️ Inserisci il titolo dell\x27argomento', '⚠️ Enter a topic title'));
     const res = await api('/api/obsidian/study-note', { method: 'POST', body: { topic, body: $('#obsStudyBody').value.trim(), open: $('#obsStudyOpen').checked } });
-    if (res.ok) { $('#obsStudyTopic').value = ''; $('#obsStudyBody').value = ''; toast('📚 Study Note created!'); }
+    if (res.ok) { $('#obsStudyTopic').value = ''; $('#obsStudyBody').value = ''; toast(L('📚 Nota di studio creata!', '📚 Study Note created!')); }
     else toast(`⚠️ ${res.error}`);
   });
   $('#btnObsDetectAdv')?.addEventListener('click', async () => {
@@ -4685,8 +4695,8 @@
     if (res && res.ok && res.root) {
       $('#obsAdvVault').value = res.vault || '';
       $('#obsAdvRoot').value = res.root || '';
-      toast(`✅ Found vault: ${res.vault}`);
-    } else toast('ℹ️ No vault detected in Documents\\Obsidian');
+      toast(L(`✅ Vault trovato: ${res.vault}`, `✅ Found vault: ${res.vault}`));
+    } else toast(L('ℹ️ Nessun vault rilevato in Documenti\\Obsidian', 'ℹ️ No vault detected in Documents\\Obsidian'));
   });
   $('#btnObsSaveAdv')?.addEventListener('click', async () => {
     const body = {
@@ -4705,7 +4715,7 @@
       obsidianFocusIncludeNotes: $('#obsAdvFocusNotes') ? $('#obsAdvFocusNotes').checked : true
     };
     const res = await api('/api/settings', { method: 'PUT', body });
-    if (res && res.ok) { appState.settings = res.settings; applySettingsForm(); loadObsidianSnippets(); toast('✅ Obsidian setup saved!'); }
+    if (res && res.ok) { appState.settings = res.settings; applySettingsForm(); loadObsidianSnippets(); toast(L('✅ Setup Obsidian salvato!', '✅ Obsidian setup saved!')); }
   });
 
   // --- Boot ---

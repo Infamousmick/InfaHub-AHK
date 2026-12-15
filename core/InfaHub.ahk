@@ -486,7 +486,7 @@ OneGui_CapturePhysicalCombo(btnCtrl := "", promptMsg := "") {
     g_OneGuiCapturedMouse := ""
     oldBtnTxt := IsObject(btnCtrl) ? btnCtrl.Text : ""
     if IsObject(btnCtrl)
-        btnCtrl.Text := "⏺ Premi..."
+        btnCtrl.Text := L("⏺ Premi...", "⏺ Press...")
     Toast(promptMsg != "" ? promptMsg : "⌨️ Premi la combinazione di tasti (o rotellina)`nPremi Esc per annullare", 6000)
 
     capturedDisplay := ""
@@ -718,11 +718,11 @@ OneGui_BridgeLaunch(hkRaw, hkDisplay := "", ctx := "Global") {
 
     canon := OneGui_CanonicalizeRaw(hkRaw)
     if (canon = "ctrl+alt+win+a") {
-        Toast("ℹ️ The One GUI è già aperta!", 1500)
+        Toast(L("ℹ️ InfaHub-AHK è già aperto!", "ℹ️ InfaHub-AHK is already open!"), 1500)
         return
     }
     if (ctx = "Taskbar") {
-        Toast("ℹ️ Questo comando si attiva passando il mouse sopra la Taskbar", 2200)
+        Toast(L("ℹ️ Questo comando si attiva passando il mouse sopra la Taskbar", "ℹ️ Hover over the Taskbar to trigger this command"), 2200)
         return
     }
 
@@ -730,19 +730,19 @@ OneGui_BridgeLaunch(hkRaw, hkDisplay := "", ctx := "Global") {
     if (ctx = "VS Code") {
         targetHwnd := WinExist("ahk_exe Code.exe")
         if !targetHwnd {
-            Toast("⚠️ Apri prima VS Code per avviare questo comando!", 2200)
+            Toast(L("⚠️ Apri prima VS Code per avviare questo comando!", "⚠️ Open VS Code first to run this command!"), 2200)
             return
         }
     } else if (ctx = "Explorer" || ctx = "Explorer/Dialog") {
         targetHwnd := WinExist("ahk_class CabinetWClass")
         if !targetHwnd {
-            Toast("⚠️ Apri prima Esplora File per avviare questo comando!", 2200)
+            Toast(L("⚠️ Apri prima Esplora File per avviare questo comando!", "⚠️ Open File Explorer first to run this command!"), 2200)
             return
         }
     } else if (ctx = "Obsidian") {
         targetHwnd := WinExist("ahk_exe Obsidian.exe")
         if !targetHwnd {
-            Toast("⚠️ Apri prima Obsidian per avviare questo comando!", 2200)
+            Toast(L("⚠️ Apri prima Obsidian per avviare questo comando!", "⚠️ Open Obsidian first to run this command!"), 2200)
             return
         }
     } else if (g_LastExternalHwnd && WinExist("ahk_id " g_LastExternalHwnd)) {
@@ -763,7 +763,7 @@ OneGui_BridgeLaunch(hkRaw, hkDisplay := "", ctx := "Global") {
     SendEvent(var_Send)
     SendLevel(0)
 
-    Toast("🚀 Comando avviato: " (hkDisplay != "" ? hkDisplay : hkRaw), 2000)
+    Toast(L("🚀 Comando avviato: ", "🚀 Command launched: ") (hkDisplay != "" ? hkDisplay : hkRaw), 2000)
 }
 
 OneGui_Show() {
@@ -801,23 +801,23 @@ OneGui_Show() {
     sidebarW := 230
 
     treeSortModes := [
-        "Nome (A-Z)",
-        "Nome (Z-A)",
-        "N° Comandi (↓)",
-        "N° Comandi (↑)",
-        "Utilizzi totali (↓)",
-        "Ultima modifica (↓)"
+        L("Nome (A-Z)", "Name (A-Z)"),
+        L("Nome (Z-A)", "Name (Z-A)"),
+        L("N° Comandi (↓)", "Commands (↓)"),
+        L("N° Comandi (↑)", "Commands (↑)"),
+        L("Utilizzi totali (↓)", "Total Uses (↓)"),
+        L("Ultima modifica (↓)", "Last Modified (↓)")
     ]
 
     cmdSortModes := [
-        "Descrizione",
-        "Hotkey / Tasti",
-        "Utilizzi",
-        "Riga nel file",
-        "Contesto (#HotIf)",
-        "File / Modulo",
-        "Tipo (Hotkey / HS)",
-        "Gruppo"
+        L("Descrizione", "Description"),
+        L("Hotkey / Tasti", "Hotkey / Keys"),
+        L("Utilizzi", "Uses"),
+        L("Riga nel file", "Line in file"),
+        L("Contesto (#HotIf)", "Context (#HotIf)"),
+        L("File / Modulo", "File / Module"),
+        L("Tipo (Hotkey / HS)", "Type (Hotkey / HS)"),
+        L("Gruppo", "Group")
     ]
 
     map_Themes := Map(
@@ -827,7 +827,7 @@ OneGui_Show() {
             "subtext", "8990A8",
             "listBg", "181825",
             "listText", "CDD6F4",
-            "toggleLabel", "☀️ Chiaro"
+            "toggleLabel", L("☀️ Chiaro", "☀️ Light")
         ),
         "light", Map(
             "bg", "E6E9EF",
@@ -835,7 +835,7 @@ OneGui_Show() {
             "subtext", "4C4F69",
             "listBg", "F5F7FA",
             "listText", "1E1E2E",
-            "toggleLabel", "🌙 Scuro"
+            "toggleLabel", L("🌙 Scuro", "🌙 Dark")
         )
     )
     T := map_Themes.Has(currentTheme) ? map_Themes[currentTheme] : map_Themes["dark"]
@@ -867,29 +867,29 @@ OneGui_Show() {
 
     ; Barra pulsanti (incluso Gestore Conflitti diretto!)
     gui_HK.SetFont("s9 c" T["text"] " norm", "Segoe UI")
-    BtnLaunch    := gui_HK.AddButton("xm y+8 h26 w92 vBtnLaunch", "🚀 Lancia")
+    BtnLaunch    := gui_HK.AddButton("xm y+8 h26 w92 vBtnLaunch", L("🚀 Lancia", "🚀 Launch"))
     BtnEdit      := gui_HK.AddButton("x+6 h26 w96 vBtnEdit", "💻 Edit Code")
     BtnEditDesc  := gui_HK.AddButton("x+6 h26 w82 vBtnEditDesc", "✏️ Info")
-    BtnRebind    := gui_HK.AddButton("x+6 h26 w110 vBtnRebind", "⌨️ Cambia Tasti")
+    BtnRebind    := gui_HK.AddButton("x+6 h26 w110 vBtnRebind", L("⌨️ Cambia Tasti", "⌨️ Rebind"))
     BtnConflicts := gui_HK.AddButton("x+6 h26 w130 vBtnConflicts", BuildConflictsBtnLabel())
-    BtnReload    := gui_HK.AddButton("x+6 h26 w88 vBtnReload", "🔄 Ricarica")
+    BtnReload    := gui_HK.AddButton("x+6 h26 w88 vBtnReload", L("🔄 Ricarica", "🔄 Reload"))
     BtnTheme     := gui_HK.AddButton("x+6 h26 w86 vBtnTheme", T["toggleLabel"])
     BtnDoc       := gui_HK.AddButton("x+6 h26 w88 vBtnDoc", "📖 Docs")
 
     ; Barra ricerca + Cattura Tasti + Pulisci
-    gui_HK.AddText("xm y+10 h24 w45 +0x200 vLblSearch", "Cerca:")
+    gui_HK.AddText("xm y+10 h24 w45 +0x200 vLblSearch", L("Cerca:", "Search:"))
     SearchBox  := gui_HK.AddEdit("x+5 yp-2 h24 w800 vSearchBox")
-    BtnCapture := gui_HK.AddButton("x+6 yp h24 w104 vBtnCapture", "⌨️ Cattura")
+    BtnCapture := gui_HK.AddButton("x+6 yp h24 w104 vBtnCapture", L("⌨️ Cattura", "⌨️ Capture"))
     BtnClear   := gui_HK.AddButton("x+4 yp h24 w28 vBtnClear", "✕")
 
     ; Barra ordinamento
-    gui_HK.AddText("xm y+10 h22 w50 +0x200 vLblTreeSort", "Albero:")
+    gui_HK.AddText("xm y+10 h22 w50 +0x200 vLblTreeSort", L("Albero:", "Tree:"))
     DropTreeSort := gui_HK.AddDropDownList("x+4 yp-1 w176 Choose" treeSortIdx " vDropTreeSort", treeSortModes)
 
-    gui_HK.AddText("x" (12 + sidebarW + 8) " yp+1 h22 w55 +0x200 vLblCmdSort", "Comandi:")
+    gui_HK.AddText("x" (12 + sidebarW + 8) " yp+1 h22 w55 +0x200 vLblCmdSort", L("Comandi:", "Sort:"))
     DropCmdSort  := gui_HK.AddDropDownList("x+4 yp-1 w165 Choose" cmdSortIdx " vDropCmdSort", cmdSortModes)
     BtnSortDir   := gui_HK.AddButton("x+6 yp h24 w78 vBtnSortDir", cmdSortDesc ? "↓ Desc" : "↑ Asc")
-    ChkGroupView := gui_HK.AddCheckbox("x+12 yp+4 vChkGroupView" (groupView ? " Checked" : ""), "📂 Raggruppa")
+    ChkGroupView := gui_HK.AddCheckbox("x+12 yp+4 vChkGroupView" (groupView ? " Checked" : ""), L("📂 Raggruppa", "📂 Group"))
 
     gui_HK.SetFont("s1", "Segoe UI")
     gui_HK.AddText("xm y+8 w980 h2 0x10 vSepMid")
@@ -902,7 +902,7 @@ OneGui_Show() {
 
     LV := gui_HK.AddListView(
         "x+8 yp w750 h440 vMainLV -Multi +LV0x21 Background" T["listBg"] " c" T["listText"],
-        ["", "Hotkey", "Descrizione", "File", "Contesto", "Usi"]
+        ["", "Hotkey", L("Descrizione", "Description"), "File", L("Contesto", "Context"), L("Usi", "Uses")]
     )
     LV.ModifyCol(1, 28)
     LV.ModifyCol(2, 145)
@@ -960,19 +960,19 @@ OneGui_Show() {
 
     BuildSubHeaderText() {
         badge := arr_Conflicts.Length > 0
-            ? "⚠️ " arr_Conflicts.Length " conflitti"
-            : "✅ 0 conflitti"
+            ? "⚠️ " arr_Conflicts.Length L(" conflitti", " conflicts")
+            : L("✅ 0 conflitti", "✅ 0 conflicts")
         if (arr_Overlaps.Length > 0)
-            badge .= "  •  🔀 " arr_Overlaps.Length " condivise"
-        return arr_AllEntries.Length " comandi in " totalScripts " file (" arr_Folders.Length " cartelle)  •  " badge "  •  Ctrl+K Cattura  •  hs: Parole"
+            badge .= "  •  🔀 " arr_Overlaps.Length L(" condivise", " shared")
+        return arr_AllEntries.Length L(" comandi in ", " commands in ") totalScripts L(" file (", " files (") arr_Folders.Length L(" cartelle)  •  ", " folders)  •  ") badge L("  •  Ctrl+K Cattura  •  hs: Parole", "  •  Ctrl+K Capture  •  hs: Hotstrings")
     }
 
     BuildConflictsBtnLabel() {
         if (arr_Conflicts.Length > 0)
-            return "⚠️ Conflitti (" arr_Conflicts.Length ")"
+            return L("⚠️ Conflitti (", "⚠️ Conflicts (") arr_Conflicts.Length ")"
         if (arr_Overlaps.Length > 0)
-            return "🔀 Condivise (" arr_Overlaps.Length ")"
-        return "✅ Conflitti (0)"
+            return L("🔀 Condivise (", "🔀 Shared (") arr_Overlaps.Length ")"
+        return L("✅ Conflitti (0)", "✅ Conflicts (0)")
     }
 
     LoadAndAnalyzeAll() {
@@ -1109,7 +1109,7 @@ OneGui_Show() {
     }
 
     ParseScriptFile(filePath, moduleName, folderLabel) {
-        currentGroup := "Senza gruppo"
+        currentGroup := L("Senza gruppo", "Ungrouped")
         currentContext := "Global"
         hkList := []
 
@@ -1186,20 +1186,20 @@ OneGui_Show() {
 
     OpenConflictManager() {
         LoadAndAnalyzeAll()
-        CGui := Gui("+AlwaysOnTop +Resize +MinSize760x420", "Gestore Conflitti & Duplicati")
+        CGui := Gui("+AlwaysOnTop +Resize +MinSize760x420", L("Gestore Conflitti & Duplicati", "Conflict & Duplicate Manager"))
         CGui.BackColor := T["bg"]
         CGui.MarginX := 12, CGui.MarginY := 10
         CGui.SetFont("s10 c" T["text"] " Bold", "Segoe UI")
-        CGui.AddText("xm y8", "GESTORE CONFLITTI SCORCIATOIE")
+        CGui.AddText("xm y8", L("GESTORE CONFLITTI SCORCIATOIE", "SHORTCUT CONFLICT MANAGER"))
         CGui.SetFont("s8 c" T["subtext"] " norm", "Segoe UI")
         LblCInfo := CGui.AddText("xm y+2 w740", "")
 
         CGui.SetFont("s9 c" T["text"] " norm", "Segoe UI")
-        ChkShowOverlaps := CGui.AddCheckbox("xm y+8 Checked", "Mostra anche combinazioni condivise su contesti diversi (🔀)")
+        ChkShowOverlaps := CGui.AddCheckbox("xm y+8 Checked", L("Mostra anche combinazioni condivise su contesti diversi (🔀)", "Also show shared shortcuts across different contexts (🔀)"))
 
         LV_C := CGui.AddListView(
             "xm y+8 w760 h280 -Multi +LV0x21 Background" T["listBg"] " c" T["listText"],
-            ["Tipo", "Hotkey", "Contesto", "File", "Riga", "Descrizione"]
+            [L("Tipo", "Type"), "Hotkey", L("Contesto", "Context"), "File", L("Riga", "Line"), L("Descrizione", "Description")]
         )
         LV_C.ModifyCol(1, 92)
         LV_C.ModifyCol(2, 135)
@@ -1208,11 +1208,11 @@ OneGui_Show() {
         LV_C.ModifyCol(5, 45)
         LV_C.ModifyCol(6, 265)
 
-        BtnCRebind  := CGui.AddButton("xm y+10 w165 h32 Default", "⌨️ Cambia Scorciatoia")
-        BtnCDisable := CGui.AddButton("x+6 yp w140 h32", "❌ Disabilita (;;;)")
-        BtnCEdit    := CGui.AddButton("x+6 yp w135 h32", "💻 Apri in VS Code")
-        BtnCReload  := CGui.AddButton("x+12 yp w170 h32", "🔄 Ricarica e Verifica")
-        BtnCClose   := CGui.AddButton("x+6 yp w100 h32", "Chiudi")
+        BtnCRebind  := CGui.AddButton("xm y+10 w165 h32 Default", L("⌨️ Cambia Scorciatoia", "⌨️ Rebind Shortcut"))
+        BtnCDisable := CGui.AddButton("x+6 yp w140 h32", L("❌ Disabilita (;;;)", "❌ Disable (;;;)"))
+        BtnCEdit    := CGui.AddButton("x+6 yp w135 h32", L("💻 Apri in VS Code", "💻 Open in VS Code"))
+        BtnCReload  := CGui.AddButton("x+12 yp w170 h32", L("🔄 Ricarica e Verifica", "🔄 Reload & Verify"))
+        BtnCClose   := CGui.AddButton("x+6 yp w100 h32", L("Chiudi", "Close"))
 
         cRowEntries := []
 
@@ -1232,12 +1232,12 @@ OneGui_Show() {
             OneGui_SortBy(listToShow, (a, b) => StrCompare(a.dupStatus a.hk_canonical a.context a.moduleName, b.dupStatus b.hk_canonical b.context b.moduleName, false))
 
             if (listToShow.Length = 0) {
-                LblCInfo.Value := "✅ Nessun conflitto o duplicato trovato nei " arr_AllEntries.Length " comandi attivi!"
-                LV_C.Add("", "✅ OK", "—", "—", "—", "—", "Tutti i comandi della suite sono privi di conflitti.")
+                LblCInfo.Value := L("✅ Nessun conflitto o duplicato trovato nei ", "✅ No conflicts or duplicates found across ") arr_AllEntries.Length L(" comandi attivi!", " active commands!")
+                LV_C.Add("", "✅ OK", "—", "—", "—", "—", L("Tutti i comandi della suite sono privi di conflitti.", "All commands in the suite are conflict-free."))
             } else {
-                LblCInfo.Value := "⚠️ Conflitti reali: " arr_Conflicts.Length "  •  🔀 Condivise tra contesti: " arr_Overlaps.Length "  |  Seleziona una riga per cambiarne i tasti o disabilitarla."
+                LblCInfo.Value := L("⚠️ Conflitti reali: ", "⚠️ Real conflicts: ") arr_Conflicts.Length L("  •  🔀 Condivise tra contesti: ", "  •  🔀 Context overlaps: ") arr_Overlaps.Length L("  |  Seleziona una riga per cambiarne i tasti o disabilitarla.", "  |  Select a row to rebind or disable.")
                 for e in listToShow {
-                    tag := (e.dupStatus = "conflict") ? "⚠️ Conflitto" : "🔀 Condivisa"
+                    tag := (e.dupStatus = "conflict") ? L("⚠️ Conflitto", "⚠️ Conflict") : L("🔀 Condivisa", "🔀 Shared")
                     LV_C.Add("", tag, e.hk_display, e.context, e.moduleName ".ahk", e.lineNum, e.info)
                     cRowEntries.Push(e)
                 }
@@ -1257,7 +1257,7 @@ OneGui_Show() {
         OnCRebind(*) {
             e := GetSelConflict()
             if !IsObject(e) {
-                Toast("⚠️ Seleziona prima una voce in conflitto!", 1600)
+                Toast(L("⚠️ Seleziona prima una voce in conflitto!", "⚠️ Select a conflicting entry first!"), 1600)
                 return
             }
             if OpenRebindDialog(e) {
@@ -1269,7 +1269,7 @@ OneGui_Show() {
         OnCDisable(*) {
             e := GetSelConflict()
             if !IsObject(e) {
-                Toast("⚠️ Seleziona prima una voce da disabilitare!", 1600)
+                Toast(L("⚠️ Seleziona prima una voce da disabilitare!", "⚠️ Select an entry to disable first!"), 1600)
                 return
             }
             if DisableEntryNoReload(e) {
@@ -1319,29 +1319,29 @@ OneGui_Show() {
         global g_SuppressAutoReload
         saved := false
 
-        RGui := Gui("+AlwaysOnTop -MinimizeBox", "Cambia Scorciatoia — " e.moduleName ".ahk:" e.lineNum)
+        RGui := Gui("+AlwaysOnTop -MinimizeBox", L("Cambia Scorciatoia — ", "Rebind Shortcut — ") e.moduleName ".ahk:" e.lineNum)
         RGui.BackColor := T["bg"]
         RGui.MarginX := 14, RGui.MarginY := 14
         RGui.SetFont("s9 c" T["text"], "Segoe UI")
 
-        RGui.AddText("xm", "Comando: " e.info)
-        RGui.AddText("xm y+4 c" T["subtext"], "Attuale: " e.hk_display "   •   Contesto: " e.context "   •   File: " e.moduleName ".ahk (riga " e.lineNum ")")
+        RGui.AddText("xm", L("Comando: ", "Command: ") e.info)
+        RGui.AddText("xm y+4 c" T["subtext"], L("Attuale: ", "Current: ") e.hk_display L("   •   Contesto: ", "   •   Context: ") e.context "   •   File: " e.moduleName ".ahk (" L("riga ", "line ") e.lineNum ")")
 
-        lblInput := e.isHotstring ? "Nuovo trigger parola (es. !nuovo):" : "Nuova combinazione (es. Alt+Shift+Z oppure premi Cattura):"
+        lblInput := e.isHotstring ? L("Nuovo trigger parola (es. !nuovo):", "New hotstring trigger (e.g. !new):") : L("Nuova combinazione (es. Alt+Shift+Z oppure premi Cattura):", "New key combo (e.g. Alt+Shift+Z or click Capture):")
         RGui.AddText("xm y+12", lblInput)
         EdtNew := RGui.AddEdit("xm y+4 w320 Background" T["listBg"] " c" T["listText"], e.isHotstring ? e.hk_trigger : e.hk_display)
         BtnCap := ""
         if !e.isHotstring
-            BtnCap := RGui.AddButton("x+6 yp-1 w104 h24", "⌨️ Cattura")
+            BtnCap := RGui.AddButton("x+6 yp-1 w104 h24", L("⌨️ Cattura", "⌨️ Capture"))
 
         LblCheck := RGui.AddText("xm y+10 w430", "")
-        BtnApply := RGui.AddButton("xm y+12 w210 h32 Default", "💾 Salva nel file .ahk")
-        BtnCancel := RGui.AddButton("x+10 yp w110 h32", "Annulla")
+        BtnApply := RGui.AddButton("xm y+12 w210 h32 Default", L("💾 Salva nel file .ahk", "💾 Save to .ahk file"))
+        BtnCancel := RGui.AddButton("x+10 yp w110 h32", L("Annulla", "Cancel"))
 
         CheckLiveConflict(*) {
             val := Trim(EdtNew.Value)
             if (val = "") {
-                LblCheck.Value := "⚠️ Inserisci una scorciatoia valida."
+                LblCheck.Value := L("⚠️ Inserisci una scorciatoia valida.", "⚠️ Enter a valid shortcut.")
                 return
             }
             candCanon := e.isHotstring ? "hs:" StrLower(val) : (RegExMatch(val, "^[\^!#<>~*$]") ? OneGui_CanonicalizeRaw(val) : OneGui_CanonicalizeHuman(val))
@@ -1353,13 +1353,13 @@ OneGui_Show() {
                     conflictList.Push(other.moduleName ".ahk:" other.lineNum " (" other.info ")")
             }
             if (conflictList.Length > 0)
-                LblCheck.Value := "⚠️ CONFLITTO nel contesto " e.context ": già usata in " conflictList[1]
+                LblCheck.Value := L("⚠️ CONFLITTO nel contesto ", "⚠️ CONFLICT in context ") e.context L(": già usata in ", ": already used in ") conflictList[1]
             else
-                LblCheck.Value := "✅ Combinazione LIBERA nel contesto " e.context "!"
+                LblCheck.Value := L("✅ Combinazione LIBERA nel contesto ", "✅ Shortcut is FREE in context ") e.context "!"
         }
 
         DoCaptureNew(*) {
-            cap := OneGui_CapturePhysicalCombo(BtnCap, "⌨️ Premi la NUOVA combinazione desiderata`n(Esc per annullare)")
+            cap := OneGui_CapturePhysicalCombo(BtnCap, L("⌨️ Premi la NUOVA combinazione desiderata`n(Esc per annullare)", "⌨️ Press the NEW key combination`n(Esc to cancel)"))
             if (cap != "") {
                 EdtNew.Value := cap
                 CheckLiveConflict()
@@ -1375,13 +1375,13 @@ OneGui_Show() {
             if e.isHotstring {
                 newTrigger := val
                 if (InStr(newTrigger, ":")) {
-                    MsgBox("Il trigger di una hotstring non può contenere ':'.", "Errore", "Icon!")
+                    MsgBox(L("Il trigger di una hotstring non può contenere ':'.", "Hotstring trigger cannot contain ':'."), L("Errore", "Error"), "Icon!")
                     return
                 }
             } else {
                 newRaw := OneGui_HumanToAhkRaw(val)
                 if (newRaw = "") {
-                    MsgBox("Combinazione non riconosciuta: " val "`nUsa ad esempio: Alt+Shift+Z oppure ^!z", "Errore", "Icon!")
+                    MsgBox(L("Combinazione non riconosciuta: ", "Unrecognized combination: ") val L("`nUsa ad esempio: Alt+Shift+Z oppure ^!z", "`nExample: Alt+Shift+Z or ^!z"), L("Errore", "Error"), "Icon!")
                     return
                 }
             }
@@ -1394,11 +1394,11 @@ OneGui_Show() {
 
                 if e.isHotstring {
                     if !RegExMatch(oldLine, "^(\s*:[*?!0-9a-zA-Z]*:)([^:]+)(::.*)$", &m)
-                        throw Error("Riga hotstring non riconosciuta.")
+                        throw Error(L("Riga hotstring non riconosciuta.", "Unrecognized hotstring line."))
                     fileLines[e.lineNum] := m[1] newTrigger m[3]
                 } else {
                     if !RegExMatch(oldLine, "^(\s*)([^;\s`"\x27:()=\[\]{},.]+?(?:\s*&\s*[^;\s`"\x27:()=\[\]{},.]+)?)(::.*)$", &m)
-                        throw Error("Riga hotkey non riconosciuta.")
+                        throw Error(L("Riga hotkey non riconosciuta.", "Unrecognized hotkey line."))
                     fileLines[e.lineNum] := m[1] newRaw m[3]
                 }
 
@@ -1407,10 +1407,10 @@ OneGui_Show() {
                 g_SuppressAutoReload := false
                 saved := true
                 RGui.Destroy()
-                Toast("✅ Scorciatoia aggiornata in " e.moduleName ".ahk! Premi Ricarica per applicare.", 2600)
+                Toast(L("✅ Scorciatoia aggiornata in ", "✅ Shortcut updated in ") e.moduleName L(".ahk! Premi Ricarica per applicare.", ".ahk! Click Reload to apply."), 2600)
             } catch as err {
                 g_SuppressAutoReload := false
-                MsgBox("Impossibile aggiornare il file:`n" err.Message, "Errore", "IconX")
+                MsgBox(L("Impossibile aggiornare il file:`n", "Could not update file:`n") err.Message, L("Errore", "Error"), "IconX")
             }
         }
 
@@ -1430,7 +1430,7 @@ OneGui_Show() {
     RebindSelected() {
         rowObj := GetSelectedRowObj()
         if (!rowObj || rowObj.isHeader || rowObj.isInfo) {
-            Toast("⚠️ Seleziona prima una hotkey da modificare!", 1600)
+            Toast(L("⚠️ Seleziona prima una hotkey da modificare!", "⚠️ Select a hotkey to edit first!"), 1600)
             return
         }
         if OpenRebindDialog(rowObj.refEntry) {
@@ -1441,8 +1441,8 @@ OneGui_Show() {
     DisableEntryNoReload(e) {
         global g_SuppressAutoReload
         ans := MsgBox(
-            "Vuoi disabilitare '" e.hk_display "' in " e.moduleName ".ahk (riga " e.lineNum ")?`nVerrà prefissata con ';;; '.",
-            "Conferma Disabilitazione",
+            L("Vuoi disabilitare '", "Disable '") e.hk_display "' in " e.moduleName ".ahk (" L("riga ", "line ") e.lineNum L(")?`nVerrà prefissata con ';;; '.", ")?`nIt will be prefixed with ';;; '."),
+            L("Conferma Disabilitazione", "Confirm Disable"),
             "YesNo Icon? 262144"
         )
         if (ans != "Yes")
@@ -1456,11 +1456,11 @@ OneGui_Show() {
             WriteLinesUTF8(e.filePath, fileLines)
             RefreshWatchedFileTime(e.filePath)
             g_SuppressAutoReload := false
-            Toast("❌ Disabilitato in " e.moduleName ".ahk (premi Ricarica per applicare)", 2200)
+            Toast(L("❌ Disabilitato in ", "❌ Disabled in ") e.moduleName L(".ahk (premi Ricarica per applicare)", ".ahk (click Reload to apply)"), 2200)
             return true
         } catch as err {
             g_SuppressAutoReload := false
-            MsgBox("Impossibile modificare il file:`n" err.Message, "Errore", "IconX")
+            MsgBox(L("Impossibile modificare il file:`n", "Could not modify file:`n") err.Message, L("Errore", "Error"), "IconX")
             return false
         }
     }
@@ -1543,8 +1543,8 @@ OneGui_Show() {
         map_TreeNodes := Map()
 
         showUsesInTree := (treeSortIdx = 5)
-        allSuffix := showUsesInTree ? " (" arr_AllEntries.Length " • " totalAllUses " usi)" : " (" arr_AllEntries.Length ")"
-        allNodeId := TV.Add("🌐 Tutti" allSuffix, 0)
+        allSuffix := showUsesInTree ? " (" arr_AllEntries.Length " • " totalAllUses L(" usi)", " uses)") : " (" arr_AllEntries.Length ")"
+        allNodeId := TV.Add(L("🌐 Tutti", "🌐 All") allSuffix, 0)
         map_TreeNodes[allNodeId] := {
             Kind: "all",
             Key: "Tutti",
@@ -1555,7 +1555,7 @@ OneGui_Show() {
         nodeToSelect := allNodeId
 
         if (arr_Conflicts.Length > 0) {
-            confNodeId := TV.Add("⚠️ Conflitti (" arr_Conflicts.Length ")", 0)
+            confNodeId := TV.Add(L("⚠️ Conflitti (", "⚠️ Conflicts (") arr_Conflicts.Length ")", 0)
             map_TreeNodes[confNodeId] := {
                 Kind: "special",
                 Key: "__conflicts__",
@@ -1567,7 +1567,7 @@ OneGui_Show() {
                 nodeToSelect := confNodeId
         }
         if (arr_Overlaps.Length > 0) {
-            ovNodeId := TV.Add("🔀 Condivise (" arr_Overlaps.Length ")", 0)
+            ovNodeId := TV.Add(L("🔀 Condivise (", "🔀 Shared (") arr_Overlaps.Length ")", 0)
             map_TreeNodes[ovNodeId] := {
                 Kind: "special",
                 Key: "__overlaps__",
@@ -1690,14 +1690,14 @@ OneGui_Show() {
         node := map_TreeNodes[itemId]
         ctx := Menu()
         if (node.Kind = "special") {
-            ctx.Add("⚠️ Apri Gestore Conflitti", (*) => OpenConflictManager())
+            ctx.Add(L("⚠️ Apri Gestore Conflitti", "⚠️ Open Conflict Manager"), (*) => OpenConflictManager())
         } else if (node.Kind = "file") {
-            ctx.Add("💻 Apri " node.Label " in VS Code", (*) => OpenInVSCode(node.FullPath))
+            ctx.Add(L("💻 Apri ", "💻 Open ") node.Label " in VS Code", (*) => OpenInVSCode(node.FullPath))
             SplitPath(node.FullPath, , &fileDir)
-            ctx.Add("📂 Apri cartella in Esplora File", (*) => Run(fileDir))
+            ctx.Add(L("📂 Apri cartella in Esplora File", "📂 Open Folder in Explorer"), (*) => Run(fileDir))
         } else {
-            ctx.Add("📂 Apri cartella in Esplora File", (*) => Run(node.FullPath))
-            ctx.Add("💻 Apri cartella in VS Code", (*) => OpenInVSCode(node.FullPath))
+            ctx.Add(L("📂 Apri cartella in Esplora File", "📂 Open Folder in Explorer"), (*) => Run(node.FullPath))
+            ctx.Add(L("💻 Apri cartella in VS Code", "💻 Open Folder in VS Code"), (*) => OpenInVSCode(node.FullPath))
         }
         ctx.Show(X, Y)
     }
@@ -1854,7 +1854,7 @@ OneGui_Show() {
 
     FitDescriptionColumn(isSingleFile) {
         col4W := isSingleFile ? 52 : 110
-        LV.ModifyCol(4, col4W, isSingleFile ? "Riga" : "File")
+        LV.ModifyCol(4, col4W, isSingleFile ? L("Riga", "Line") : "File")
         lvW := Max(300, lastW - (12 + sidebarW + 8) - 12)
         descW := Max(180, lvW - 28 - 145 - col4W - 95 - 44 - 26)
         LV.ModifyCol(3, descW)
@@ -2029,7 +2029,7 @@ OneGui_Show() {
     LaunchSelected() {
         rowObj := GetSelectedRowObj()
         if (!rowObj || rowObj.isHeader || rowObj.isInfo) {
-            Toast("⚠️ Seleziona prima una hotkey valida!")
+            Toast(L("⚠️ Seleziona prima una hotkey valida!", "⚠️ Select a valid hotkey first!"))
             return
         }
         LaunchEntry(rowObj.refEntry)
@@ -2040,12 +2040,12 @@ OneGui_Show() {
         global g_SkipStatsUntil, g_LastExternalHwnd
 
         if (entry.hk_canonical = "ctrl+alt+win+a") {
-            Toast("ℹ️ OneGui è già aperta!", 1500)
+            Toast(L("ℹ️ InfaHub-AHK è già aperto!", "ℹ️ InfaHub-AHK is already open!"), 1500)
             return
         }
 
         if (entry.context = "Taskbar") {
-            Toast("ℹ️ Questo comando si attiva passando il mouse sopra la Taskbar", 2200)
+            Toast(L("ℹ️ Questo comando si attiva passando il mouse sopra la Taskbar", "ℹ️ Hover over the Taskbar to trigger this command"), 2200)
             return
         }
 
@@ -2054,13 +2054,13 @@ OneGui_Show() {
         if (entry.context = "VS Code") {
             targetHwnd := WinExist("ahk_exe Code.exe")
             if !targetHwnd {
-                Toast("⚠️ Apri prima VS Code per avviare questo comando!", 2200)
+                Toast(L("⚠️ Apri prima VS Code per avviare questo comando!", "⚠️ Open VS Code first to run this command!"), 2200)
                 return
             }
         } else if (entry.context = "Explorer" || entry.context = "Explorer/Dialog") {
             targetHwnd := WinExist("ahk_class CabinetWClass")
             if !targetHwnd {
-                Toast("⚠️ Apri prima Esplora File per avviare questo comando!", 2200)
+                Toast(L("⚠️ Apri prima Esplora File per avviare questo comando!", "⚠️ Open File Explorer first to run this command!"), 2200)
                 return
             }
         } else if (g_LastExternalHwnd && WinExist("ahk_id " g_LastExternalHwnd)) {
@@ -2082,7 +2082,7 @@ OneGui_Show() {
         SendEvent(var_Send)
         SendLevel(0)
 
-        Toast("🚀 Comando avviato: " entry.hk_display, 2000)
+        Toast(L("🚀 Comando avviato: ", "🚀 Command launched: ") entry.hk_display, 2000)
         SetTimer(RefreshAllStatsAndView, -300)
     }
 
@@ -2102,20 +2102,20 @@ OneGui_Show() {
 
         e := currentLVMap[Item].refEntry
         ctx := Menu()
-        ctx.Add("🚀 Lancia (senza chiudere GUI)", (*) => LaunchEntry(e))
-        ctx.Add("💻 Apri in VS Code (" e.moduleName ".ahk:" e.lineNum ")", (*) => OpenInVSCode(e.filePath, e.lineNum))
-        ctx.Add("⌨️ Cambia Scorciatoia", (*) => (OpenRebindDialog(e) ? FullRescanUI() : ""))
-        ctx.Add("✏️ Modifica Descrizione", (*) => EditEntryDesc(e))
+        ctx.Add(L("🚀 Lancia (senza chiudere GUI)", "🚀 Launch (keep GUI open)"), (*) => LaunchEntry(e))
+        ctx.Add(L("💻 Apri in VS Code (", "💻 Open in VS Code (") e.moduleName ".ahk:" e.lineNum ")", (*) => OpenInVSCode(e.filePath, e.lineNum))
+        ctx.Add(L("⌨️ Cambia Scorciatoia", "⌨️ Rebind Shortcut"), (*) => (OpenRebindDialog(e) ? FullRescanUI() : ""))
+        ctx.Add(L("✏️ Modifica Descrizione", "✏️ Edit Description"), (*) => EditEntryDesc(e))
         ctx.Add()
         if (e.dupStatus = "conflict" || e.dupStatus = "overlap") {
-            ctx.Add("⚠️ Apri Gestore Conflitti", (*) => OpenConflictManager())
-            ctx.Add("🔍 Mostra tutti i comandi con " e.hk_display, (*) => ShowAllSameKey(e.hk_display))
+            ctx.Add(L("⚠️ Apri Gestore Conflitti", "⚠️ Open Conflict Manager"), (*) => OpenConflictManager())
+            ctx.Add(L("🔍 Mostra tutti i comandi con ", "🔍 Show all commands using ") e.hk_display, (*) => ShowAllSameKey(e.hk_display))
             ctx.Add()
         }
-        ctx.Add("📋 Copia Hotkey (" e.hk_display ")", (*) => (A_Clipboard := e.hk_display, Toast("📋 Copiato: " e.hk_display, 1500)))
-        ctx.Add("📋 Copia Descrizione", (*) => (A_Clipboard := e.info, Toast("📋 Descrizione copiata!", 1500)))
+        ctx.Add(L("📋 Copia Hotkey (", "📋 Copy Hotkey (") e.hk_display ")", (*) => (A_Clipboard := e.hk_display, Toast(L("📋 Copiato: ", "📋 Copied: ") e.hk_display, 1500)))
+        ctx.Add(L("📋 Copia Descrizione", "📋 Copy Description"), (*) => (A_Clipboard := e.info, Toast(L("📋 Descrizione copiata!", "📋 Description copied!"), 1500)))
         ctx.Add()
-        ctx.Add("❌ Disabilita Comando (commenta e ricarica)", (*) => DisableEntry(e))
+        ctx.Add(L("❌ Disabilita Comando (commenta e ricarica)", "❌ Disable Command (comment & reload)"), (*) => DisableEntry(e))
         ctx.Show(X, Y)
     }
 
@@ -2130,7 +2130,7 @@ OneGui_Show() {
                 OpenInVSCode(currentNode.FullPath)
                 return
             }
-            Toast("⚠️ Seleziona prima una hotkey valida!")
+            Toast(L("⚠️ Seleziona prima una hotkey valida!", "⚠️ Select a valid hotkey first!"))
             return
         }
         e := rowObj.refEntry
@@ -2140,7 +2140,7 @@ OneGui_Show() {
     EditSelectedDesc() {
         rowObj := GetSelectedRowObj()
         if (!rowObj || rowObj.isHeader || rowObj.isInfo) {
-            Toast("⚠️ Seleziona prima un comando per modificarne la descrizione!")
+            Toast(L("⚠️ Seleziona prima un comando per modificarne la descrizione!", "⚠️ Select a command to edit its description first!"))
             return
         }
         EditEntryDesc(rowObj.refEntry)
@@ -2149,8 +2149,8 @@ OneGui_Show() {
     EditEntryDesc(e) {
         global g_SuppressAutoReload
         newDesc := InputBox(
-            "Modifica la descrizione per " e.hk_display ":`n(Verrà salvata in " e.moduleName ".ahk)",
-            "Modifica Descrizione",
+            L("Modifica la descrizione per ", "Edit description for ") e.hk_display L(":`n(Verrà salvata in ", ":`n(Will be saved in ") e.moduleName ".ahk)",
+            L("Modifica Descrizione", "Edit Description"),
             "w430 h135",
             e.info
         )
@@ -2180,11 +2180,11 @@ OneGui_Show() {
             g_SuppressAutoReload := false
 
             e.info := newDesc.Value
-            Toast("✅ Descrizione aggiornata!", 1800)
+            Toast(L("✅ Descrizione aggiornata!", "✅ Description updated!"), 1800)
             RefreshLV()
         } catch as err {
             g_SuppressAutoReload := false
-            MsgBox("Errore durante il salvataggio:`n" err.Message, "Errore", "IconX")
+            MsgBox(L("Errore durante il salvataggio:`n", "Error saving:`n") err.Message, L("Errore", "Error"), "IconX")
         }
     }
 

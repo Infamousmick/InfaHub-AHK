@@ -8,7 +8,7 @@
     WinSetAlwaysOnTop(-1, "A")
     nomeFinestra := WinGetTitle("A")
     isPinned := WinGetExStyle("A") & 0x8
-    Toast(isPinned ? "📌 PIN ATTIVATO`n" nomeFinestra : "❌ PIN DISATTIVATO`n" nomeFinestra)
+    Toast(isPinned ? L("📌 PIN ATTIVATO`n", "📌 ALWAYS ON TOP`n") nomeFinestra : L("❌ PIN DISATTIVATO`n", "❌ UNPINNED`n") nomeFinestra)
 }
 
 ; GROUP: Window Management
@@ -43,7 +43,7 @@
         Send("{WheelDown}")
         Sleep(10)
     }
-    Toast("🔽 Picchiata completata!", 1200)
+    Toast(L("🔽 Finestra abbassata!", "🔽 Window dropped!"), 1200)
 }
 
 ; GROUP: Window Management
@@ -53,7 +53,7 @@
         Send("{WheelUp}")
         Sleep(10)
     }
-    Toast("🔼 Risalita completata!", 1200)
+    Toast(L("🔼 Finestra ripristinata!", "🔼 Window restored!"), 1200)
 }
 
 ; GROUP: Window Management
@@ -72,7 +72,7 @@
     newX := mL + Round((monW - newW) / 2)
     newY := mT + Round((monH - newH) / 2)
     WinMove(newX, newY, newW, newH, "ahk_id " hwnd)
-    Toast("🪟 Finestra centrata (Monitor " monIdx ")", 1200)
+    Toast(L("🪟 Finestra centrata (Monitor ", "🪟 Window centered (Monitor ") monIdx ")", 1200)
 }
 
 ; GROUP: Window Management
@@ -80,7 +80,7 @@
 {
     monCount := MonitorGetCount()
     if (monCount < 2) {
-        Toast("🖥️ Nessun secondo monitor rilevato!", 1500)
+        Toast(L("🖥️ Nessun secondo monitor rilevato!", "🖥️ No second monitor detected!"), 1500)
         return
     }
     hwnd := WinExist("A")
@@ -110,19 +110,19 @@
     WinMove(newX, newY, newW, newH, "ahk_id " hwnd)
     if wasMax
         WinMaximize("ahk_id " hwnd)
-    Toast("🖥️ Spostata su Monitor " nextMon, 1200)
+    Toast(L("🖥️ Spostata su Monitor ", "🖥️ Moved to Monitor ") nextMon, 1200)
 }
 
 ; GROUP: Window Management
 #!Left:: ; Snap active window to left 65% of current monitor
 {
-    Windows_SnapSplit(0.0, 0.65, "⬅️ Split 65% Sinistra")
+    Windows_SnapSplit(0.0, 0.65, L("⬅️ Split 65% Sinistra", "⬅️ Snap 65% Left"))
 }
 
 ; GROUP: Window Management
 #!Right:: ; Snap active window to right 35% of current monitor
 {
-    Windows_SnapSplit(0.65, 0.35, "➡️ Split 35% Destra")
+    Windows_SnapSplit(0.65, 0.35, L("➡️ Split 35% Destra", "➡️ Snap 35% Right"))
 }
 
 Windows_SnapSplit(offsetRatio, widthRatio, toastMsg) {
@@ -180,7 +180,7 @@ MButton:: ; Toggle audio Mute by middle-clicking Taskbar
 {
     try {
         SoundSetMute(-1)
-        Toast(SoundGetMute() ? "🔇 Audio Silenziato" : "🔊 Audio Attivo (" Round(SoundGetVolume()) "%)", 1000)
+        Toast(SoundGetMute() ? L("🔇 Audio Silenziato", "🔇 Audio Muted") : L("🔊 Audio Attivo (", "🔊 Audio Active (") Round(SoundGetVolume()) "%)", 1000)
     } catch {
         Send("{Volume_Mute}")
     }
@@ -349,7 +349,7 @@ WorkspaceManager_Show() {
         ExGui.SetFont("s9", "Segoe UI")
         ExGui.OnEvent("Escape", (*) => ExGui.Destroy())
 
-        ExGui.Add("Text", "w360", "Un eseguibile per riga (es. Spotify.exe, Discord.exe).`nQueste app non appariranno quando premi 'Rileva Finestre':")
+        ExGui.Add("Text", "w360", L("Un eseguibile per riga (es. Spotify.exe, Discord.exe).`nQueste app non appariranno quando premi 'Rileva Finestre':", "One executable per line (e.g. Spotify.exe, Discord.exe).`nThese apps will be skipped when scanning open windows:"))
         EdtEx := ExGui.Add("Edit", "xm y+8 w360 r12 Multi VScroll", exText)
         BtnSaveEx := ExGui.Add("Button", "xm y+10 w360 h32 Default", L("💾 Salva Lista Esclusioni", "💾 Save Exclusion List"))
 
@@ -362,7 +362,7 @@ WorkspaceManager_Show() {
             }
             Ws_SaveExcludedExes(newMap)
             ExGui.Destroy()
-            Toast("✅ Lista esclusioni salvata!", 1800)
+            Toast(L("✅ Lista esclusioni salvata!", "✅ Exclusion list saved!"), 1800)
         }
 
         BtnSaveEx.OnEvent("Click", SaveEx)
@@ -376,7 +376,7 @@ WorkspaceManager_Show() {
     OpenWorkspaceEditor(existingWsName, parentGui) {
         isEdit := (existingWsName != "")
         if (isEdit && (!FileExist(g_WsIniFile) || IniRead(g_WsIniFile, existingWsName, "Count", "0") = "0")) {
-            MsgBox("Seleziona prima un workspace valido dal menu a tendina.", "Errore", "IconX")
+            MsgBox(L("Seleziona prima un workspace valido dal menu a tendina.", "Select a valid workspace from the dropdown first."), L("Errore", "Error"), "IconX")
             return
         }
         parentGui.Destroy()
@@ -384,7 +384,7 @@ WorkspaceManager_Show() {
         ; Dati completi per ogni riga della ListView (indicizzati per rowNum dinamico -> usiamo array parallelo)
         rowsData := []
 
-        EdGui := Gui("+AlwaysOnTop -MinimizeBox +Resize +MinSize820x580", isEdit ? "Modifica Workspace: " existingWsName : "Crea Nuovo Workspace")
+        EdGui := Gui("+AlwaysOnTop -MinimizeBox +Resize +MinSize820x580", isEdit ? L("Modifica Workspace: ", "Edit Workspace: ") existingWsName : L("Crea Nuovo Workspace", "Create New Workspace"))
         EdGui.MarginX := 14, EdGui.MarginY := 12
         EdGui.SetFont("s9", "Segoe UI")
         EdGui.OnEvent("Escape", (*) => EdGui.Destroy())
@@ -397,9 +397,9 @@ WorkspaceManager_Show() {
         BtnScanAppend := EdGui.Add("Button", "x+6 yp w140 h26", L("➕ Aggiungi Aperte", "➕ Append Open"))
         BtnAddManual := EdGui.Add("Button", "x+6 yp w125 h26", L("📝 Aggiungi App", "📝 Add App"))
 
-        EdGui.Add("Text", "xm y+10 c666666", "Spunta le finestre da includere. Click destro su una riga per rimuoverla, testarla o escludere l'app per sempre.")
+        EdGui.Add("Text", "xm y+10 c666666", L("Spunta le finestre da includere. Click destro su una riga per rimuoverla, testarla o escludere l'app per sempre.", "Check windows to include. Right-click a row to remove, test, or permanently exclude an app."))
 
-        LV := EdGui.Add("ListView", "xm y+5 w820 h210 Checked -Multi Grid", ["App", "Titolo", "Stato", "X", "Y", "W", "H", "Target / Schede"])
+        LV := EdGui.Add("ListView", "xm y+5 w820 h210 Checked -Multi Grid", ["App", L("Titolo", "Title"), L("Stato", "State"), "X", "Y", "W", "H", L("Target / Schede", "Target / Tabs")])
         LV.ModifyCol(1, 115), LV.ModifyCol(2, 165), LV.ModifyCol(3, 55), LV.ModifyCol(4, 50), LV.ModifyCol(5, 50), LV.ModifyCol(6, 50), LV.ModifyCol(7, 50), LV.ModifyCol(8, 265)
 
         ; --- Pannello Dettagli Riga Selezionata ---
@@ -418,7 +418,7 @@ WorkspaceManager_Show() {
         BtnSnapCurr := EdGui.Add("Button", "x+14 yp-1 w120 h24", L("📐 Usa 80% Schermo", "📐 Use 80% Screen"))
         BtnBrowseTarget := EdGui.Add("Button", "x+6 yp w115 h24", L("📂 Sfoglia Cartella", "📂 Browse Folder"))
 
-        EdGui.Add("Text", "xm+12 y+12 w790", "Target / URL Chrome (uno per riga) oppure Percorso Cartella VS Code / Esplora File:")
+        EdGui.Add("Text", "xm+12 y+12 w790", L("Target / URL Chrome (uno per riga) oppure Percorso Cartella VS Code / Esplora File:", "Target / Chrome URLs (one per line) or VS Code / Explorer Folder Path:"))
         EdtTargets := EdGui.Add("Edit", "xm+12 y+4 w660 h72 Multi VScroll WantReturn")
 
         BtnApplyRow := EdGui.Add("Button", "x+10 yp w125 h34", L("✅ Applica a Riga", "✅ Apply to Row"))
@@ -426,7 +426,7 @@ WorkspaceManager_Show() {
 
         ; Barra inferiore
         EdGui.Add("Text", "xm y+22 w820 h2 0x10")
-        BtnSalva := EdGui.Add("Button", "xm y+10 w250 h36 Default", isEdit ? "💾 Salva Modifiche" : "💾 Salva Nuovo Workspace")
+        BtnSalva := EdGui.Add("Button", "xm y+10 w250 h36 Default", isEdit ? L("💾 Salva Modifiche", "💾 Save Changes") : L("💾 Salva Nuovo Workspace", "💾 Save New Workspace"))
         BtnBack := EdGui.Add("Button", "x+10 yp w130 h36", L("⬅️ Indietro", "⬅️ Back"))
         BtnElimina := ""
         if isEdit
@@ -481,7 +481,7 @@ WorkspaceManager_Show() {
                 rowsData := []
 
             exMap := Ws_GetExcludedExes()
-            Toast("🔍 Scansione finestre e schede in corso...", 15000)
+            Toast(L("🔍 Scansione finestre e schede in corso...", "🔍 Scanning open windows & tabs..."), 15000)
             EdGui.Hide()
             Sleep(120)
 
@@ -560,7 +560,7 @@ WorkspaceManager_Show() {
             InfaGui_ThemeAll(EdGui)
             EdGui.Show()
             RebuildLV()
-            Toast("✅ Rilevate " scanned.Length " finestre!", 2000)
+            Toast(L("✅ Rilevate ", "✅ Detected ") scanned.Length L(" finestre!", " windows!"), 2000)
         }
 
         ExtractBrowserTabs(hwnd) {
@@ -617,7 +617,7 @@ WorkspaceManager_Show() {
         OnApplyRow(*) {
             rowNum := LV.GetNext(0, "Focused")
             if (!rowNum || rowNum > rowsData.Length) {
-                Toast("⚠️ Seleziona prima una riga dalla lista!", 1500)
+                Toast(L("⚠️ Seleziona prima una riga dalla lista!", "⚠️ Select a row from the list first!"), 1500)
                 return
             }
             SyncChecksFromLV()
@@ -630,13 +630,13 @@ WorkspaceManager_Show() {
             d.Extra := Ws_EncodeLinesToIni(EdtTargets.Value)
             RebuildLV()
             LV.Modify(rowNum, "Select Focus Vis")
-            Toast("✅ Riga aggiornata!", 1100)
+            Toast(L("✅ Riga aggiornata!", "✅ Row updated!"), 1100)
         }
 
         OnTestRow(*) {
             rowNum := LV.GetNext(0, "Focused")
             if (!rowNum || rowNum > rowsData.Length) {
-                Toast("⚠️ Seleziona prima una riga da testare!", 1500)
+                Toast(L("⚠️ Seleziona prima una riga da testare!", "⚠️ Select a row to test first!"), 1500)
                 return
             }
             OnApplyRow()
@@ -655,14 +655,14 @@ WorkspaceManager_Show() {
         }
 
         OnBrowseTarget(*) {
-            picked := DirSelect(, 3, "Seleziona cartella (per VS Code o Esplora File)")
+            picked := DirSelect(, 3, L("Seleziona cartella (per VS Code o Esplora File)", "Select folder (for VS Code or Explorer)"))
             if (picked != "")
                 EdtTargets.Value := picked
         }
 
         OnAddManualApp(*) {
             SyncChecksFromLV()
-            exeFile := FileSelect(3, "C:\Program Files", "Seleziona eseguibile (.exe) dell'app", "Applicazioni (*.exe)")
+            exeFile := FileSelect(3, "C:\Program Files", L("Seleziona eseguibile (.exe) dell'app", "Select app executable (.exe)"), L("Applicazioni (*.exe)", "Applications (*.exe)"))
             if (exeFile = "")
                 return
             SplitPath(exeFile, &exeName, , , &baseTitle)
@@ -694,7 +694,7 @@ WorkspaceManager_Show() {
             ctx.Add(L("▶️ Testa avvio di questa riga", "▶️ Test launch this row"), (*) => LaunchSingleAppEntry(d, true))
             ctx.Add(L("🗑️ Rimuovi riga da questo Workspace", "🗑️ Remove row from Workspace"), (*) => RemoveRow(Item))
             ctx.Add()
-            ctx.Add("🚫 Escludi sempre '" d.Exe "' dallo scan", (*) => ExcludeAppForever(Item))
+            ctx.Add(L("🚫 Escludi sempre '", "🚫 Always exclude '") d.Exe L("' dallo scan", "' from scan"), (*) => ExcludeAppForever(Item))
             ctx.Show(X, Y)
         }
 
@@ -702,7 +702,7 @@ WorkspaceManager_Show() {
             SyncChecksFromLV()
             rowsData.RemoveAt(idx)
             RebuildLV()
-            Toast("🗑️ Riga rimossa", 1200)
+            Toast(L("🗑️ Riga rimossa", "🗑️ Row removed"), 1200)
         }
 
         ExcludeAppForever(idx) {
@@ -711,14 +711,14 @@ WorkspaceManager_Show() {
             exMap[exeLow] := true
             Ws_SaveExcludedExes(exMap)
             RemoveRow(idx)
-            Toast("🚫 '" exeLow "' aggiunta alle esclusioni permanenti!", 2200)
+            Toast("🚫 '" exeLow L("' aggiunta alle esclusioni permanenti!", "' added to permanent exclusions!"), 2200)
         }
 
         OnSave(*) {
             SyncChecksFromLV()
             newName := Trim(InpName.Value)
             if (newName = "" || SubStr(newName, 1, 2) = "__") {
-                MsgBox("Inserisci un nome valido per il Workspace!", "Errore", "IconX")
+                MsgBox(L("Inserisci un nome valido per il Workspace!", "Enter a valid Workspace name!"), L("Errore", "Error"), "IconX")
                 return
             }
 
@@ -728,7 +728,7 @@ WorkspaceManager_Show() {
                     selectedItems.Push(d)
             }
             if (selectedItems.Length = 0) {
-                MsgBox("Spunta almeno un'app da salvare!", "Attenzione", "Icon!")
+                MsgBox(L("Spunta almeno un'app da salvare!", "Check at least one app to save!"), L("Attenzione", "Warning"), "Icon!")
                 return
             }
 
@@ -754,14 +754,14 @@ WorkspaceManager_Show() {
             }
 
             EdGui.Destroy()
-            Toast("✅ Workspace '" newName "' salvato (" selectedItems.Length " app)!", 2500)
+            Toast("✅ Workspace '" newName L("' salvato (", "' saved (") selectedItems.Length " apps)!", 2500)
         }
 
         OnDelete(*) {
             if (MsgBox(L("Eliminare definitivamente '" existingWsName "'?", "Permanently delete '" existingWsName "'?"), L("Conferma", "Confirm"), "YesNo Icon?") = "Yes") {
                 IniDelete(g_WsIniFile, existingWsName)
                 EdGui.Destroy()
-                Toast("🗑️ Workspace eliminato!", 1800)
+                Toast(L("🗑️ Workspace eliminato!", "🗑️ Workspace deleted!"), 1800)
             }
         }
 
@@ -827,7 +827,7 @@ WorkspaceManager_Show() {
         try {
             Run(runCmd)
         } catch as err {
-            MsgBox("Impossibile avviare " proc ":`n" err.Message, "Errore Avvio", "IconX")
+            MsgBox(L("Impossibile avviare ", "Could not launch ") proc ":`n" err.Message, L("Errore Avvio", "Launch Error"), "IconX")
             return
         }
 
@@ -870,12 +870,12 @@ WorkspaceManager_Show() {
             return
         appCount := Integer(IniRead(g_WsIniFile, wsName, "Count", 0))
         if (appCount = 0) {
-            MsgBox("Workspace vuoto o inesistente.", "Errore", "IconX")
+            MsgBox(L("Workspace vuoto o inesistente.", "Workspace is empty or does not exist."), L("Errore", "Error"), "IconX")
             return
         }
 
         guiObj.Destroy()
-        Toast("🚀 Avvio Workspace '" wsName "' (" appCount " app)...", 15000)
+        Toast(L("🚀 Avvio Workspace '", "🚀 Launching Workspace '") wsName "' (" appCount " apps)...", 15000)
 
         Loop appCount {
             p := "App" A_Index "_"
@@ -895,6 +895,6 @@ WorkspaceManager_Show() {
             Sleep(300)
         }
 
-        Toast("✅ Workspace '" wsName "' avviato!", 2200)
+        Toast("✅ Workspace '" wsName L("' avviato!", "' launched!"), 2200)
     }
 }

@@ -77,7 +77,7 @@
 
         Sleep(100)
         PasteTextClean(code)
-        Toast("✅ Componente " Nome (UseTS ? " (TSX)" : " (JSX)") " incollato!")
+        Toast(L("✅ Componente ", "✅ Component ") Nome (UseTS ? " (TSX)" : " (JSX)") L(" incollato!", " pasted!"))
     }
 }
 
@@ -109,7 +109,7 @@
     InpRepo := GitGui.Add("Edit", "xm y+4 w270", detectedRepo)
     BtnBrowse := GitGui.Add("Button", "x+6 yp-1 w74 h24", L("Sfoglia...", "Browse..."))
     BrowseRepo(*) {
-        picked := DirSelect("*" InpRepo.Value, 3, "Seleziona cartella Git")
+        picked := DirSelect("*" InpRepo.Value, 3, L("Seleziona cartella Git", "Select Git repository folder"))
         if (picked != "")
             InpRepo.Value := picked
     }
@@ -117,13 +117,13 @@
 
     GitGui.Add("Text", "xm y+12", L("Tipo di Commit:", "Commit Type:"))
     DropTipo := GitGui.Add("DropDownList", "xm y+4 w350 Choose1", [
-        "feat (Nuova funzionalità o componente)",
-        "fix (Risoluzione di un bug)",
-        "refactor (Ottimizzazione codice senza nuove feature)",
-        "style (CSS, formattazione, niente logica)",
-        "docs (Aggiornamento README o commenti)",
-        "chore (Manutenzione, dipendenze npm)",
-        "test (Aggiunta o modifica test)"
+        L("feat (Nuova funzionalità o componente)", "feat (New feature or component)"),
+        L("fix (Risoluzione di un bug)", "fix (Bug fix)"),
+        L("refactor (Ottimizzazione codice senza nuove feature)", "refactor (Code refactoring, no new feature)"),
+        L("style (CSS, formattazione, niente logica)", "style (CSS, formatting, no logic changes)"),
+        L("docs (Aggiornamento README o commenti)", "docs (README or documentation updates)"),
+        L("chore (Manutenzione, dipendenze npm)", "chore (Maintenance, dependencies)"),
+        L("test (Aggiunta o modifica test)", "test (Adding or updating tests)")
     ])
 
     GitGui.Add("Text", "xm y+10", L("Messaggio del Commit:", "Commit Message:"))
@@ -132,7 +132,7 @@
     ChkPush := GitGui.Add("Checkbox", "xm y+10 Checked", L("Esegui anche git push dopo il commit", "Also run git push after commit"))
     BtnRun := GitGui.Add("Button", "xm y+14 w350 h36 Default", "🚀 Add, Commit & Push")
     BtnRun.OnEvent("Click", EseguiGit)
-    ChkPush.OnEvent("Click", (*) => BtnRun.Text := ChkPush.Value ? "🚀 Add, Commit & Push" : "✅ Add & Commit (solo locale)")
+    ChkPush.OnEvent("Click", (*) => BtnRun.Text := ChkPush.Value ? "🚀 Add, Commit & Push" : L("✅ Add & Commit (solo locale)", "✅ Add & Commit (local only)"))
 
     InfaGui_ThemeAll(GitGui)
     GitGui.Show()
@@ -145,11 +145,11 @@
         tipo := StrSplit(DropTipo.Text, " ")[1]
 
         if (repoDir = "" || !DirExist(repoDir)) {
-            MsgBox(L("⚠️ Specifica una cartella repository valida!", "⚠️ Specify a valid repository folder!"), "Errore", "Icon!")
+            MsgBox(L("⚠️ Specifica una cartella repository valida!", "⚠️ Specify a valid repository folder!"), L("Errore", "Error"), "Icon!")
             return
         }
         if (msg = "") {
-            MsgBox(L("⚠️ Inserisci un messaggio di commit!", "⚠️ Enter a commit message!"), "Errore", "Icon!")
+            MsgBox(L("⚠️ Inserisci un messaggio di commit!", "⚠️ Enter a commit message!"), L("Errore", "Error"), "Icon!")
             return
         }
 
@@ -157,32 +157,32 @@
         commitFull := tipo ": " safeMsg
         GitGui.Destroy()
 
-        Toast("⏳ Eseguo git add & commit...", 10000)
+        Toast(L("⏳ Eseguo git add & commit...", "⏳ Running git add & commit..."), 10000)
         resAdd := RunCmdCapture("git add .", repoDir)
         if (resAdd.ExitCode != 0) {
             Toast("")
-            MsgBox("Errore durante git add:`n`n" resAdd.Output, "Git Errore", "IconX")
+            MsgBox(L("Errore durante git add:`n`n", "Error during git add:`n`n") resAdd.Output, L("Errore Git", "Git Error"), "IconX")
             return
         }
 
         resCommit := RunCmdCapture('git commit -m "' commitFull '"', repoDir)
         if (resCommit.ExitCode != 0) {
             Toast("")
-            MsgBox("Errore durante git commit:`n`n" resCommit.Output, "Git Errore", "IconX")
+            MsgBox(L("Errore durante git commit:`n`n", "Error during git commit:`n`n") resCommit.Output, L("Errore Git", "Git Error"), "IconX")
             return
         }
 
         if doPush {
-            Toast("⏳ Eseguo git push...", 15000)
+            Toast(L("⏳ Eseguo git push...", "⏳ Running git push..."), 15000)
             resPush := RunCmdCapture("git push", repoDir)
             if (resPush.ExitCode != 0) {
                 Toast("")
-                MsgBox("Commit eseguito, ma git push è fallito:`n`n" resPush.Output, "Git Push Errore", "IconX")
+                MsgBox(L("Commit eseguito, ma git push è fallito:`n`n", "Commit succeeded, but git push failed:`n`n") resPush.Output, L("Errore Git Push", "Git Push Error"), "IconX")
                 return
             }
-            Toast("✅ Commit & Push completati!`n" commitFull, 3000)
+            Toast(L("✅ Commit & Push completati!`n", "✅ Commit & Push completed!`n") commitFull, 3000)
         } else {
-            Toast("✅ Commit locale completato!`n" commitFull, 3000)
+            Toast(L("✅ Commit locale completato!`n", "✅ Local commit completed!`n") commitFull, 3000)
         }
     }
 }
@@ -193,7 +193,7 @@
     vscodeHwnd := WinExist("A")
     projDir := GetVSCodeProjectPath(vscodeHwnd)
     if (projDir = "" || !DirExist(projDir)) {
-        projDir := DirSelect(, 3, "Seleziona la cartella root del progetto")
+        projDir := DirSelect(, 3, L("Seleziona la cartella root del progetto", "Select project root folder"))
         if (projDir = "")
             return
     }
@@ -205,18 +205,18 @@
            : DirExist(projDir "\frontend") ? projDir "\frontend" : ""
 
     if (beDir = "" || feDir = "") {
-        MsgBox("Non trovo le cartelle backend/frontend dentro:`n" projDir, "Dev Runner", "Icon!")
+        MsgBox(L("Non trovo le cartelle backend/frontend dentro:`n", "Could not find backend/frontend folders inside:`n") projDir, "Dev Runner", "Icon!")
         return
     }
 
     Run('wt.exe -d "' beDir '" cmd /k "npm run dev" ' Chr(59) ' split-pane -d "' feDir '" cmd /k "npm run dev"')
-    Toast("🚀 Backend & Frontend avviati in Windows Terminal!")
+    Toast(L("🚀 Backend & Frontend avviati in Windows Terminal!", "🚀 Backend & Frontend launched in Windows Terminal!"))
 }
 ; GROUP: VS Code
 ^!p:: ; Smart console.log for selected variable (next line)
 {
     if !CopySelectedText(&sel) {
-        Toast("⚠️ Seleziona prima una variabile!")
+        Toast(L("⚠️ Seleziona prima una variabile!", "⚠️ Select a variable first!"))
         return
     }
     varName := Trim(sel, " `t`r`n")
@@ -234,13 +234,13 @@
     vscodeHwnd := WinExist("A")
     projDir := GetVSCodeProjectPath(vscodeHwnd)
     if (projDir = "" || !DirExist(projDir)) {
-        Toast("⚠️ Impossibile rilevare la cartella del progetto!", 2500)
+        Toast(L("⚠️ Impossibile rilevare la cartella del progetto!", "⚠️ Could not detect project folder!"), 2500)
         return
     }
 
     res := RunCmdCapture("git remote get-url origin", projDir)
     if (res.ExitCode != 0 || res.Output = "") {
-        Toast("⚠️ Nessun remote Git 'origin' trovato in questo progetto!", 2500)
+        Toast(L("⚠️ Nessun remote Git 'origin' trovato in questo progetto!", "⚠️ No Git remote 'origin' found in this project!"), 2500)
         return
     }
 
@@ -251,7 +251,7 @@
     url := RegExReplace(url, "\.git$", "")
 
     Run(url)
-    Toast("🌐 Apro repository: " url, 2200)
+    Toast(L("🌐 Apro repository: ", "🌐 Opening repository: ") url, 2200)
 }
 
 ; GROUP: VS Code
@@ -260,22 +260,22 @@
     vscodeHwnd := WinExist("A")
     projDir := GetVSCodeProjectPath(vscodeHwnd)
     if (projDir = "" || !DirExist(projDir)) {
-        Toast("⚠️ Impossibile rilevare la cartella del progetto!", 2500)
+        Toast(L("⚠️ Impossibile rilevare la cartella del progetto!", "⚠️ Could not detect project folder!"), 2500)
         return
     }
 
     resStatus := RunCmdCapture("git status -sb", projDir)
     if (resStatus.ExitCode != 0) {
-        Toast("⚠️ Questa cartella non sembra una repository Git!", 2500)
+        Toast(L("⚠️ Questa cartella non sembra una repository Git!", "⚠️ This folder does not look like a Git repository!"), 2500)
         return
     }
     resLog := RunCmdCapture("git log -n 4 --oneline", projDir)
 
     report := "📂 " projDir "`r`n"
             . "==================================================`r`n"
-            . "STATO (git status -sb):`r`n"
+            . L("STATO (git status -sb):`r`n", "STATUS (git status -sb):`r`n")
             . resStatus.Output "`r`n`r`n"
-            . "ULTIMI COMMIT:`r`n"
+            . L("ULTIMI COMMIT:`r`n", "LATEST COMMITS:`r`n")
             . resLog.Output
 
     StGui := Gui("+AlwaysOnTop -MinimizeBox +Resize", "Git Status Peek")
