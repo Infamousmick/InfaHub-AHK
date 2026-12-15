@@ -44,14 +44,14 @@ WebUi_EnsureServer() {
 
     serverScript := A_ScriptDir "\webui\server.cjs"
     if !FileExist(serverScript) {
-        MsgBox("File server non trovato:`n" serverScript, "WebUI Errore", "IconX")
+        MsgBox(L("File server non trovato:`n", "Server file not found:`n") serverScript, L("Errore WebUI", "WebUI Error"), "IconX")
         return false
     }
 
     try {
         Run('node.exe "' serverScript '"', A_ScriptDir, "Hide")
     } catch {
-        MsgBox("Impossibile avviare 'node.exe'.`nVerifica che Node.js sia installato nel PATH di sistema.", "WebUI Errore", "IconX")
+        MsgBox(L("Impossibile avviare 'node.exe'.`nVerifica che Node.js sia installato nel PATH di sistema.", "Could not start 'node.exe'.`nMake sure Node.js is installed in your system PATH."), L("Errore WebUI", "WebUI Error"), "IconX")
         return false
     }
 
@@ -62,7 +62,7 @@ WebUi_EnsureServer() {
             return true
     }
 
-    Toast("⚠️ Avvio server WebUI lento o fallito!", 2800)
+    Toast(L("⚠️ Avvio server WebUI lento o fallito!", "⚠️ WebUI server startup slow or failed!"), 2800)
     return false
 }
 

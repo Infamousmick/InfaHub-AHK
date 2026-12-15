@@ -99,7 +99,7 @@ System_ShowMaintenanceMenu() {
     SendEvent("{Enter}")
     Sleep(250)
     Send("{Esc}")
-    Toast("🌙 Trigger Non Disturbare inviato!")
+    Toast(L("🌙 Trigger Non Disturbare inviato!", "🌙 Do Not Disturb toggled!"))
 }
 
 ; GROUP: System
@@ -125,7 +125,7 @@ System_ShowMaintenanceMenu() {
     }
 
     if (micDevices.Length = 0) {
-        Toast("⚠️ Nessun dispositivo microfono rilevato!", 2200)
+        Toast(L("⚠️ Nessun dispositivo microfono rilevato!", "⚠️ No microphone device detected!"), 2200)
         return
     }
 
@@ -136,9 +136,9 @@ System_ShowMaintenanceMenu() {
     }
 
     if newMute
-        Toast("🎙️❌ MICROFONO DISATTIVATO (" micDevices[1].name ")", 2200)
+        Toast(L("🎙️❌ MICROFONO DISATTIVATO (", "🎙️❌ MICROPHONE MUTED (") micDevices[1].name ")", 2200)
     else
-        Toast("🎙️✅ MICROFONO ATTIVO (" micDevices[1].name ")", 2200)
+        Toast(L("🎙️✅ MICROFONO ATTIVO (", "🎙️✅ MICROPHONE ACTIVE (") micDevices[1].name ")", 2200)
 }
 
 ; GROUP: System
@@ -149,12 +149,12 @@ System_ShowMaintenanceMenu() {
     if g_CaffeineActive {
         ; ES_CONTINUOUS (0x80000000) | ES_SYSTEM_REQUIRED (0x1) | ES_DISPLAY_REQUIRED (0x2)
         DllCall("kernel32\SetThreadExecutionState", "UInt", 0x80000003)
-        A_IconTip := "InfaHub-AHK  |  ☕ Caffeina ATTIVA"
-        Toast("☕ Caffeina ATTIVA: schermo e PC rimarranno svegli!", 2400)
+        A_IconTip := L("InfaHub-AHK  |  ☕ Caffeina ATTIVA", "InfaHub-AHK  |  ☕ Caffeine ON")
+        Toast(L("☕ Caffeina ATTIVA: schermo e PC rimarranno svegli!", "☕ Caffeine ON: screen & PC will stay awake!"), 2400)
     } else {
         DllCall("kernel32\SetThreadExecutionState", "UInt", 0x80000000)
         A_IconTip := "InfaHub-AHK (Ctrl+Win+Alt+A)"
-        Toast("😴 Caffeina DISATTIVATA: risparmio energetico ripristinato.", 2200)
+        Toast(L("😴 Caffeina DISATTIVATA: risparmio energetico ripristinato.", "😴 Caffeine OFF: normal power settings restored."), 2200)
     }
 }
 
@@ -179,7 +179,7 @@ System_ShowMaintenanceMenu() {
     folderPath := GetActiveExplorerPath(false)
     if (folderPath != "") {
         OpenInVSCode(folderPath)
-        Toast("🚀 VS Code aperto in:`n" folderPath)
+        Toast(L("🚀 VS Code aperto in:`n", "🚀 VS Code opened in:`n") folderPath)
     }
 }
 
@@ -189,7 +189,7 @@ System_ShowMaintenanceMenu() {
     folderPath := GetActiveExplorerPath(false)
     if (folderPath != "") {
         Run('wt.exe -d "' folderPath '"')
-        Toast("💻 Terminale aperto in:`n" folderPath)
+        Toast(L("💻 Terminale aperto in:`n", "💻 Terminal opened in:`n") folderPath)
     }
 }
 
@@ -202,7 +202,7 @@ System_ShowMaintenanceMenu() {
     RegWrite(newVal, "REG_DWORD", regKey, "Hidden")
     DllCall("shell32\SHChangeNotify", "UInt", 0x08000000, "UInt", 0x0000, "Ptr", 0, "Ptr", 0)
     Send("{F5}")
-    Toast(newVal = 1 ? "👁️ File nascosti VISIBILI" : "🙈 File nascosti NASCOSTI", 1800)
+    Toast(newVal = 1 ? L("👁️ File nascosti VISIBILI", "👁️ Hidden files SHOWN") : L("🙈 File nascosti NASCOSTI", "🙈 Hidden files HIDDEN"), 1800)
 }
 
 ; GROUP: File Explorer
@@ -213,7 +213,7 @@ System_ShowMaintenanceMenu() {
         return
     cleanPath := StrReplace(targetPath, "\", "/")
     A_Clipboard := cleanPath
-    Toast("📋 Percorso copiato:`n" cleanPath, 2000)
+    Toast(L("📋 Percorso copiato:`n", "📋 Path copied:`n") cleanPath, 2000)
 }
 
 #HotIf
@@ -295,7 +295,7 @@ Sys_MakeJumpFolderFn(hwnd, winCls, folderPath) {
 
 Sys_JumpToFolder(hwnd, winCls, folderPath) {
     if !DirExist(folderPath) {
-        Toast("⚠️ Cartella non trovata:`n" folderPath, 2500)
+        Toast(L("⚠️ Cartella non trovata:`n", "⚠️ Folder not found:`n") folderPath, 2500)
         return
     }
 
@@ -356,13 +356,13 @@ ToggleApp(exeName, launchTarget, displayName := "", killBackground := true) {
         if (killBackground && ProcessExist(exeName)) {
             RunWait('taskkill /F /IM "' exeName '"', , "Hide")
         }
-        Toast("🔴 " name " chiuso", 1800)
+        Toast("🔴 " name L(" chiuso", " closed"), 1800)
     } else {
         try {
             Run(launchTarget)
-            Toast("🟢 Avvio " name "...", 1800)
+            Toast(L("🟢 Avvio ", "🟢 Launching ") name "...", 1800)
         } catch as err {
-            MsgBox("Impossibile avviare " name ":`n" err.Message, "App Toggle", "IconX")
+            MsgBox(L("Impossibile avviare ", "Could not launch ") name ":`n" err.Message, "App Toggle", "IconX")
         }
     }
 }
@@ -378,21 +378,21 @@ ToggleTailscale() {
     isConnected := (statusRes.ExitCode = 0 && !InStr(statusRes.Output, "Tailscale is stopped"))
 
     if (isGuiRunning || isConnected) {
-        Toast("⏳ Disconnetto e chiudo Tailscale...", 4000)
+        Toast(L("⏳ Disconnetto e chiudo Tailscale...", "⏳ Disconnecting and closing Tailscale..."), 4000)
         RunCmdCapture(tsCli " down")
         if ProcessExist("tailscale-ipn.exe")
             RunWait("taskkill /F /IM tailscale-ipn.exe", , "Hide")
-        Toast("🔴 Tailscale disconnesso e chiuso!", 2200)
+        Toast(L("🔴 Tailscale disconnesso e chiuso!", "🔴 Tailscale disconnected & closed!"), 2200)
     } else {
-        Toast("⏳ Avvio e connetto Tailscale...", 4000)
+        Toast(L("⏳ Avvio e connetto Tailscale...", "⏳ Starting and connecting Tailscale..."), 4000)
         if FileExist(tsGui)
             Run('"' tsGui '"')
         Sleep(800)
         upRes := RunCmdCapture(tsCli " up")
         if (upRes.ExitCode = 0)
-            Toast("🟢 Tailscale avviato e connesso!", 2200)
+            Toast(L("🟢 Tailscale avviato e connesso!", "🟢 Tailscale started & connected!"), 2200)
         else
-            Toast("🟡 Tailscale avviato (verifica stato nella tray)", 2500)
+            Toast(L("🟡 Tailscale avviato (verifica stato nella tray)", "🟡 Tailscale started (check tray status)"), 2500)
     }
 }
 
@@ -405,7 +405,7 @@ ShowAppToggleMenu() {
     for app in apps {
         isOn := ProcessExist(app.exe) != 0
         icon := isOn ? "🟢" : "⚪"
-        action := isOn ? " [Chiudi]" : " [Apri]"
+        action := isOn ? L(" [Chiudi]", " [Close]") : L(" [Apri]", " [Open]")
         if (app.custom = "tailscale") {
             AppMenu.Add(icon " " app.name action, (*) => ToggleTailscale())
         } else {

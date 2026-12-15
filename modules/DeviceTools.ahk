@@ -490,12 +490,12 @@ DevTools_EnableTcpip5555() {
     if (serial = "")
         return
     res := RunCmdCapture('adb -s "' serial '" tcpip 5555')
-    Toast("🔌 " (res.Output != "" ? res.Output : "Porta 5555 aperta su " serial), 2600)
+    Toast("🔌 " (res.Output != "" ? res.Output : L("Porta 5555 aperta su ", "Port 5555 opened on ") serial), 2600)
 }
 
 DevTools_DisconnectWifiAdb() {
     res := RunCmdCapture("adb disconnect")
-    Toast("❌ " (res.Output != "" ? res.Output : "Disconnessi tutti i dispositivi Wi-Fi"), 2400)
+    Toast("❌ " (res.Output != "" ? res.Output : L("Disconnessi tutti i dispositivi Wi-Fi", "Disconnected all Wi-Fi devices")), 2400)
 }
 
 ; ==============================================================================
@@ -531,22 +531,22 @@ DevTools_CurrentAppAction(act) {
     if (serial = "")
         return
     if !DevTools_GetForegroundPkgAct(serial, &pkg, &activity) {
-        Toast("⚠️ Impossibile rilevare l'app in primo piano (schermo bloccato?)", 2400)
+        Toast(L("⚠️ Impossibile rilevare l'app in primo piano (schermo bloccato?)", "⚠️ Could not detect foreground app (screen locked?)"), 2400)
         return
     }
 
     Switch act {
         Case "stop":
             RunCmdCapture('adb -s "' serial '" shell am force-stop ' pkg)
-            Toast("🛑 Forzato arresto di: " pkg, 2200)
+            Toast(L("🛑 Forzato arresto di: ", "🛑 Force-stopped: ") pkg, 2200)
         Case "restart":
             RunCmdCapture('adb -s "' serial '" shell am force-stop ' pkg)
             Sleep(250)
             RunCmdCapture('adb -s "' serial '" shell monkey -p ' pkg ' -c android.intent.category.LAUNCHER 1')
-            Toast("🔄 Riavviata app: " pkg, 2200)
+            Toast(L("🔄 Riavviata app: ", "🔄 Restarted app: ") pkg, 2200)
         Case "settings":
             RunCmdCapture('adb -s "' serial '" shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:' pkg)
-            Toast("⚙️ Aperte info app: " pkg, 2000)
+            Toast(L("⚙️ Aperte info app: ", "⚙️ Opened app info: ") pkg, 2000)
     }
 }
 
@@ -555,7 +555,7 @@ DevTools_ExtractCurrentApk() {
     if (serial = "")
         return
     if !DevTools_GetForegroundPkgAct(serial, &pkg, &activity) {
-        Toast("⚠️ Nessuna app in primo piano rilevata!", 2200)
+        Toast(L("⚠️ Nessuna app in primo piano rilevata!", "⚠️ No foreground app detected!"), 2200)
         return
     }
 
@@ -569,7 +569,7 @@ DevTools_ExtractCurrentApk() {
         }
     }
     if (apkRemote = "") {
-        Toast("⚠️ Impossibile trovare il percorso APK di " pkg, 2400)
+        Toast(L("⚠️ Impossibile trovare il percorso APK di ", "⚠️ Could not find APK path for ") pkg, 2400)
         return
     }
 
@@ -578,12 +578,12 @@ DevTools_ExtractCurrentApk() {
         DirCreate(outDir)
     outFile := outDir "\" pkg ".apk"
 
-    Toast("📤 Estraggo " pkg ".apk su Desktop...", 8000)
+    Toast(L("📤 Estraggo ", "📤 Extracting ") pkg L(".apk su Desktop...", ".apk to Desktop..."), 8000)
     res := RunCmdCapture('adb -s "' serial '" pull "' apkRemote '" "' outFile '"')
     if (res.ExitCode = 0 && FileExist(outFile))
-        Toast("✅ Estratto: Desktop\Android_APKs\" pkg ".apk", 3000)
+        Toast(L("✅ Estratto: Desktop\Android_APKs\", "✅ Extracted: Desktop\Android_APKs\") pkg ".apk", 3000)
     else
-        MsgBox("Estrazione APK fallita:`n`n" res.Output, "ADB Pull APK", "IconX")
+        MsgBox(L("Estrazione APK fallita:`n`n", "APK extraction failed:`n`n") res.Output, "ADB Pull APK", "IconX")
 }
 
 DevTools_SendKeyEvent(code, toastLbl) {
@@ -601,8 +601,8 @@ DevTools_PullFromDevice() {
         return
 
     ib := InputBox(
-        "Inserisci il percorso sul telefono da scaricare su Desktop\Android_Pull`n(lascia vuoto per scaricare l'ULTIMO screenshot in /sdcard/DCIM/Screenshots):",
-        "ADB Pull da Dispositivo (" serial ")",
+        L("Inserisci il percorso sul telefono da scaricare su Desktop\Android_Pull`n(lascia vuoto per scaricare l'ULTIMO screenshot in /sdcard/DCIM/Screenshots):", "Enter phone path to pull to Desktop\Android_Pull`n(leave blank to pull LATEST screenshot from /sdcard/DCIM/Screenshots):"),
+        L("ADB Pull da Dispositivo (", "ADB Pull from Device (") serial ")",
         "w460 h140",
         ""
     )
@@ -624,7 +624,7 @@ DevTools_PullFromDevice() {
             }
         }
         if (remotePath = "") {
-            Toast("⚠️ Nessun file recente trovato automaticamente!", 2400)
+            Toast(L("⚠️ Nessun file recente trovato automaticamente!", "⚠️ No recent file found automatically!"), 2400)
             return
         }
     }
@@ -633,13 +633,13 @@ DevTools_PullFromDevice() {
     if !DirExist(outDir)
         DirCreate(outDir)
 
-    Toast("📥 Scarico " remotePath "...", 10000)
+    Toast(L("📥 Scarico ", "📥 Pulling ") remotePath "...", 10000)
     res := RunCmdCapture('adb -s "' serial '" pull "' remotePath '" "' outDir '"')
     if (res.ExitCode = 0) {
-        Toast("✅ Scaricato in Desktop\Android_Pull!", 2600)
+        Toast(L("✅ Scaricato in Desktop\Android_Pull!", "✅ Pulled to Desktop\Android_Pull!"), 2600)
         Run(outDir)
     } else {
-        MsgBox("Download fallito:`n`n" res.Output, "ADB Pull", "IconX")
+        MsgBox(L("Download fallito:`n`n", "Download failed:`n`n") res.Output, "ADB Pull", "IconX")
     }
 }
 
@@ -649,18 +649,18 @@ DevTools_QuickShellCommand() {
         return
 
     ib := InputBox(
-        "Inserisci il comando da eseguire via 'adb -s " serial " shell ...':`n(Es. ip addr show wlan0, df -h /data, pm list packages -3)",
-        "ADB Shell Rapido",
+        L("Inserisci il comando da eseguire via 'adb -s ", "Enter command to run via 'adb -s ") serial L(" shell ...':`n(Es. ip addr show wlan0, df -h /data, pm list packages -3)", " shell ...':`n(e.g. ip addr show wlan0, df -h /data, pm list packages -3)"),
+        L("ADB Shell Rapido", "Quick ADB Shell"),
         "w460 h135"
     )
     if (ib.Result = "Cancel" || Trim(ib.Value) = "")
         return
 
-    Toast("⏳ Eseguo comando su " serial "...", 5000)
+    Toast(L("⏳ Eseguo comando su ", "⏳ Running command on ") serial "...", 5000)
     res := RunCmdCapture('adb -s "' serial '" shell ' Trim(ib.Value))
-    out := (res.Output != "") ? res.Output : "(Nessun output — ExitCode: " res.ExitCode ")"
+    out := (res.Output != "") ? res.Output : L("(Nessun output — ExitCode: ", "(No output — ExitCode: ") res.ExitCode ")"
     if (StrLen(out) > 1800)
-        out := SubStr(out, 1, 1800) "`n... (troncato, copiato intero negli appunti)"
+        out := SubStr(out, 1, 1800) L("`n... (troncato, copiato intero negli appunti)", "`n... (truncated, full output copied to clipboard)")
     A_Clipboard := res.Output
     InfaGui_TextModal(L("Output ADB Shell (", "ADB Shell Output (") serial ")", out, 580, 380)
 }
@@ -670,7 +670,7 @@ DevTools_ShowDeviceInfo() {
     if (serial = "")
         return
 
-    Toast("📊 Raccolgo info dispositivo...", 4000)
+    Toast(L("📊 Raccolgo info dispositivo...", "📊 Gathering device info..."), 4000)
     model := Trim(RunCmdCapture('adb -s "' serial '" shell getprop ro.product.model').Output)
     ver   := Trim(RunCmdCapture('adb -s "' serial '" shell getprop ro.build.version.release').Output)
     sdk   := Trim(RunCmdCapture('adb -s "' serial '" shell getprop ro.build.version.sdk').Output)
@@ -715,25 +715,25 @@ DevTools_TakeScreenshot() {
     fileName := "android_" FormatTime(, "yyyyMMdd_HHmmss") ".png"
     fullPath := outDir "\" fileName
 
-    Toast("📸 Catturo screenshot...", 4000)
+    Toast(L("📸 Catturo screenshot...", "📸 Capturing screenshot..."), 4000)
     cmd := 'adb -s "' serial '" exec-out screencap -p > "' fullPath '"'
     res := RunCmdCapture(cmd)
 
     if (res.ExitCode != 0 || !FileExist(fullPath) || FileGetSize(fullPath) < 100) {
         try FileDelete(fullPath)
-        Toast("⚠️ Errore durante la cattura dello screenshot!", 2500)
+        Toast(L("⚠️ Errore durante la cattura dello screenshot!", "⚠️ Error capturing screenshot!"), 2500)
         return
     }
 
     psCmd := 'powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; [System.Windows.Forms.Clipboard]::SetImage([System.Drawing.Image]::FromFile(`'' fullPath '`'))"'
     RunWait(psCmd, , "Hide")
-    Toast("✅ Screenshot salvato su Desktop e copiato negli appunti!", 2600)
+    Toast(L("✅ Screenshot salvato su Desktop e copiato negli appunti!", "✅ Screenshot saved to Desktop & copied to clipboard!"), 2600)
 }
 
 DevTools_InstallSelectedApk() {
     apkPath := GetActiveExplorerPath(true)
     if (apkPath = "" || !RegExMatch(apkPath, "i)\.apk$")) {
-        apkPath := FileSelect(3, , "Seleziona un file APK da installare", "Android Package (*.apk)")
+        apkPath := FileSelect(3, , L("Seleziona un file APK da installare", "Select an APK file to install"), "Android Package (*.apk)")
         if (apkPath = "")
             return
     }
@@ -743,20 +743,20 @@ DevTools_InstallSelectedApk() {
         return
 
     SplitPath(apkPath, &apkName)
-    Toast("📦 Installazione di " apkName " in corso...", 15000)
+    Toast(L("📦 Installazione di ", "📦 Installing ") apkName "...", 15000)
     res := RunCmdCapture('adb -s "' serial '" install -r -d "' apkPath '"')
 
     if (res.ExitCode = 0 && InStr(res.Output, "Success")) {
-        Toast("✅ " apkName " installato con successo!", 2800)
+        Toast("✅ " apkName L(" installato con successo!", " installed successfully!"), 2800)
     } else {
-        MsgBox("Installazione fallita:`n`n" res.Output, "Errore ADB Install", "IconX")
+        MsgBox(L("Installazione fallita:`n`n", "Installation failed:`n`n") res.Output, L("Errore ADB Install", "ADB Install Error"), "IconX")
     }
 }
 
 DevTools_QuickPushFile() {
     targetPath := GetActiveExplorerPath(true)
     if (targetPath = "" || !FileExist(targetPath)) {
-        targetPath := FileSelect(3, , "Seleziona il file da inviare a /sdcard/Download/")
+        targetPath := FileSelect(3, , L("Seleziona il file da inviare a /sdcard/Download/", "Select file to push to /sdcard/Download/"))
         if (targetPath = "")
             return
     }
@@ -766,13 +766,13 @@ DevTools_QuickPushFile() {
         return
 
     SplitPath(targetPath, &fileName)
-    Toast("📤 Invio '" fileName "' in /sdcard/Download/...", 15000)
+    Toast(L("📤 Invio '", "📤 Pushing '") fileName L("' in /sdcard/Download/...", "' to /sdcard/Download/..."), 15000)
     res := RunCmdCapture('adb -s "' serial '" push "' targetPath '" "/sdcard/Download/"')
 
     if (res.ExitCode = 0) {
-        Toast("✅ '" fileName "' inviato in /sdcard/Download/!", 2800)
+        Toast("✅ '" fileName L("' inviato in /sdcard/Download/!", "' pushed to /sdcard/Download/!"), 2800)
     } else {
-        MsgBox("Trasferimento fallito:`n`n" res.Output, "Errore ADB Push", "IconX")
+        MsgBox(L("Trasferimento fallito:`n`n", "Transfer failed:`n`n") res.Output, L("Errore ADB Push", "ADB Push Error"), "IconX")
     }
 }
 
@@ -798,9 +798,9 @@ DevTools_InputTextOnDevice() {
 
     res := RunCmdCapture('adb -s "' serial '" shell input text "' txt '"')
     if (res.ExitCode = 0)
-        Toast("⌨️ Testo digitato su " serial "!", 1800)
+        Toast(L("⌨️ Testo digitato su ", "⌨️ Text sent to ") serial "!", 1800)
     else
-        Toast("⚠️ Errore input text: " res.Output, 2500)
+        Toast(L("⚠️ Errore input text: ", "⚠️ Input text error: ") res.Output, 2500)
 }
 
 DevTools_CopyCurrentPackage() {
@@ -809,12 +809,12 @@ DevTools_CopyCurrentPackage() {
         return
 
     if !DevTools_GetForegroundPkgAct(serial, &pkg, &act) {
-        Toast("⚠️ Impossibile rilevare l'app in primo piano (schermo bloccato?)", 2500)
+        Toast(L("⚠️ Impossibile rilevare l'app in primo piano (schermo bloccato?)", "⚠️ Could not detect foreground app (screen locked?)"), 2500)
         return
     }
 
     A_Clipboard := pkg
-    Toast("🎯 Package copiato: " pkg "`nActivity: " act, 3200)
+    Toast(L("🎯 Package copiato: ", "🎯 Package copied: ") pkg "`nActivity: " act, 3200)
 }
 
 DevTools_OpenClipboardUrlOnDevice() {
@@ -823,7 +823,7 @@ DevTools_OpenClipboardUrlOnDevice() {
         if CopySelectedText(&sel) && RegExMatch(Trim(sel), "i)^https?://")
             url := Trim(sel)
         else {
-            Toast("⚠️ Copia prima un link http/https negli appunti!", 2200)
+            Toast(L("⚠️ Copia prima un link http/https negli appunti!", "⚠️ Copy an http/https link to clipboard first!"), 2200)
             return
         }
     }
@@ -834,9 +834,9 @@ DevTools_OpenClipboardUrlOnDevice() {
 
     res := RunCmdCapture('adb -s "' serial '" shell am start -a android.intent.action.VIEW -d "' url '"')
     if (res.ExitCode = 0)
-        Toast("🔗 Link aperto sul telefono!", 2000)
+        Toast(L("🔗 Link aperto sul telefono!", "🔗 Link opened on phone!"), 2000)
     else
-        Toast("⚠️ Impossibile aprire il link: " res.Output, 2500)
+        Toast(L("⚠️ Impossibile aprire il link: ", "⚠️ Could not open link: ") res.Output, 2500)
 }
 
 DevTools_OpenAdbShell() {
@@ -859,15 +859,15 @@ DevTools_ShowBatteryInfo() {
         return
     res := RunCmdCapture('adb -s "' serial '" shell dumpsys battery')
     if (res.ExitCode != 0) {
-        Toast("⚠️ Errore lettura batteria", 2000)
+        Toast(L("⚠️ Errore lettura batteria", "⚠️ Error reading battery"), 2000)
         return
     }
     InfaGui_TextModal(L("Batteria Dispositivo (", "Device Battery (") serial ")", res.Output, 520, 360)
 }
 
 DevTools_RestartAdbServer() {
-    Toast("🔄 Riavvio server ADB...", 3000)
+    Toast(L("🔄 Riavvio server ADB...", "🔄 Restarting ADB server..."), 3000)
     RunCmdCapture("adb kill-server")
     RunCmdCapture("adb start-server")
-    Toast("✅ Server ADB riavviato!", 2000)
+    Toast(L("✅ Server ADB riavviato!", "✅ ADB server restarted!"), 2000)
 }

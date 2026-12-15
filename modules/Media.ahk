@@ -8,21 +8,21 @@
 ^!Space:: ; Media: Global Play / Pause
 {
     Send("{Media_Play_Pause}")
-    Toast("⏯️ Play / Pausa", 900)
+    Toast(L("⏯️ Play / Pausa", "⏯️ Play / Pause"), 900)
 }
 
 ; GROUP: Media Controls
 ^!Left:: ; Media: Previous track
 {
     Send("{Media_Prev}")
-    Toast("⏮️ Traccia precedente", 900)
+    Toast(L("⏮️ Traccia precedente", "⏮️ Previous Track"), 900)
 }
 
 ; GROUP: Media Controls
 ^!Right:: ; Media: Next track
 {
     Send("{Media_Next}")
-    Toast("⏭️ Traccia successiva", 900)
+    Toast(L("⏭️ Traccia successiva", "⏭️ Next Track"), 900)
 }
 
 ; GROUP: Media Controls
@@ -96,7 +96,7 @@ Media_ToggleMute() {
         SoundSetMute(-1)
         isMuted := SoundGetMute()
         vol := Round(SoundGetVolume())
-        Toast(isMuted ? "🔇 Audio Silenziato" : "🔊 Audio Attivo (" vol "%)", 1200)
+        Toast(isMuted ? L("🔇 Audio Silenziato", "🔇 Audio Muted") : L("🔊 Audio Attivo (", "🔊 Audio Active (") vol "%)", 1200)
     } catch {
         Send("{Volume_Mute}")
         Toast("🔇 Toggle Mute", 1000)
@@ -266,7 +266,7 @@ Media_SmartSeek(deltaSec) {
         return
     }
 
-    Toast("⚠️ Nessun video o musica in riproduzione rilevato!", 1800)
+    Toast(L("⚠️ Nessun video o musica in riproduzione rilevato!", "⚠️ No playing media or video detected!"), 1800)
 }
 
 Media_SmartVideoAction(action) {
@@ -302,10 +302,10 @@ Media_SmartVideoAction(action) {
     if !targetHwnd {
         if (action = "pause") {
             Send("{Media_Play_Pause}")
-            Toast("⏯️ Play / Pausa", 900)
+            Toast(L("⏯️ Play / Pausa", "⏯️ Play / Pause"), 900)
             return
         }
-        Toast("⚠️ Nessuna finestra video trovata!", 1800)
+        Toast(L("⚠️ Nessuna finestra video trovata!", "⚠️ No video window found!"), 1800)
         return
     }
 
@@ -314,7 +314,7 @@ Media_SmartVideoAction(action) {
     Switch action {
         Case "pause":
             keyToSend := (kind = "youtube") ? "k" : "{Space}"
-            toastLabel := "⏯️ Play / Pausa Video"
+            toastLabel := L("⏯️ Play / Pausa Video", "⏯️ Play / Pause Video")
         Case "mute":
             keyToSend := "m"
             toastLabel := "🔇 Mute Video"
@@ -323,10 +323,10 @@ Media_SmartVideoAction(action) {
             toastLabel := "🖥️ Fullscreen Video"
         Case "speed_up":
             keyToSend := (kind = "vlc" || kind = "mpv") ? "]" : "+."
-            toastLabel := "⚡ Velocità +"
+            toastLabel := L("⚡ Velocità +", "⚡ Speed +")
         Case "speed_down":
             keyToSend := (kind = "vlc" || kind = "mpv") ? "[" : "+,"
-            toastLabel := "🐢 Velocità -"
+            toastLabel := L("🐢 Velocità -", "🐢 Speed -")
     }
 
     if (keyToSend = "")
@@ -349,17 +349,17 @@ Media_SmartVideoAction(action) {
 
 Media_ShowVideoRemoteMenu() {
     VMenu := Menu()
-    VMenu.Add("⏯️ Play / Pausa Video", (*) => Media_SmartVideoAction("pause"))
+    VMenu.Add(L("⏯️ Play / Pausa Video", "⏯️ Play / Pause Video"), (*) => Media_SmartVideoAction("pause"))
     VMenu.Add(L("⏪ Indietro -10s (Alt+Shift+J)", "⏪ Rewind -10s (Alt+Shift+J)"), (*) => Media_SmartSeek(-10))
     VMenu.Add(L("⏩ Avanti +10s (Alt+Shift+L)", "⏩ Forward +10s (Alt+Shift+L)"), (*) => Media_SmartSeek(10))
-    VMenu.Add("◀️ Indietro -5s", (*) => Media_SmartSeek(-5))
-    VMenu.Add("▶️ Avanti +5s", (*) => Media_SmartSeek(5))
+    VMenu.Add(L("◀️ Indietro -5s", "◀️ Rewind -5s"), (*) => Media_SmartSeek(-5))
+    VMenu.Add(L("▶️ Avanti +5s", "▶️ Forward +5s"), (*) => Media_SmartSeek(5))
     VMenu.Add()
-    VMenu.Add("⚡ Aumenta Velocità (+0.25x)", (*) => Media_SmartVideoAction("speed_up"))
-    VMenu.Add("🐢 Riduci Velocità (-0.25x)", (*) => Media_SmartVideoAction("speed_down"))
+    VMenu.Add(L("⚡ Aumenta Velocità (+0.25x)", "⚡ Speed Up (+0.25x)"), (*) => Media_SmartVideoAction("speed_up"))
+    VMenu.Add(L("🐢 Riduci Velocità (-0.25x)", "🐢 Slow Down (-0.25x)"), (*) => Media_SmartVideoAction("speed_down"))
     VMenu.Add("🔇 Mute / Unmute Video", (*) => Media_SmartVideoAction("mute"))
     VMenu.Add("🖥️ Fullscreen Video", (*) => Media_SmartVideoAction("fullscreen"))
     VMenu.Add()
-    VMenu.Add("🎵 Apri Media & Playlist Hub (Alt+Shift+M)", (*) => Media_ShowHub())
+    VMenu.Add(L("🎵 Apri Media & Streaming Hub (Alt+Shift+M)", "🎵 Open Media & Streaming Hub (Alt+Shift+M)"), (*) => Media_ShowHub())
     InfaMenu_Show(VMenu)
 }

@@ -10,7 +10,7 @@
 ^+m:: ; Search selected text on MDN Web Docs
 {
     if !CopySelectedText(&sel) {
-        Toast("⚠️ Nessun testo selezionato!")
+        Toast(L("⚠️ Nessun testo selezionato!", "⚠️ No text selected!"))
         return
     }
     Run("https://developer.mozilla.org/it/search?q=" UriEncode(Trim(sel)))
@@ -20,7 +20,7 @@
 ^+s:: ; Search selected text on StackOverflow
 {
     if !CopySelectedText(&sel) {
-        Toast("⚠️ Nessun testo selezionato!")
+        Toast(L("⚠️ Nessun testo selezionato!", "⚠️ No text selected!"))
         return
     }
     Run("https://stackoverflow.com/search?q=" UriEncode(Trim(sel)))
@@ -76,14 +76,14 @@
 
     if (active.Length = 0) {
         Run("http://localhost:5173")
-        Toast("🌐 Nessun server rilevato, apro localhost:5173", 1800)
+        Toast(L("🌐 Nessun server rilevato, apro localhost:5173", "🌐 No server detected, opening localhost:5173"), 1800)
         return
     }
 
     if (active.Length = 1) {
         p := active[1].port
         Run("http://localhost:" p)
-        Toast("🌐 Apro http://localhost:" p (active[1].proc != "" ? " (" active[1].proc ")" : ""), 1800)
+        Toast(L("🌐 Apro http://localhost:", "🌐 Opening http://localhost:") p (active[1].proc != "" ? " (" active[1].proc ")" : ""), 1800)
         return
     }
 
@@ -123,7 +123,7 @@ Dev_MakeOpenUrlFn(url) {
     CoordMode("Mouse", "Screen")
     CoordMode("Pixel", "Screen")
     Dev_SetCrosshairCursor()
-    Toast("🎨 Click sinistro per copiare il colore (Esc o Click destro per annullare)", 4000)
+    Toast(L("🎨 Click sinistro per copiare il colore (Esc o Click destro per annullare)", "🎨 Left-click to copy color (Esc or Right-click to cancel)"), 4000)
 
     cancelled := false
     while true {
@@ -138,7 +138,7 @@ Dev_MakeOpenUrlFn(url) {
 
     Dev_RestoreCursor()
     if cancelled {
-        Toast("❌ Color Picker annullato", 1200)
+        Toast(L("❌ Color Picker annullato", "❌ Color Picker cancelled"), 1200)
         return
     }
 
@@ -146,7 +146,7 @@ Dev_MakeOpenUrlFn(url) {
     color := PixelGetColor(mouseX, mouseY)
     colorClean := "#" SubStr(color, 3)
     A_Clipboard := colorClean
-    Toast("🎨 Colore copiato: " colorClean)
+    Toast(L("🎨 Colore copiato: ", "🎨 Color copied: ") colorClean)
 }
 
 Dev_SetCrosshairCursor() {
@@ -202,7 +202,7 @@ Dev_RestoreCursor() {
     Send("^c")
     if !ClipWait(1) {
         A_Clipboard := savedClip
-        Toast("⚠️ Seleziona prima un blocco JSON!")
+        Toast(L("⚠️ Seleziona prima un blocco JSON!", "⚠️ Select a JSON block first!"))
         return
     }
     rawJson := Trim(A_Clipboard)
@@ -226,7 +226,7 @@ Dev_RestoreCursor() {
 
     if (res.ExitCode != 0 || !FileExist(tmpOut)) {
         try FileDelete(tmpOut)
-        Toast("⚠️ JSON non valido (o Node.js non trovato)", 2500)
+        Toast(L("⚠️ JSON non valido (o Node.js non trovato)", "⚠️ Invalid JSON (or Node.js not found)"), 2500)
         return
     }
 
@@ -234,7 +234,7 @@ Dev_RestoreCursor() {
     try FileDelete(tmpOut)
 
     PasteTextClean(formatted)
-    Toast(isMultiLine ? "📦 JSON minificato!" : "✨ JSON formattato!", 1800)
+    Toast(isMultiLine ? L("📦 JSON minificato!", "📦 JSON minified!") : L("✨ JSON formattato!", "✨ JSON formatted!"), 1800)
 }
 
 ; GROUP: Dev Tools
@@ -245,13 +245,13 @@ Dev_RestoreCursor() {
     PKGui.SetFont("s9", "Segoe UI")
     PKGui.OnEvent("Escape", (*) => PKGui.Destroy())
 
-    ChkDevOnly := PKGui.AddCheckbox("xm Checked", "Mostra solo porte Dev / Node / Python / Java")
-    LV_Ports := PKGui.AddListView("xm y+8 w480 h230 -Multi Grid", ["Porta", "PID", "Processo", "Indirizzo"])
+    ChkDevOnly := PKGui.AddCheckbox("xm Checked", L("Mostra solo porte Dev / Node / Python / Java", "Show Dev / Node / Python / Java ports only"))
+    LV_Ports := PKGui.AddListView("xm y+8 w480 h230 -Multi Grid", [L("Porta", "Port"), "PID", L("Processo", "Process"), L("Indirizzo", "Address")])
     LV_Ports.ModifyCol(1, 70), LV_Ports.ModifyCol(2, 70), LV_Ports.ModifyCol(3, 160), LV_Ports.ModifyCol(4, 160)
 
-    BtnKill := PKGui.AddButton("xm y+10 w160 h32 Default", "💀 Termina Selezionato")
-    BtnRefresh := PKGui.AddButton("x+8 w110 h32", "🔄 Aggiorna")
-    BtnKillNode := PKGui.AddButton("x+8 w194 h32", "💣 Termina tutti i node.exe")
+    BtnKill := PKGui.AddButton("xm y+10 w160 h32 Default", L("💀 Termina Selezionato", "💀 Kill Selected"))
+    BtnRefresh := PKGui.AddButton("x+8 w110 h32", L("🔄 Aggiorna", "🔄 Refresh"))
+    BtnKillNode := PKGui.AddButton("x+8 w194 h32", L("💣 Termina tutti i node.exe", "💣 Kill all node.exe"))
 
     LoadPorts() {
         LV_Ports.Opt("-Redraw")
@@ -292,7 +292,7 @@ Dev_RestoreCursor() {
         if !row
             row := LV_Ports.GetNext(0)
         if !row {
-            Toast("⚠️ Seleziona una porta dalla lista!")
+            Toast(L("⚠️ Seleziona una porta dalla lista!", "⚠️ Select a port from the list first!"))
             return
         }
         port := LV_Ports.GetText(row, 1)
@@ -300,14 +300,14 @@ Dev_RestoreCursor() {
         proc := LV_Ports.GetText(row, 3)
 
         RunWait("taskkill /F /PID " pid, , "Hide")
-        Toast("💀 Terminato " proc " (PID " pid ", porta " port ")")
+        Toast(L("💀 Terminato ", "💀 Killed ") proc " (PID " pid L(", porta ", ", port ") port ")")
         Sleep(250)
         LoadPorts()
     }
 
     KillAllNode(*) {
         RunWait("taskkill /F /IM node.exe", , "Hide")
-        Toast("💣 Tutti i processi node.exe terminati!")
+        Toast(L("💣 Tutti i processi node.exe terminati!", "💣 All node.exe processes terminated!"))
         Sleep(250)
         LoadPorts()
     }
@@ -353,11 +353,11 @@ Dev_RestoreCursor() {
             MinW := Float(InMinW.Value), MaxW := Float(InMaxW.Value)
             MinF := Float(InMinF.Value), MaxF := Float(InMaxF.Value)
         } catch {
-            MsgBox(L("Inserisci solo valori numerici validi.", "Enter valid numeric values only."), "Errore", "Icon!")
+            MsgBox(L("Inserisci solo valori numerici validi.", "Enter valid numeric values only."), L("Errore", "Error"), "Icon!")
             return
         }
         if (MinW = MaxW) {
-            MsgBox(L("Le larghezze non possono essere identiche.", "Widths cannot be identical."), "Errore", "Icon!")
+            MsgBox(L("Le larghezze non possono essere identiche.", "Widths cannot be identical."), L("Errore", "Error"), "Icon!")
             return
         }
 
@@ -371,7 +371,7 @@ Dev_RestoreCursor() {
         Risultato := "font-size: clamp(" MinRem "rem, " VwValue "vw + " RemValue "rem, " MaxRem "rem);"
         A_Clipboard := Risultato
         ClampGui.Destroy()
-        Toast("✅ Copiato negli appunti:`n" Risultato, 3000)
+        Toast(L("✅ Copiato negli appunti:`n", "✅ Copied to clipboard:`n") Risultato, 3000)
     }
 }
 
@@ -391,11 +391,11 @@ Dev_RestoreCursor() {
     }
 
     if (folderPath = "" || !InStr(FileExist(folderPath), "D")) {
-        Toast("⚠️ Seleziona una CARTELLA da zippare (in Esplora File o VS Code)!", 2500)
+        Toast(L("⚠️ Seleziona una CARTELLA da zippare (in Esplora File o VS Code)!", "⚠️ Select a FOLDER to zip (in Explorer or VS Code)!"), 2500)
         return
     }
 
-    Toast("📦 Compressione in corso (ignoro node_modules, .git, dist)...", 10000)
+    Toast(L("📦 Compressione in corso (ignoro node_modules, .git, dist)...", "📦 Compressing (excluding node_modules, .git, dist)..."), 10000)
     SplitPath(folderPath, &outFileName, &outDir)
     zipPath := outDir "\" outFileName ".zip"
     if FileExist(zipPath)
@@ -403,13 +403,13 @@ Dev_RestoreCursor() {
 
     cmd := 'tar.exe -a -c -f "' zipPath '" --exclude="node_modules" --exclude=".git" --exclude="dist" -C "' outDir '" "' outFileName '"'
     RunWait(A_ComSpec ' /c "' cmd '"', , "Hide")
-    Toast("✅ Cartella zippata:`n" zipPath, 3000)
+    Toast(L("✅ Cartella zippata:`n", "✅ Folder zipped:`n") zipPath, 3000)
 }
 ; GROUP: Dev Tools
 #!j:: ; Instant JWT Decoder (Header, Payload & expiration date)
 {
     if !CopySelectedText(&sel) {
-        Toast("⚠️ Seleziona prima un token JWT!")
+        Toast(L("⚠️ Seleziona prima un token JWT!", "⚠️ Select a JWT token first!"))
         return
     }
     token := Trim(sel, " `t`r`n`"'")
@@ -418,7 +418,7 @@ Dev_RestoreCursor() {
 
     parts := StrSplit(token, ".")
     if (parts.Length < 2) {
-        Toast("⚠️ Il testo selezionato non sembra un JWT valido!", 2500)
+        Toast(L("⚠️ Il testo selezionato non sembra un JWT valido!", "⚠️ Selected text does not look like a valid JWT!"), 2500)
         return
     }
 
@@ -440,11 +440,11 @@ Dev_RestoreCursor() {
             . "const h = dec(t[0]);`n"
             . "const p = dec(t[1]);`n"
             . "let meta = '';`n"
-            . "if (p.iat) meta += 'Emesso (iat): ' + new Date(p.iat * 1000).toLocaleString() + '\r\n';`n"
+            . "if (p.iat) meta += '" L("Emesso (iat): ", "Issued (iat): ") "' + new Date(p.iat * 1000).toLocaleString() + '\r\n';`n"
             . "if (p.exp) {`n"
             . "  const d = new Date(p.exp * 1000);`n"
             . "  const expired = Date.now() > p.exp * 1000;`n"
-            . "  meta += 'Scadenza (exp): ' + d.toLocaleString() + (expired ? ' [SCADUTO]' : ' [VALIDO]') + '\r\n';`n"
+            . "  meta += '" L("Scadenza (exp): ", "Expires (exp): ") "' + d.toLocaleString() + (expired ? '" L(" [SCADUTO]", " [EXPIRED]") "' : '" L(" [VALIDO]", " [VALID]") "') + '\r\n';`n"
             . "}`n"
             . "const out = (meta ? meta + '\r\n' : '') + '=== HEADER ===\r\n' + JSON.stringify(h, null, 2).replace(/\n/g, '\r\n') + '\r\n\r\n=== PAYLOAD ===\r\n' + JSON.stringify(p, null, 2).replace(/\n/g, '\r\n');`n"
             . "fs.writeFileSync(process.argv[3], out, 'utf8');`n"
@@ -459,7 +459,7 @@ Dev_RestoreCursor() {
 
     if (res.ExitCode != 0 || !FileExist(tmpOut)) {
         try FileDelete(tmpOut)
-        Toast("⚠️ Errore decodifica JWT (token non valido o Node.js assente)", 2800)
+        Toast(L("⚠️ Errore decodifica JWT (token non valido o Node.js assente)", "⚠️ JWT decode failed (invalid token or Node.js missing)"), 2800)
         return
     }
 
@@ -478,7 +478,7 @@ Dev_RestoreCursor() {
     BtnCopy := JwtGui.Add("Button", "xm y+10 w160 h30 Default", L("📋 Copia Tutto", "📋 Copy All"))
     BtnClose := JwtGui.Add("Button", "x+8 w110 h30", L("Chiudi (Esc)", "Close (Esc)"))
 
-    BtnCopy.OnEvent("Click", (*) => (A_Clipboard := decodedOut, Toast("📋 JWT decodificato copiato!", 1600)))
+    BtnCopy.OnEvent("Click", (*) => (A_Clipboard := decodedOut, Toast(L("📋 JWT decodificato copiato!", "📋 Decoded JWT copied!"), 1600)))
     BtnClose.OnEvent("Click", (*) => JwtGui.Destroy())
 
     InfaGui_ThemeAll(JwtGui)
@@ -523,7 +523,7 @@ Dev_RestoreCursor() {
             res .= SubStr(out, pos)
             return converted ? res : ""
         }
-        Toast("⚠️ Seleziona un valore in px o rem (es. 24px o 1.5rem)")
+        Toast(L("⚠️ Seleziona un valore in px o rem (es. 24px o 1.5rem)", "⚠️ Select a px or rem value (e.g. 24px or 1.5rem)"))
         return ""
     }
 }
@@ -566,12 +566,12 @@ Dev_GenerateAndPaste(kind) {
     }
 
     if (val = "") {
-        Toast("⚠️ Generazione fallita (verifica Node.js)")
+        Toast(L("⚠️ Generazione fallita (verifica Node.js)", "⚠️ Generation failed (check Node.js)"))
         return
     }
     Sleep(80)
     PasteTextClean(val)
-    Toast("✨ Inserito: " (StrLen(val) > 36 ? SubStr(val, 1, 36) "..." : val), 1800)
+    Toast(L("✨ Inserito: ", "✨ Inserted: ") (StrLen(val) > 36 ? SubStr(val, 1, 36) "..." : val), 1800)
 }
 
 ; GROUP: Dev Tools
@@ -640,20 +640,20 @@ DevTools_ToggleScratchpad() {
             f := FileOpen(g_ScratchpadFile, "w", "UTF-8")
             f.Write(g_ScratchEdit.Value)
             f.Close()
-            try LblStat.Value := "Salvato ✓"
+            try LblStat.Value := L("Salvato ✓", "Saved ✓")
         }
     }
     g_ScratchSaveFn := SaveScratchNow
 
     OnTextChange(*) {
-        try LblStat.Value := "Salvo..."
+        try LblStat.Value := L("Salvo...", "Saving...")
         SetTimer(g_ScratchSaveFn, -600)
     }
 
     OnSendToInbox(*) {
         txt := Trim(Edt.Value)
         if (txt = "") {
-            Toast("⚠️ Scratchpad vuoto!", 1500)
+            Toast(L("⚠️ Scratchpad vuoto!", "⚠️ Scratchpad is empty!"), 1500)
             return
         }
         inboxPath := g_ObsidianRoot "\00 - Inbox\Inbox.md"
@@ -661,9 +661,9 @@ DevTools_ToggleScratchpad() {
         block := "`n- [ ] 📝 [" timeStr "] (da Scratchpad)`n  " StrReplace(txt, "`n", "`n  ") "`n"
         try {
             FileAppend(block, inboxPath, "UTF-8")
-            Toast("✅ Inviato in Inbox.md!", 2000)
+            Toast(L("✅ Inviato in Inbox.md!", "✅ Sent to Inbox.md!"), 2000)
         } catch as err {
-            MsgBox("Errore scrittura Inbox:`n" err.Message, "Errore", "IconX")
+            MsgBox(L("Errore scrittura Inbox:`n", "Error writing Inbox:`n") err.Message, L("Errore", "Error"), "IconX")
         }
     }
 
@@ -685,8 +685,8 @@ DevTools_ToggleScratchpad() {
     }
 
     Edt.OnEvent("Change", OnTextChange)
-    BtnCopy.OnEvent("Click", (*) => (A_Clipboard := Edt.Value, Toast("📋 Scratchpad copiato!", 1400)))
-    BtnClear.OnEvent("Click", (*) => (Edt.Value := "", SaveScratchNow(), Toast("🧹 Scratchpad svuotato", 1200)))
+    BtnCopy.OnEvent("Click", (*) => (A_Clipboard := Edt.Value, Toast(L("📋 Scratchpad copiato!", "📋 Scratchpad copied!"), 1400)))
+    BtnClear.OnEvent("Click", (*) => (Edt.Value := "", SaveScratchNow(), Toast(L("🧹 Scratchpad svuotato", "🧹 Scratchpad cleared"), 1200)))
     BtnInbox.OnEvent("Click", OnSendToInbox)
     ChkPin.OnEvent("Click", (*) => WinSetAlwaysOnTop(ChkPin.Value, "ahk_id " SGui.Hwnd))
     SGui.OnEvent("Close", OnCloseScratch)
@@ -703,7 +703,7 @@ DevTools_ToggleScratchpad() {
 {
     CoordMode("Mouse", "Screen")
     Dev_SetCrosshairCursor()
-    Toast("🔍 Trascina con il tasto sinistro sull'area da leggere (Esc / Click destro per annullare)", 5000)
+    Toast(L("🔍 Trascina con il tasto sinistro sull'area da leggere (Esc / Click destro per annullare)", "🔍 Drag left-click over area to read (Esc / Right-click to cancel)"), 5000)
 
     cancelled := false
     while true {
@@ -718,7 +718,7 @@ DevTools_ToggleScratchpad() {
 
     if cancelled {
         Dev_RestoreCursor()
-        Toast("❌ OCR annullato", 1200)
+        Toast(L("❌ OCR annullato", "❌ OCR cancelled"), 1200)
         return
     }
 
@@ -749,7 +749,7 @@ DevTools_ToggleScratchpad() {
     Dev_RestoreCursor()
 
     if cancelled {
-        Toast("❌ OCR annullato", 1200)
+        Toast(L("❌ OCR annullato", "❌ OCR cancelled"), 1200)
         return
     }
 
@@ -759,11 +759,11 @@ DevTools_ToggleScratchpad() {
     rh := Abs(curY - startY)
 
     if (rw < 12 || rh < 12) {
-        Toast("⚠️ Area troppo piccola per OCR!", 1800)
+        Toast(L("⚠️ Area troppo piccola per OCR!", "⚠️ Area too small for OCR!"), 1800)
         return
     }
 
-    Toast("⏳ Riconoscimento testo OCR in corso...", 8000)
+    Toast(L("⏳ Riconoscimento testo OCR in corso...", "⏳ Running OCR text recognition..."), 8000)
 
     tmpPs1 := A_Temp "\ahk_ocr_run.ps1"
     tmpPng := A_Temp "\ahk_ocr_cap.png"
@@ -820,13 +820,13 @@ DevTools_ToggleScratchpad() {
     try FileDelete(tmpTxt)
 
     if (ocrText = "") {
-        Toast("⚠️ Nessun testo rilevato nell'area selezionata!", 2400)
+        Toast(L("⚠️ Nessun testo rilevato nell'area selezionata!", "⚠️ No text detected in selected area!"), 2400)
         return
     }
 
     A_Clipboard := ocrText
     preview := StrLen(ocrText) > 90 ? SubStr(ocrText, 1, 90) "..." : ocrText
-    Toast("✅ OCR copiato negli appunti:`n" preview, 3000)
+    Toast(L("✅ OCR copiato negli appunti:`n", "✅ OCR copied to clipboard:`n") preview, 3000)
 }
 ; ==============================================================================
 ; DEVICES & SERVICES MONITOR + BACKUP HELPERS (InfaHub-AHK)
@@ -848,19 +848,19 @@ Dev_ShowMonitorHub() {
 Dev_RunManualBackup() {
     if !WebUi_EnsureServer()
         return
-    Toast("💾 Creo backup completo e sincronizzo su Drive...", 8000)
+    Toast(L("💾 Creo backup completo e sincronizzo su Cloud...", "💾 Creating backup and syncing to Cloud..."), 8000)
     res := WebUi_Http("POST", "/api/backup/run", "{}", 30000)
     if (res.Ok && InStr(res.Text, '"ok":true')) {
         fileName := ""
         if RegExMatch(res.Text, '"filename":"([^"]+)"', &m)
             fileName := m[1]
         if InStr(res.Text, '"driveSynced":true')
-            Toast("✅☁️ Backup creato e caricato su Drive!`n" fileName, 3200)
+            Toast(L("✅☁️ Backup creato e caricato su Cloud!`n", "✅☁️ Backup created & uploaded to Cloud!`n") fileName, 3200)
         else if RegExMatch(res.Text, '"driveError":"([^"]+)"', &em)
-            Toast("✅ Backup locale creato, ma errore Drive:`n" em[1], 4000)
+            Toast(L("✅ Backup locale creato, ma errore Cloud:`n", "✅ Local backup created, Cloud error:`n") em[1], 4000)
         else
-            Toast("✅ Backup locale creato:`n" fileName, 3000)
+            Toast(L("✅ Backup locale creato:`n", "✅ Local backup created:`n") fileName, 3000)
     } else {
-        Toast("⚠️ Errore durante il backup!", 2500)
+        Toast(L("⚠️ Errore durante il backup!", "⚠️ Backup failed!"), 2500)
     }
 }
