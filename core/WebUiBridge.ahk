@@ -1,10 +1,10 @@
 ; ==============================================================================
-; WEBUI BRIDGE v4.0 - Server Node locale (127.0.0.1:47891) + Finestra Unificata
+; WEBUI BRIDGE v4.1.0 - Server Node locale (127.0.0.1:47891) + Finestra Unificata
 ; ==============================================================================
 
 global g_WebUiPort    := 47891
 global g_WebUiBaseUrl := "http://127.0.0.1:47891"
-global g_WebUiVersion := "4.0.0"
+global g_WebUiVersion := "4.1.0"
 
 WebUi_JsonEscape(str) {
     s := String(str)

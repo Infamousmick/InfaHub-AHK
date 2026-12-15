@@ -101,7 +101,7 @@
   // UNIFIED APP STATE
   // ==========================================================================
   const appState = {
-    version: '4.0.0',
+    version: '4.1.0',
     activeApp: 'tasks', // 'tasks' | 'watchlist' | 'focus' | 'media'
     lastEventSeq: 0,
     onegui: {
@@ -4606,7 +4606,7 @@
   function updateBackupFilenamePreview() {
     const pre = ($('#inpBackupPrefix')?.value || 'InfaHub-AHK_backup').trim() || 'InfaHub-AHK_backup';
     const incVer = $('#chkBackupVersion') ? $('#chkBackupVersion').checked : true;
-    const verPart = incVer ? `_v${appState.version || '4.0.0'}` : '';
+    const verPart = incVer ? `_v${appState.version || '4.1.0'}` : '';
     const df = $('#selBackupDateFmt')?.value || 'YYYY-MM-DD_HH-mm-ss';
     const d = new Date(), pad = n => String(n).padStart(2, '0');
     const Y = d.getFullYear(), Mo = pad(d.getMonth()+1), D = pad(d.getDate()), H = pad(d.getHours()), Mi = pad(d.getMinutes()), S = pad(d.getSeconds());

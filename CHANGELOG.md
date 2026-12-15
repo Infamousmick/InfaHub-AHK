@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [4.1.0] - 2026-12-15
+
+### Added
+- **Optional Hub Version in Backup Filenames:** Added an **"Include Hub version in filename"** checkbox (`includeVersion` in `config/backup.json`) under **Settings → Suite Backup & Cloud Sync** with real-time filename preview (e.g. `InfaHub-AHK_backup_v4.1.0_2026-12-15_12-00-00.zip`).
+- **Native Clickable Desktop Notifications (`InfaGui_Notify`):** Added themed Dark/Light, bilingual (IT/EN) native AHK desktop notifications (`POST /api/hub/notify` & `POST /api/hub/focus-window`) with one-click navigation directly to the relevant workspace (including when the WebUI window is closed).
+
+### Fixed
+- **Notification Clicks Always Reuse Existing Hub Window:** Replaced Chrome Web `Notification` API calls with native AHK notifications and improved `WebUi_FindHubWindow()` to prioritize the dedicated `--app` window, preventing Windows notification clicks from opening duplicate browser tabs.
+- **Complete IT/EN Localization Across WebUI & Native AHK:**
+  - Localized all remaining WebUI labels, modal dialogs, tooltips, placeholders, select options, Focus settings, Obsidian setup controls, backup frequency options, and all 16 universal PowerShell command presets (`webui/hub.html`, `webui/i18n.js`, `webui/hub.js`, `webui/server.cjs`).
+  - Localized 253+ native AHK strings across `Main.ahk`, `core/WebUiBridge.ahk`, `core/InfaHub.ahk`, `modules/DevTools.ahk`, `modules/DeviceTools.ahk`, `modules/Media.ahk`, `modules/System.ahk`, `modules/VSCode.ahk`, and `modules/Windows.ahk` using `L(it, en)`.
+- **Backend & WebUI Stability:** Fixed template literal quoting in `renderKanban` (`webui/hub.js`) and removed duplicate `descEn` keys in PowerShell presets (`webui/server.cjs`).
+
+---
+
 ## [4.0.0] - 2026-12-10 — Public Open-Source Edition
 
 ### Added

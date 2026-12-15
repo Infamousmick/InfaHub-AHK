@@ -1,5 +1,5 @@
 /* ============================================================================
-   InfaHub-AHK v4.0.0 — Complete Bilingual i18n Engine (Italiano / English)
+   InfaHub-AHK v4.1.0 — Complete Bilingual i18n Engine (Italiano / English)
    Translates both data-i18n attributes AND static/dynamic UI phrases seamlessly!
    ============================================================================ */
 (() => {

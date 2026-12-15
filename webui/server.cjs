@@ -1,5 +1,5 @@
 // ============================================================================
-// InfaHub-AHK Backend v4.0 (Public Open-Source Edition) (Zero-Dependency Node.js Server)
+// InfaHub-AHK Backend v4.1.0 (Public Open-Source Edition) (Zero-Dependency Node.js Server)
 // Port: 127.0.0.1:47891 (localhost only)
 // ============================================================================
 'use strict';
@@ -14,7 +14,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { execFile, execFileSync, execSync, spawn } = require('child_process');
 
-const VERSION = '4.0.0';
+const VERSION = '4.1.0';
 const PORT = 47891;
 const HOST = '127.0.0.1';
 
