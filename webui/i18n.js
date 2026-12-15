@@ -444,7 +444,20 @@
       'qt.tagsLbl': 'Tag (opzionale)',
       'psf.namePh': 'es. my-cmd',
       'psf.secPh': 'es. Dev, Git, Servers, Network...',
-      'ssh.proxyPh': 'es. bastion-host'
+      'ssh.proxyPh': 'es. bastion-host',
+      'ns.title': '🔔 Notifiche & Suoni',
+      'ns.testNotify': '🔔 Testa Notifica',
+      'ns.notifHead': '🔔 Notifiche App',
+      'ns.notifSub': 'Attiva o disattiva tutte le notifiche o i singoli avvisi',
+      'ns.evFocusEnd': 'Fine sessione Focus',
+      'ns.evBreakEnd': 'Fine pausa / riposo',
+      'ns.evBackup': 'Backup automatico & Cloud Sync',
+      'ns.evUpdates': 'Nuovi aggiornamenti GitHub',
+      'ns.evAhkToasts': 'Toast rapidi Hotkey AHK (Pin, Volume, Media, ADB...)',
+      'ns.clickHint': '💡 Cliccare una notifica porta sempre in primo piano la finestra InfaHub-AHK già aperta.',
+      'ns.soundHead': '🔊 Suoni & Audio Personalizzati',
+      'ns.soundSub': 'Scegli un preset o carica i tuoi file .mp3 / .wav / .ogg per ogni evento',
+      'ns.uploadAudio': '📁 Carica Audio',
     },
     en: {
       'brand.sub': 'Modular AHK v2 Suite',
@@ -884,7 +897,20 @@
       'qt.tagsLbl': 'Tags (optional)',
       'psf.namePh': 'e.g. my-cmd',
       'psf.secPh': 'e.g. Dev, Git, Servers, Network...',
-      'ssh.proxyPh': 'e.g. bastion-host'
+      'ssh.proxyPh': 'e.g. bastion-host',
+      'ns.title': '🔔 Notifications & Sounds',
+      'ns.testNotify': '🔔 Test Notification',
+      'ns.notifHead': '🔔 App Notifications',
+      'ns.notifSub': 'Enable or disable all notifications or individual alerts',
+      'ns.evFocusEnd': 'Focus session completed',
+      'ns.evBreakEnd': 'Break / rest finished',
+      'ns.evBackup': 'Auto-backup & Cloud Sync',
+      'ns.evUpdates': 'New GitHub updates',
+      'ns.evAhkToasts': 'Quick AHK Hotkey Toasts (Pin, Volume, Media, ADB...)',
+      'ns.clickHint': '💡 Clicking any notification always brings your already-open InfaHub-AHK window to the front.',
+      'ns.soundHead': '🔊 Sounds & Custom Audio',
+      'ns.soundSub': 'Pick a built-in preset or upload your own .mp3 / .wav / .ogg files per event',
+      'ns.uploadAudio': '📁 Upload Audio',
     }
   };
 

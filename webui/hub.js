@@ -175,8 +175,23 @@
       obsidianInboxSub: '00 - Inbox',
       obsidianJournalSub: '05 - Journal\\Day Notes',
       showMediaServerCard: true,
-      mediaServerName: 'Jellyfin'
+      mediaServerName: 'Jellyfin',
+      notifications: { enabled: true, focusComplete: true, breakComplete: true, backup: true, updates: true, ahkToasts: true },
+      sounds: {
+        enabled: true,
+        volume: 0.7,
+        events: {
+          start_focus:    { enabled: true, preset: 'default', customFile: '' },
+          pause:          { enabled: true, preset: 'default', customFile: '' },
+          focus_complete: { enabled: true, preset: 'default', customFile: '' },
+          break_complete: { enabled: true, preset: 'default', customFile: '' },
+          skip:           { enabled: true, preset: 'default', customFile: '' },
+          backup:         { enabled: true, preset: 'default', customFile: '' },
+          update:         { enabled: true, preset: 'default', customFile: '' }
+        }
+      }
     },
+    customSounds: [],
     author: {
       nickname: 'infamousmick',
       github: 'https://github.com/Infamousmick/',
@@ -293,6 +308,7 @@
       loadPcProcesses();
     } else if (appName === 'settings') {
       loadAppSettings();
+      loadCustomSoundsList();
       loadSystemDeps();
       loadBackupStatus();
     } else if (appName === 'onegui') {
@@ -1133,15 +1149,40 @@
   }
   ['click', 'keydown'].forEach(ev => document.addEventListener(ev, () => { getAudioCtx(); }, { passive: true }));
 
-  function playFocusSound(kind, forcePlay = false) {
-    const d = appState.focus.data || {};
-    if (!forcePlay && d.soundEnabled === false) return;
+  let activeCustomAudio = null;
+  function resolveSoundEventKey(kind) {
+    const map = { resume: 'start_focus', break_start: 'skip', save: 'skip', reset: 'skip' };
+    return map[kind] || kind;
+  }
+
+  function playFocusSound(kind, forcePlay = false, overrideCfg = null) {
+    const sCfg = (appState.settings && appState.settings.sounds) || {};
+    const evKey = resolveSoundEventKey(kind);
+    const evCfg = overrideCfg || (sCfg.events && sCfg.events[evKey]) || { enabled: true, preset: 'default', customFile: '' };
+
+    if (!forcePlay) {
+      if (sCfg.enabled === false || appState.focus.data.soundEnabled === false) return;
+      if (evCfg.enabled === false) return;
+    }
+
+    const vol = Math.max(0.05, Math.min(1, Number(sCfg.volume ?? appState.focus.data.soundVolume) || 0.7));
+
+    // Custom uploaded audio file playback
+    if (evCfg.preset === 'custom' && evCfg.customFile) {
+      try {
+        if (activeCustomAudio) { try { activeCustomAudio.pause(); } catch {} }
+        const a = new Audio(`/api/sounds/file/${encodeURIComponent(evCfg.customFile)}`);
+        a.volume = vol;
+        activeCustomAudio = a;
+        a.play().catch(() => {});
+        return;
+      } catch {}
+    }
+
     const ctx = getAudioCtx();
     if (!ctx) return;
 
-    const vol = Math.max(0.05, Math.min(1, Number(d.soundVolume) || 0.7));
     const now = ctx.currentTime + 0.015;
-
     const tone = (freq, startOff, dur, type = 'sine', gainScale = 0.22, freqEnd = null) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
@@ -1158,64 +1199,86 @@
       osc.stop(now + startOff + dur + 0.03);
     };
 
+    const preset = evCfg.preset || 'default';
+    if (preset === 'bell') {
+      tone(880.00, 0.00, 0.55, 'sine', 0.24);
+      tone(1760.00, 0.00, 0.35, 'triangle', 0.09);
+      tone(1318.51, 0.14, 0.65, 'sine', 0.22);
+      return;
+    }
+    if (preset === 'digital') {
+      tone(1046.50, 0.00, 0.11, 'triangle', 0.22);
+      tone(1567.98, 0.09, 0.18, 'sine', 0.24);
+      return;
+    }
+    if (preset === 'zen') {
+      tone(293.66, 0.00, 0.95, 'sine', 0.26);
+      tone(440.00, 0.03, 0.85, 'sine', 0.14);
+      tone(587.33, 0.08, 0.70, 'triangle', 0.08);
+      return;
+    }
+    if (preset === 'retro') {
+      tone(523.25, 0.00, 0.08, 'square', 0.12);
+      tone(659.25, 0.08, 0.08, 'square', 0.12);
+      tone(783.99, 0.16, 0.08, 'square', 0.12);
+      tone(1046.50, 0.24, 0.22, 'square', 0.14);
+      return;
+    }
+
     switch (kind) {
       case 'start_focus':
-        // Squillo energizzante ascendente (C5 -> G5)
         tone(523.25, 0.00, 0.22, 'triangle', 0.22);
         tone(783.99, 0.11, 0.34, 'sine', 0.24);
         break;
       case 'resume':
-        // Doppio chirp rapido di ripresa (D5 -> A5)
         tone(587.33, 0.00, 0.14, 'sine', 0.18);
         tone(880.00, 0.08, 0.22, 'sine', 0.20);
         break;
       case 'pause':
-        // Doppio tono morbido discendente (E5 -> C5)
         tone(659.25, 0.00, 0.16, 'sine', 0.18);
         tone(523.25, 0.10, 0.26, 'sine', 0.17);
         break;
       case 'focus_complete':
-        // Arpeggio celebrativo fine Focus + accordo caldo inizio riposo!
         tone(523.25, 0.00, 0.30, 'triangle', 0.24);
         tone(659.25, 0.12, 0.32, 'triangle', 0.24);
         tone(783.99, 0.24, 0.36, 'sine', 0.26);
         tone(1046.50, 0.36, 0.65, 'sine', 0.28);
-        // Dolce campana rilassante per l'inizio del riposo
         tone(392.00, 0.68, 0.70, 'sine', 0.14);
         tone(493.88, 0.76, 0.70, 'sine', 0.14);
         break;
       case 'break_start':
-        // Campana rilassante (G5 -> D5 -> B4)
         tone(783.99, 0.00, 0.30, 'sine', 0.17);
         tone(587.33, 0.14, 0.35, 'sine', 0.17);
         tone(493.88, 0.28, 0.50, 'sine', 0.16);
         break;
       case 'break_complete':
-        // Sveglia gentile e chiara: fine riposo, pronti al nuovo Focus!
         tone(880.00, 0.00, 0.22, 'triangle', 0.24);
         tone(1174.66, 0.14, 0.26, 'sine', 0.24);
         tone(880.00, 0.34, 0.20, 'triangle', 0.22);
         tone(1318.51, 0.48, 0.55, 'sine', 0.26);
         break;
       case 'skip':
-        // Suono rapido e nitido di salto fase
         tone(587.33, 0.00, 0.10, 'triangle', 0.18, 880.00);
         tone(987.77, 0.08, 0.16, 'sine', 0.18);
         break;
       case 'save':
-        // Conferma salvataggio sessione nel log
+      case 'backup':
         tone(783.99, 0.00, 0.16, 'sine', 0.20);
         tone(1046.50, 0.10, 0.32, 'sine', 0.22);
         break;
+      case 'update':
+        tone(659.25, 0.00, 0.16, 'triangle', 0.20);
+        tone(987.77, 0.10, 0.22, 'sine', 0.22);
+        tone(1318.51, 0.22, 0.34, 'sine', 0.22);
+        break;
       case 'reset':
-        // Tocco morbido di azzeramento
         tone(392.00, 0.00, 0.12, 'sine', 0.14, 261.63);
         break;
     }
   }
 
-  function showFocusDesktopNotification(title, body, targetApp = 'focus') {
-    api('/api/hub/notify', { method: 'POST', body: { title, body, app: targetApp } }).catch(() => {});
+  function showFocusDesktopNotification(title, body, targetApp = 'focus', category = 'general') {
+    api('/api/hub/notify', { method: 'POST', body: { title, body, app: targetApp, category } }).catch(() => {});
   }
 
   function computeLocalFocusClock() {
@@ -1270,8 +1333,8 @@
     if (opts.sound) playFocusSound(opts.sound);
     if (opts.toast) {
       toast(opts.toast);
-      if (opts.sound === 'focus_complete') showFocusDesktopNotification(L('🎉 Focus completato!', '🎉 Focus completed!'), opts.toast);
-      else if (opts.sound === 'break_complete') showFocusDesktopNotification(L('🔔 Riposo terminato!', '🔔 Break finished!'), opts.toast);
+      if (opts.sound === 'focus_complete') showFocusDesktopNotification(L('🎉 Focus completato!', '🎉 Focus completed!'), opts.toast, 'focus', 'focusComplete');
+      else if (opts.sound === 'break_complete') showFocusDesktopNotification(L('🔔 Riposo terminato!', '🔔 Break finished!'), opts.toast, 'focus', 'breakComplete');
     }
   }
 
@@ -1657,7 +1720,9 @@
     const nextEnabled = appState.focus.data.soundEnabled === false;
     const res = await api('/api/focus/settings', { method: 'PUT', body: { soundEnabled: nextEnabled } });
     if (res && res.ok) {
+      if (appState.settings.sounds) appState.settings.sounds.enabled = nextEnabled;
       applyFocusServerData(res.data, { preserveNote: true });
+      try { renderNotifSoundsPanel(); } catch {}
       if (nextEnabled) playFocusSound('save', true);
       toast(nextEnabled ? L('🔊 Suoni Focus attivati', '🔊 Focus sounds enabled') : L('🔇 Suoni Focus disattivati', '🔇 Focus sounds muted'));
     }
@@ -4418,6 +4483,7 @@
         if (window.HubI18n) window.HubI18n.setLang(appState.settings.language || 'auto');
         applyAppTheme(appState.settings.theme || 'dark');
         applySettingsForm();
+        renderNotifSoundsPanel();
         renderJellyfin();
       }
     } catch {}
@@ -4458,12 +4524,16 @@
     try { renderDevPorts(); renderDevDevices(); renderServiceGroupGrid($('#devOtherServicesGrid'), '', appState.dev.sortOther || 'manual'); renderBackupPanel(); } catch {}
     try { renderPsProfile(); renderSshConfig(); renderPsPresets(); } catch {}
     try { renderPcPanel(); renderPcProcesses(); renderObsidianSnippets(); } catch {}
-    try { loadSystemDeps(); loadPcStatus(false); } catch {}
+    try { renderNotifSoundsPanel(); loadSystemDeps(); loadPcStatus(false); } catch {}
     if (window.HubI18n) window.HubI18n.applyDomI18n();
   }
 
   async function saveAppSettingsFromUI() {
+    const { notifications, sounds } = collectNotifSoundsFromUI();
     const body = {
+      ...appState.settings,
+      notifications,
+      sounds,
       language: $('#setLangSel').value,
       theme: $('#setThemeSel') ? $('#setThemeSel').value : (appState.settings.theme || 'dark'),
       mediaServerName: $('#setMediaSrvName').value.trim() || 'Jellyfin',
@@ -4548,6 +4618,215 @@
   $('#btnAboutOriginal').addEventListener('click', () => api('/api/open', { method: 'POST', body: { url: 'https://github.com/EpicKeyboardGuy/AHKV2-The-One-GUI-to-rule-them-all' } }));
 
 
+
+  // --- Notifications & Sounds Center (Settings) ---
+  const SOUND_EVENTS_META = [
+    { key: 'start_focus',    it: '▶ Avvio Focus',       en: '▶ Focus Start' },
+    { key: 'pause',          it: '⏸ Pausa',             en: '⏸ Pause' },
+    { key: 'focus_complete', it: '🎉 Fine Focus',       en: '🎉 Focus Completed' },
+    { key: 'break_complete', it: '🔔 Fine Riposo',      en: '🔔 Break Finished' },
+    { key: 'skip',           it: '⏭️ Skip / Salva',     en: '⏭️ Skip / Save' },
+    { key: 'backup',         it: '💾 Backup Completato', en: '💾 Backup Complete' },
+    { key: 'update',         it: '🚀 Nuovo Update',     en: '🚀 New Update' }
+  ];
+
+  async function loadCustomSoundsList() {
+    try {
+      const res = await api('/api/sounds/list');
+      if (res && res.ok) {
+        appState.customSounds = res.files || [];
+        renderNotifSoundsPanel();
+      }
+    } catch {}
+  }
+
+  function renderNotifSoundsPanel() {
+    const n = appState.settings.notifications || {};
+    const s = appState.settings.sounds || {};
+    const evMap = s.events || {};
+
+    if ($('#chkNotifMaster')) $('#chkNotifMaster').checked = n.enabled !== false;
+    if ($('#chkNotifFocus')) $('#chkNotifFocus').checked = n.focusComplete !== false;
+    if ($('#chkNotifBreak')) $('#chkNotifBreak').checked = n.breakComplete !== false;
+    if ($('#chkNotifBackup')) $('#chkNotifBackup').checked = n.backup !== false;
+    if ($('#chkNotifUpdates')) $('#chkNotifUpdates').checked = n.updates !== false;
+    if ($('#chkNotifAhkToasts')) $('#chkNotifAhkToasts').checked = n.ahkToasts !== false;
+    $('#nsNotifCard')?.classList.toggle('is-muted', n.enabled === false);
+
+    if ($('#chkSoundMaster')) $('#chkSoundMaster').checked = s.enabled !== false;
+    const volPct = Math.round((typeof s.volume === 'number' ? s.volume : 0.7) * 100);
+    if ($('#setSoundVolRange')) $('#setSoundVolRange').value = volPct;
+    if ($('#lblSetSoundVol')) $('#lblSetSoundVol').textContent = `${volPct}%`;
+    $('#nsSoundCard')?.classList.toggle('is-muted', s.enabled === false);
+
+    const presets = [
+      { v: 'default', l: L('🎵 Default (Armonico)', '🎵 Default (Harmonic)') },
+      { v: 'bell',    l: L('🔔 Campana Morbida', '🔔 Soft Bell') },
+      { v: 'digital', l: L('✨ Ding Digitale', '✨ Digital Chime') },
+      { v: 'zen',     l: L('🧘 Gong Zen', '🧘 Zen Singing Bowl') },
+      { v: 'retro',   l: '👾 Retro 8-bit' }
+    ];
+    const customFiles = appState.customSounds || [];
+
+    const listEl = $('#soundEventsList');
+    if (listEl) {
+      listEl.innerHTML = SOUND_EVENTS_META.map(meta => {
+        const cfg = evMap[meta.key] || { enabled: true, preset: 'default', customFile: '' };
+        const curVal = (cfg.preset === 'custom' && cfg.customFile) ? `custom:${cfg.customFile}` : (cfg.preset || 'default');
+        const customOpts = customFiles.map(f =>
+          `<option value="custom:${esc(f.filename)}" ${curVal === `custom:${f.filename}` ? 'selected' : ''}>🎧 ${esc(f.filename)}</option>`
+        ).join('');
+        return `
+          <div class="sound-event-row">
+            <input type="checkbox" ${cfg.enabled !== false ? 'checked' : ''} data-sev-chk="${meta.key}" />
+            <span style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(isIt() ? meta.it : meta.en)}</span>
+            <select class="select" data-sev-sel="${meta.key}" style="padding:4px 7px; font-size:12px;">
+              ${presets.map(p => `<option value="${p.v}" ${curVal === p.v ? 'selected' : ''}>${esc(p.l)}</option>`).join('')}
+              ${customOpts}
+            </select>
+            <button type="button" class="btn btn-ghost btn-sm" data-sev-play="${meta.key}" title="${L('Prova suono', 'Test sound')}">▶</button>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-sev-chk]').forEach(chk => chk.addEventListener('change', () => {
+        const k = chk.dataset.sevChk;
+        if (!appState.settings.sounds.events[k]) appState.settings.sounds.events[k] = { enabled: true, preset: 'default', customFile: '' };
+        appState.settings.sounds.events[k].enabled = chk.checked;
+        saveNotifSoundsSettings(true);
+      }));
+      listEl.querySelectorAll('[data-sev-sel]').forEach(sel => sel.addEventListener('change', () => {
+        const k = sel.dataset.sevSel;
+        const val = sel.value;
+        if (!appState.settings.sounds.events[k]) appState.settings.sounds.events[k] = { enabled: true, preset: 'default', customFile: '' };
+        if (val.startsWith('custom:')) {
+          appState.settings.sounds.events[k].preset = 'custom';
+          appState.settings.sounds.events[k].customFile = val.slice(7);
+        } else {
+          appState.settings.sounds.events[k].preset = val;
+          appState.settings.sounds.events[k].customFile = '';
+        }
+        playFocusSound(k, true, appState.settings.sounds.events[k]);
+        saveNotifSoundsSettings(true);
+      }));
+      listEl.querySelectorAll('[data-sev-play]').forEach(btn => btn.addEventListener('click', () => {
+        const k = btn.dataset.sevPlay;
+        playFocusSound(k, true);
+      }));
+    }
+
+    const bar = $('#customSoundsBar');
+    if (bar) {
+      if (customFiles.length === 0) {
+        bar.style.display = 'none';
+      } else {
+        bar.style.display = 'flex';
+        bar.innerHTML = `<span style="font-size:11.5px; color:var(--muted);">${L('Audio caricati:', 'Uploaded audio:')}</span>`
+          + customFiles.map(f => `<span class="sound-file-chip">🎧 ${esc(f.filename)} <button type="button" data-del-snd="${esc(f.filename)}" title="${L('Elimina file audio', 'Delete audio file')}">✕</button></span>`).join('');
+        bar.querySelectorAll('[data-del-snd]').forEach(b => b.addEventListener('click', async () => {
+          const fn = b.dataset.delSnd;
+          if (!confirm(L(`Eliminare il file audio "${fn}"?`, `Delete audio file "${fn}"?`))) return;
+          const res = await api(`/api/sounds/${encodeURIComponent(fn)}`, { method: 'DELETE' });
+          if (res && res.ok) {
+            appState.customSounds = res.files || [];
+            if (res.settings) appState.settings = res.settings;
+            renderNotifSoundsPanel();
+            toast(L('🗑️ File audio rimosso', '🗑️ Audio file deleted'));
+          }
+        }));
+      }
+    }
+  }
+
+  function collectNotifSoundsFromUI() {
+    const notifications = {
+      enabled: $('#chkNotifMaster') ? $('#chkNotifMaster').checked : true,
+      focusComplete: $('#chkNotifFocus') ? $('#chkNotifFocus').checked : true,
+      breakComplete: $('#chkNotifBreak') ? $('#chkNotifBreak').checked : true,
+      backup: $('#chkNotifBackup') ? $('#chkNotifBackup').checked : true,
+      updates: $('#chkNotifUpdates') ? $('#chkNotifUpdates').checked : true,
+      ahkToasts: $('#chkNotifAhkToasts') ? $('#chkNotifAhkToasts').checked : true
+    };
+    const sounds = {
+      enabled: $('#chkSoundMaster') ? $('#chkSoundMaster').checked : true,
+      volume: $('#setSoundVolRange') ? (Number($('#setSoundVolRange').value) || 70) / 100 : 0.7,
+      events: (appState.settings.sounds && appState.settings.sounds.events) || {}
+    };
+    return { notifications, sounds };
+  }
+
+  async function saveNotifSoundsSettings(silent = false) {
+    const { notifications, sounds } = collectNotifSoundsFromUI();
+    appState.settings.notifications = notifications;
+    appState.settings.sounds = sounds;
+    appState.focus.data.soundEnabled = sounds.enabled;
+    appState.focus.data.soundVolume = sounds.volume;
+    $('#nsNotifCard')?.classList.toggle('is-muted', !notifications.enabled);
+    $('#nsSoundCard')?.classList.toggle('is-muted', !sounds.enabled);
+    try { updateFocusClockUI(); } catch {}
+
+    const res = await api('/api/settings', {
+      method: 'PUT',
+      body: { ...appState.settings, notifications, sounds }
+    });
+    if (res && res.ok) {
+      appState.settings = res.settings;
+      if (!silent) toast(L('✅ Impostazioni Notifiche & Suoni salvate!', '✅ Notifications & Sounds settings saved!'));
+    }
+  }
+
+  ['#chkNotifMaster', '#chkNotifFocus', '#chkNotifBreak', '#chkNotifBackup', '#chkNotifUpdates', '#chkNotifAhkToasts', '#chkSoundMaster'].forEach(sel => {
+    $(sel)?.addEventListener('change', () => saveNotifSoundsSettings(true));
+  });
+  $('#setSoundVolRange')?.addEventListener('input', e => {
+    const pct = Number(e.target.value) || 70;
+    $('#lblSetSoundVol').textContent = `${pct}%`;
+    if (appState.settings.sounds) appState.settings.sounds.volume = pct / 100;
+    appState.focus.data.soundVolume = pct / 100;
+  });
+  $('#setSoundVolRange')?.addEventListener('change', () => {
+    playFocusSound('start_focus', true);
+    saveNotifSoundsSettings(true);
+  });
+  $('#btnSaveNotifSound')?.addEventListener('click', () => saveNotifSoundsSettings(false));
+  $('#btnTestHubNotify')?.addEventListener('click', async () => {
+    playFocusSound('update', true);
+    await api('/api/hub/notify', {
+      method: 'POST',
+      body: {
+        title: L('🔔 Notifica di Prova — InfaHub-AHK', '🔔 Test Notification — InfaHub-AHK'),
+        body: L('Clicca qui per tornare subito alle Impostazioni!', 'Click here to jump straight to Settings!'),
+        app: 'settings',
+        category: 'general',
+        force: true
+      }
+    });
+  });
+  $('#inpUploadSoundFile')?.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      e.target.value = '';
+      return toast(L('⚠️ File audio troppo grande (max 5 MB)', '⚠️ Audio file too large (max 5 MB)'));
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const res = await api('/api/sounds/upload', {
+        method: 'POST',
+        body: { filename: file.name, dataBase64: String(reader.result || '') }
+      });
+      e.target.value = '';
+      if (res && res.ok) {
+        appState.customSounds = res.files || [];
+        renderNotifSoundsPanel();
+        toast(L(`🎧 Audio caricato: ${res.filename}! Ora puoi selezionarlo per qualsiasi evento.`, `🎧 Audio uploaded: ${res.filename}! You can now assign it to any event.`));
+      } else {
+        toast(`⚠️ ${(res && res.error) || L('Errore caricamento audio', 'Audio upload error')}`);
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
   // ==========================================================================
   // RELIABLE EVENT DISPATCHER (SSE + /api/pending-event fallback)
   // ==========================================================================
@@ -4584,6 +4863,10 @@
         }
         if (msg.type === 'focus_update' && msg.data) {
           applyFocusServerData(msg.data, { sound: msg.sound || '', toast: msg.toast || '' });
+          return;
+        }
+        if (msg.type === 'play_sound' && msg.sound) {
+          playFocusSound(msg.sound);
           return;
         }
         handleHubEvent(msg);
@@ -4722,7 +5005,7 @@
   const bootApp = qs.get('app') || 'onegui';
   const bootAction = qs.get('action') || '';
 
-  loadAppSettings().then(() => Promise.all([loadOneGuiData(), loadProdData(), loadFocusData(), loadMediaData(), loadDevPorts(), loadDevServices(), loadBackupStatus(), loadPsProfile(), loadPcStatus(false)])).then(async () => {
+  loadAppSettings().then(() => Promise.all([loadCustomSoundsList(), loadOneGuiData(), loadProdData(), loadFocusData(), loadMediaData(), loadDevPorts(), loadDevServices(), loadBackupStatus(), loadPsProfile(), loadPcStatus(false)])).then(async () => {
     // Sync event sequence so we don't replay stale events
     try {
       const p = await api('/api/ping');

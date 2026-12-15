@@ -12,6 +12,7 @@ L(itText, enText) {
 ; Reads latest theme & language from config\settings.json so popups/menus ALWAYS match WebUI live
 InfaGui_SyncPrefsFromDisk() {
     global g_SettingsFile, g_Theme, g_Lang
+    global g_NotifyEnabled, g_ToastEnabled, g_NotifyFocusComplete, g_NotifyBreakComplete, g_NotifyBackup, g_NotifyUpdates
     if !FileExist(g_SettingsFile)
         return
     try {
@@ -25,6 +26,48 @@ InfaGui_SyncPrefsFromDisk() {
             else
                 g_Lang := InStr("0410,0810", A_Language) ? "it" : "en"
         }
+        if RegExMatch(raw, '"notifications"\s*:\s*\{([^}]*)\}', &mn) {
+            nb := mn[1]
+            if RegExMatch(nb, '"enabled"\s*:\s*(true|false)', &v)
+                g_NotifyEnabled := (v[1] = "true")
+            if RegExMatch(nb, '"ahkToasts"\s*:\s*(true|false)', &v)
+                g_ToastEnabled := (v[1] = "true")
+            if RegExMatch(nb, '"focusComplete"\s*:\s*(true|false)', &v)
+                g_NotifyFocusComplete := (v[1] = "true")
+            if RegExMatch(nb, '"breakComplete"\s*:\s*(true|false)', &v)
+                g_NotifyBreakComplete := (v[1] = "true")
+            if RegExMatch(nb, '"backup"\s*:\s*(true|false)', &v)
+                g_NotifyBackup := (v[1] = "true")
+            if RegExMatch(nb, '"updates"\s*:\s*(true|false)', &v)
+                g_NotifyUpdates := (v[1] = "true")
+        }
+    }
+}
+
+InfaGui_IsNotifyAllowed(category := "general") {
+    global g_NotifyEnabled, g_ToastEnabled, g_NotifyFocusComplete, g_NotifyBreakComplete, g_NotifyBackup, g_NotifyUpdates
+    if !IsSet(g_NotifyEnabled)
+        g_NotifyEnabled := true
+    if !IsSet(g_ToastEnabled)
+        g_ToastEnabled := true
+    if !IsSet(g_NotifyFocusComplete)
+        g_NotifyFocusComplete := true
+    if !IsSet(g_NotifyBreakComplete)
+        g_NotifyBreakComplete := true
+    if !IsSet(g_NotifyBackup)
+        g_NotifyBackup := true
+    if !IsSet(g_NotifyUpdates)
+        g_NotifyUpdates := true
+    InfaGui_SyncPrefsFromDisk()
+    if !g_NotifyEnabled
+        return false
+    Switch StrLower(Trim(category)) {
+        Case "focuscomplete", "focus_complete": return g_NotifyFocusComplete
+        Case "breakcomplete", "break_complete": return g_NotifyBreakComplete
+        Case "backup": return g_NotifyBackup
+        Case "updates", "update": return g_NotifyUpdates
+        Case "ahktoasts", "toast": return g_ToastEnabled
+        Default: return true
     }
 }
 
@@ -184,7 +227,7 @@ InfaGui_TextModal(title, content, width := 560, height := 360) {
 }
 
 ; Modern themed floating Toast (bottom-right, never steals focus, guaranteed auto-dismiss!)
-Toast(msg, durationMs := 2200) {
+Toast(msg, durationMs := 2200, forceShow := false) {
     global g_InfaToastGui
     static activeTimerFn := ""
     if IsObject(activeTimerFn) {
@@ -197,6 +240,10 @@ Toast(msg, durationMs := 2200) {
             g_InfaToastGui := ""
         }
     }
+    if (Trim(msg) = "")
+        return
+    if (!forceShow && !InfaGui_IsNotifyAllowed("toast"))
+        return
     try {
         isLight := InfaGui_IsLight()
         tg := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x20 +Border", "InfaToast")
@@ -231,11 +278,12 @@ InfaToast_DestroyObj(tgObj) {
 
 ; Interactive clickable desktop notification (themed Dark/Light, never steals focus,
 ; clicking opens/focuses the ALREADY-OPEN InfaHub-AHK --app window on targetApp — never a new browser tab!)
-InfaGui_Notify(title, body, targetApp := "focus", durationMs := 8500) {
+InfaGui_Notify(title, body, targetApp := "focus", durationMs := 8500, category := "general", forceShow := false) {
     static activeNotifyGui := ""
     static activeNotifyTimer := ""
 
-    InfaGui_SyncPrefsFromDisk()
+    if (!forceShow && !InfaGui_IsNotifyAllowed(category))
+        return
 
     if IsObject(activeNotifyTimer) {
         try SetTimer(activeNotifyTimer, 0)

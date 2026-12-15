@@ -212,6 +212,8 @@ WebUi_CaptureBrowserTab(&outTitle, &outUrl) {
 global g_AhkBridgeBusy := false
 
 WebUi_StartAhkBridge() {
+    global g_AhkBridgeBusy
+    g_AhkBridgeBusy := false
     SetTimer(WebUi_PollAhkBridge, 120)
 }
 
@@ -230,6 +232,8 @@ WebUi_JsonGetStr(jsonTxt, key) {
 
 WebUi_PollAhkBridge() {
     global g_ConfigDir, g_AhkBridgeBusy
+    if !IsSet(g_AhkBridgeBusy)
+        g_AhkBridgeBusy := false
     if g_AhkBridgeBusy
         return
 
@@ -290,9 +294,13 @@ WebUi_PollAhkBridge() {
                 nTitle := WebUi_JsonGetStr(raw, "title")
                 nBody  := WebUi_JsonGetStr(raw, "body")
                 nApp   := WebUi_JsonGetStr(raw, "app")
+                nCat   := WebUi_JsonGetStr(raw, "category")
+                nForce := InStr(raw, '"force":true') > 0
                 if (nApp = "")
                     nApp := "focus"
-                SetTimer(() => InfaGui_Notify(nTitle, nBody, nApp), -20)
+                if (nCat = "")
+                    nCat := "general"
+                SetTimer(() => InfaGui_Notify(nTitle, nBody, nApp, 8500, nCat, nForce), -20)
 
             Case "focus_hub":
                 fApp := WebUi_JsonGetStr(raw, "app")

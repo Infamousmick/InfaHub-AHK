@@ -31,6 +31,7 @@ const DEFAULT_BACKUP_DIR = path.join(SUITE_DIR, 'backups');
 const OLD_PROD_INI = path.join(CONFIG_DIR, 'Productivity.ini');
 const OLD_MEDIA_INI = path.join(CONFIG_DIR, 'MediaPlaylists.ini');
 const SETTINGS_JSON = path.join(CONFIG_DIR, 'settings.json');
+const SOUNDS_DIR = path.join(CONFIG_DIR, 'sounds');
 const AUTHOR_META = {
   nickname: 'infamousmick',
   github: 'https://github.com/Infamousmick/',
@@ -53,31 +54,146 @@ function autoDetectObsidianVault() {
   return { vault: '', root: '' };
 }
 
+const SOUND_EVENT_KEYS = ['start_focus', 'pause', 'focus_complete', 'break_complete', 'skip', 'backup', 'update'];
+const SOUND_PRESET_KEYS = new Set(['default', 'bell', 'digital', 'zen', 'retro', 'custom']);
+const ALLOWED_AUDIO_EXTS = new Set(['.mp3', '.wav', '.ogg', '.m4a']);
+const AUDIO_MIME_MAP = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4' };
+
+function defaultNotificationsSettings() {
+  return {
+    enabled: true,
+    focusComplete: true,
+    breakComplete: true,
+    backup: true,
+    updates: true,
+    ahkToasts: true
+  };
+}
+
+function defaultSoundsSettings() {
+  const events = {};
+  for (const k of SOUND_EVENT_KEYS) {
+    events[k] = { enabled: true, preset: 'default', customFile: '' };
+  }
+  return {
+    enabled: true,
+    volume: 0.7,
+    events
+  };
+}
+
+function mergeNotifAndSoundSettings(baseObj, patchObj) {
+  const defN = defaultNotificationsSettings();
+  const defS = defaultSoundsSettings();
+  const srcN = (patchObj && patchObj.notifications && typeof patchObj.notifications === 'object') ? patchObj.notifications : {};
+  const notifications = {
+    enabled: srcN.enabled !== undefined ? Boolean(srcN.enabled) : defN.enabled,
+    focusComplete: srcN.focusComplete !== undefined ? Boolean(srcN.focusComplete) : defN.focusComplete,
+    breakComplete: srcN.breakComplete !== undefined ? Boolean(srcN.breakComplete) : defN.breakComplete,
+    backup: srcN.backup !== undefined ? Boolean(srcN.backup) : defN.backup,
+    updates: srcN.updates !== undefined ? Boolean(srcN.updates) : defN.updates,
+    ahkToasts: srcN.ahkToasts !== undefined ? Boolean(srcN.ahkToasts) : defN.ahkToasts
+  };
+
+  const srcS = (patchObj && patchObj.sounds && typeof patchObj.sounds === 'object') ? patchObj.sounds : {};
+  const srcEv = (srcS.events && typeof srcS.events === 'object') ? srcS.events : {};
+  const events = {};
+  for (const k of SOUND_EVENT_KEYS) {
+    const rawEv = (srcEv[k] && typeof srcEv[k] === 'object') ? srcEv[k] : {};
+    const preset = SOUND_PRESET_KEYS.has(rawEv.preset) ? rawEv.preset : 'default';
+    const customFile = sanitizeAudioFilename(rawEv.customFile || '');
+    events[k] = {
+      enabled: rawEv.enabled !== undefined ? Boolean(rawEv.enabled) : true,
+      preset: (preset === 'custom' && !customFile) ? 'default' : preset,
+      customFile
+    };
+  }
+  const sounds = {
+    enabled: srcS.enabled !== undefined ? Boolean(srcS.enabled) : defS.enabled,
+    volume: typeof srcS.volume === 'number' ? Math.max(0.05, Math.min(1, srcS.volume)) : defS.volume,
+    events
+  };
+  return Object.assign({}, baseObj, patchObj || {}, { notifications, sounds });
+}
+
+function sanitizeAudioFilename(name) {
+  const base = path.basename(String(name || '').trim()).replace(/[^A-Za-z0-9._ -]/g, '_').trim();
+  if (!base) return '';
+  const ext = path.extname(base).toLowerCase();
+  return ALLOWED_AUDIO_EXTS.has(ext) ? base : '';
+}
+
+function listCustomSounds() {
+  if (!fs.existsSync(SOUNDS_DIR)) return [];
+  try {
+    return fs.readdirSync(SOUNDS_DIR)
+      .filter(f => ALLOWED_AUDIO_EXTS.has(path.extname(f).toLowerCase()))
+      .map(f => {
+        const st = fs.statSync(path.join(SOUNDS_DIR, f));
+        return { filename: f, sizeBytes: st.size, mtime: st.mtime.toISOString() };
+      })
+      .sort((a, b) => a.filename.localeCompare(b.filename));
+  } catch { return []; }
+}
+
 function defaultAppSettings() {
   const det = autoDetectObsidianVault();
   return {
     language: 'auto',
+    theme: 'dark',
     obsidianVault: det.vault,
     obsidianRoot: det.root,
     obsidianInboxSub: '00 - Inbox',
     obsidianJournalSub: path.join('05 - Journal', 'Day Notes'),
     showMediaServerCard: true,
-    mediaServerName: 'Jellyfin'
+    mediaServerName: 'Jellyfin',
+    notifications: defaultNotificationsSettings(),
+    sounds: defaultSoundsSettings()
   };
 }
 
 function loadAppSettings() {
   const def = defaultAppSettings();
   if (fs.existsSync(SETTINGS_JSON)) {
-    try { return Object.assign(def, JSON.parse(fs.readFileSync(SETTINGS_JSON, 'utf8'))); } catch {}
+    try {
+      const parsed = JSON.parse(fs.readFileSync(SETTINGS_JSON, 'utf8'));
+      return mergeNotifAndSoundSettings(def, parsed);
+    } catch {}
   }
   return def;
 }
 
 function saveAppSettings(cfg) {
-  const merged = Object.assign(defaultAppSettings(), cfg || {});
+  const existing = loadAppSettings();
+  const merged = mergeNotifAndSoundSettings(existing, cfg || {});
   fs.writeFileSync(SETTINGS_JSON, JSON.stringify(merged, null, 2), 'utf8');
   return merged;
+}
+
+function isNotificationAllowed(category = 'general') {
+  const n = loadAppSettings().notifications || defaultNotificationsSettings();
+  if (!n.enabled) return false;
+  const c = String(category || 'general').toLowerCase();
+  if (c === 'focuscomplete' || c === 'focus_complete') return n.focusComplete !== false;
+  if (c === 'breakcomplete' || c === 'break_complete') return n.breakComplete !== false;
+  if (c === 'backup') return n.backup !== false;
+  if (c === 'updates' || c === 'update') return n.updates !== false;
+  if (c === 'ahktoasts' || c === 'toast') return n.ahkToasts !== false;
+  return true;
+}
+
+function getSoundEventConfig(eventKey) {
+  const s = loadAppSettings().sounds || defaultSoundsSettings();
+  const aliasMap = { resume: 'start_focus', break_start: 'skip', save: 'skip', reset: 'skip' };
+  const key = SOUND_EVENT_KEYS.includes(eventKey) ? eventKey : (aliasMap[eventKey] || 'skip');
+  const ev = (s.events && s.events[key]) ? s.events[key] : { enabled: true, preset: 'default', customFile: '' };
+  return {
+    masterEnabled: s.enabled !== false,
+    volume: typeof s.volume === 'number' ? Math.max(0.05, Math.min(1, s.volume)) : 0.7,
+    enabled: (s.enabled !== false) && (ev.enabled !== false),
+    preset: ev.preset || 'default',
+    customFile: ev.customFile || ''
+  };
 }
 
 function resolveObsidianTarget(root, subOrAbs, fallbackSub) {
@@ -324,10 +440,34 @@ function saveFocusData(data) {
 }
 
 function playFallbackSystemBeep(kind) {
-  // Se nessuna finestra WebUI è aperta, riproduce comunque un segnale acustico dolce via PowerShell
-  const notes = kind === 'focus_complete'
-    ? '[console]::beep(523,140);[console]::beep(659,140);[console]::beep(784,180);[console]::beep(1046,260)'
-    : '[console]::beep(880,140);[console]::beep(1174,200)';
+  const cfg = getSoundEventConfig(kind);
+  if (!cfg.enabled) return;
+
+  // If user selected a custom audio file in config/sounds/, play it natively via WPF MediaPlayer!
+  if (cfg.preset === 'custom' && cfg.customFile) {
+    const audioPath = path.join(SOUNDS_DIR, cfg.customFile);
+    if (fs.existsSync(audioPath)) {
+      const safePath = audioPath.replace(/'/g, "''");
+      const ps = `Add-Type -AssemblyName presentationCore; $p = New-Object System.Windows.Media.MediaPlayer; $p.Volume = ${cfg.volume.toFixed(2)}; $p.Open([Uri]'${safePath}'); $p.Play(); Start-Sleep -Milliseconds 3800; $p.Close()`;
+      try {
+        const c = spawn('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true });
+        c.unref();
+        return;
+      } catch {}
+    }
+  }
+
+  const presetMap = {
+    bell: '[console]::beep(880,220);[console]::beep(1318,320)',
+    digital: '[console]::beep(1046,90);[console]::beep(1568,140)',
+    zen: '[console]::beep(392,320);[console]::beep(587,420)',
+    retro: '[console]::beep(523,80);[console]::beep(659,80);[console]::beep(784,80);[console]::beep(1046,180)'
+  };
+  const notes = presetMap[cfg.preset] || (
+    kind === 'focus_complete'
+      ? '[console]::beep(523,140);[console]::beep(659,140);[console]::beep(784,180);[console]::beep(1046,260)'
+      : '[console]::beep(880,140);[console]::beep(1174,200)'
+  );
   try {
     const c = spawn('powershell.exe', ['-NoProfile', '-Command', notes], { detached: true, stdio: 'ignore', windowsHide: true });
     c.unref();
@@ -355,11 +495,14 @@ function broadcastFocusEvent(sound, toastMsg, data) {
       try { res.write(chunk); } catch { sseClients.delete(res); }
     }
   } else if (sound === 'focus_complete' || sound === 'break_complete') {
-    if (data.soundEnabled) playFallbackSystemBeep(sound);
-    const nTitle = sound === 'focus_complete'
-      ? srvL('🎉 Focus completato!', '🎉 Focus completed!')
-      : srvL('🔔 Riposo terminato!', '🔔 Break finished!');
-    sendAhkBridgeCommand({ action: 'notify', title: nTitle, body: toastMsg || '', app: 'focus' });
+    playFallbackSystemBeep(sound);
+    const cat = sound === 'focus_complete' ? 'focusComplete' : 'breakComplete';
+    if (isNotificationAllowed(cat)) {
+      const nTitle = sound === 'focus_complete'
+        ? srvL('🎉 Focus completato!', '🎉 Focus completed!')
+        : srvL('🔔 Riposo terminato!', '🔔 Break finished!');
+      sendAhkBridgeCommand({ action: 'notify', title: nTitle, body: toastMsg || '', app: 'focus', category: cat });
+    }
   }
 }
 
@@ -1941,6 +2084,12 @@ function runBackupNow(reason = 'manual') {
 
       const syncRes = await syncBackupsToDrive(cfg);
       const { merged, driveReachable } = await listMergedBackups(cfg);
+      if (sseClients.size > 0) {
+        const sc = `data: ${JSON.stringify({ type: 'play_sound', sound: 'backup' })}\n\n`;
+        for (const cli of sseClients) { try { cli.write(sc); } catch { sseClients.delete(cli); } }
+      } else {
+        playFallbackSystemBeep('backup');
+      }
       resolve({
         ok: true,
         created: true,
@@ -3482,7 +3631,7 @@ function sendJson(res, status, obj) {
 function readJsonBody(req) {
   return new Promise((resolve) => {
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 2e6) req.destroy(); });
+    req.on('data', (c) => { raw += c; if (raw.length > 8e6) req.destroy(); });
     req.on('end', () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch { resolve({}); } });
     req.on('error', () => resolve({}));
   });
@@ -3517,11 +3666,18 @@ const server = http.createServer(async (req, res) => {
     }
     if (method === 'POST' && pathname === '/api/hub/notify') {
       const b = await readJsonBody(req);
+      const category = String(b.category || 'general');
+      const force = Boolean(b.force);
+      if (!force && !isNotificationAllowed(category)) {
+        return sendJson(res, 200, { ok: true, suppressed: true });
+      }
       const r = sendAhkBridgeCommand({
         action: 'notify',
         title: String(b.title || 'InfaHub-AHK'),
         body: String(b.body || ''),
-        app: String(b.app || 'focus')
+        app: String(b.app || 'focus'),
+        category,
+        force
       });
       return sendJson(res, 200, r);
     }
@@ -3820,7 +3976,14 @@ const server = http.createServer(async (req, res) => {
       if (b.soundEnabled !== undefined) data.soundEnabled = Boolean(b.soundEnabled);
       if (b.soundVolume !== undefined) data.soundVolume = Math.max(0.05, Math.min(1, Number(b.soundVolume) || 0.7));
       if (b.resetCycles) data.cycleCount = 0;
-      saveFocusData(data); return sendJson(res, 200, { ok: true, data: buildFocusPayload(data) });
+      saveFocusData(data);
+      if (b.soundEnabled !== undefined || b.soundVolume !== undefined) {
+        const appS = loadAppSettings();
+        if (b.soundEnabled !== undefined) appS.sounds.enabled = data.soundEnabled;
+        if (b.soundVolume !== undefined) appS.sounds.volume = data.soundVolume;
+        saveAppSettings(appS);
+      }
+      return sendJson(res, 200, { ok: true, data: buildFocusPayload(data) });
     }
     if (method === 'POST' && pathname === '/api/focus/export-obsidian') return sendJson(res, 200, exportFocusToObsidian((await readJsonBody(req)).mode || 'inbox'));
     if (method === 'POST' && pathname === '/api/obsidian/capture') { const b = await readJsonBody(req); return sendJson(res, 200, obsidianQuickCapture(b.text, b.tags)); }
@@ -3923,8 +4086,57 @@ const server = http.createServer(async (req, res) => {
     if (method === 'PUT' && pathname === '/api/settings') {
       const b = await readJsonBody(req);
       const saved = saveAppSettings(b);
+      if (saved.sounds) {
+        focusMemState.soundEnabled = saved.sounds.enabled !== false;
+        focusMemState.soundVolume = saved.sounds.volume;
+        saveFocusData(focusMemState);
+      }
       sendAhkBridgeCommand({ action: 'reload_settings' });
       return sendJson(res, 200, { ok: true, settings: saved });
+    }
+    if (method === 'GET' && pathname === '/api/sounds/list') {
+      return sendJson(res, 200, { ok: true, files: listCustomSounds() });
+    }
+    if (method === 'POST' && pathname === '/api/sounds/upload') {
+      const b = await readJsonBody(req);
+      const safeName = sanitizeAudioFilename(b.filename || '');
+      if (!safeName) return sendJson(res, 400, { ok: false, error: srvL('Formato non supportato (usa .mp3, .wav, .ogg o .m4a)', 'Unsupported format (use .mp3, .wav, .ogg, or .m4a)') });
+      const rawB64 = String(b.dataBase64 || '').replace(/^data:[^;]+;base64,/, '');
+      if (!rawB64) return sendJson(res, 400, { ok: false, error: srvL('File audio vuoto', 'Empty audio file') });
+      const buf = Buffer.from(rawB64, 'base64');
+      if (buf.length > 5 * 1024 * 1024) return sendJson(res, 400, { ok: false, error: srvL('File troppo grande (max 5 MB)', 'File too large (max 5 MB)') });
+      ensureDir(SOUNDS_DIR);
+      fs.writeFileSync(path.join(SOUNDS_DIR, safeName), buf);
+      return sendJson(res, 200, { ok: true, filename: safeName, files: listCustomSounds() });
+    }
+    if (method === 'DELETE' && pathname.startsWith('/api/sounds/')) {
+      const rawFn = decodeURIComponent(pathname.slice('/api/sounds/'.length));
+      const safeName = sanitizeAudioFilename(rawFn);
+      if (!safeName) return sendJson(res, 400, { ok: false, error: srvL('Nome file non valido', 'Invalid filename') });
+      const fp = path.join(SOUNDS_DIR, safeName);
+      if (fs.existsSync(fp)) fs.unlinkSync(fp);
+      // Reset any sound events that referenced this deleted file
+      const s = loadAppSettings();
+      let changed = false;
+      for (const k of SOUND_EVENT_KEYS) {
+        if (s.sounds.events[k] && s.sounds.events[k].customFile === safeName) {
+          s.sounds.events[k].customFile = '';
+          if (s.sounds.events[k].preset === 'custom') s.sounds.events[k].preset = 'default';
+          changed = true;
+        }
+      }
+      if (changed) saveAppSettings(s);
+      return sendJson(res, 200, { ok: true, files: listCustomSounds(), settings: s });
+    }
+    if (method === 'GET' && pathname.startsWith('/api/sounds/file/')) {
+      const rawFn = decodeURIComponent(pathname.slice('/api/sounds/file/'.length));
+      const safeName = sanitizeAudioFilename(rawFn);
+      const fp = safeName ? path.join(SOUNDS_DIR, safeName) : '';
+      if (!fp || !fs.existsSync(fp)) return sendJson(res, 404, { ok: false, error: 'Sound file not found' });
+      const ext = path.extname(fp).toLowerCase();
+      res.writeHead(200, { 'Content-Type': AUDIO_MIME_MAP[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+      fs.createReadStream(fp).pipe(res);
+      return;
     }
     if (method === 'POST' && pathname === '/api/settings/detect-obsidian') {
       const det = autoDetectObsidianVault();

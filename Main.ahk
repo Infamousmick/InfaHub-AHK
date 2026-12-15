@@ -28,7 +28,14 @@ global g_ObsidianStudy   := "02 - Study"
 global g_ObsidianSnips   := "Snippets.md"
 global g_Lang            := InStr("0410,0810", A_Language) ? "it" : "en"
 global g_Theme           := "dark"
-global g_InfaToastGui    := ""
+global g_InfaToastGui        := ""
+global g_NotifyEnabled       := true
+global g_ToastEnabled        := true
+global g_NotifyFocusComplete := true
+global g_NotifyBreakComplete := true
+global g_NotifyBackup        := true
+global g_NotifyUpdates       := true
+global g_AhkBridgeBusy       := false
 
 Suite_LoadUserSettings() {
     global g_SettingsFile, g_ConfigFile, g_ObsidianVault, g_ObsidianRoot, g_ObsidianInbox, g_ObsidianJournal, g_ObsidianStudy, g_ObsidianSnips, g_Lang, g_Theme
@@ -162,8 +169,10 @@ Suite_CheckAutoBackup() {
         if !WebUi_EnsureServer()
             return
         res := WebUi_Http("POST", "/api/backup/check-auto", "{}", 25000)
-        if (res.Ok && InStr(res.Text, '"created":true'))
-            Toast(InStr(res.Text, '"driveSynced":true') ? L("💾☁️ Backup automatico + sync Cloud completati!", "💾☁️ Auto-backup + Cloud sync completed!") : L("💾 Backup automatico completato!", "💾 Auto-backup completed!"), 2600)
+        if (res.Ok && InStr(res.Text, '"created":true')) {
+            bkpBody := InStr(res.Text, '"driveSynced":true') ? L("Backup automatico e sincronizzazione Cloud completati!", "Auto-backup and Cloud sync completed!") : L("Backup automatico locale completato!", "Local auto-backup completed!")
+            InfaGui_Notify(L("💾 Backup Completato", "💾 Backup Complete"), bkpBody, "settings", 7000, "backup")
+        }
     }
 }
 SetTimer(Suite_CheckAutoBackup, -8000)
