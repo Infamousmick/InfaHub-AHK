@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [4.2.0] - 2026-12-29
+
+### What's New
+- **Notifications & Sounds Center:** Manage all app notifications and sounds in one place (**Settings → Notifications & Sounds**) with individual event toggles, built-in sound presets, custom audio uploads (`.mp3`, `.wav`, `.ogg`, `.m4a`), and volume boost up to **200%**.
+- **Background Sound Alerts:** Notification and Focus sounds now play reliably even when the Hub window is closed.
+- **Custom Notification Position & Duration:** Choose where notifications and toasts appear—separately for your **Windows Desktop** and **inside the Hub**—with a visual 6-point screen selector, margin sliders, live previews, and custom display duration in seconds.
+- **GitHub Updates & Safe Auto-Updater:** Automatically checks for new releases, previews release notes, and updates in one click while keeping your personal settings, private scripts, and custom modules safe (with optional pre-update backup).
+- **Desktop Media Players & Feishin Support:** Connect **Feishin** or any other Windows desktop music/video app directly in the **Media** tab via auto-detection or file picker, and launch your desktop player straight from the Hub.
+- **Live Hub & Hotkeys Status Control:** A new status indicator in the navbar lets you see at a glance whether InfaHub and its hotkeys are active, paused, or stopped—and suspend, resume, or relaunch them in one click.
+- **Command Enable/Disable Switches:** Turn individual shortcuts on or off anytime with a clean toggle switch in the **Commands** tab, complete with an **All / Active / Off** filter.
+- **FileBrowser Service Template:** Added **FileBrowser** to the built-in self-hosted service presets in the **Devices** tab.
+
+### Fixes & Improvements
+- **Startup Tab Fix:** Opening InfaHub with `Ctrl + Win + Alt + A` now opens immediately on **Commands** without flashing **Tasks**.
+- **Crisp Popups on All Displays:** Fixed clipped, unstyled, and blank desktop toasts/notifications across high-DPI screens and during manual backups.
+- **Smarter Media Window Reuse:** Opening streaming platforms or web playlists reuses your already-open tab or app window instead of spawning duplicate windows.
+- **Tray Icon & Menu Polish:** The custom InfaHub tray icon stays intact when hotkeys are suspended, and tray menu labels display cleanly.
+
+---
+
 ## [4.1.0] - 2026-12-15
 
 ### What's New
@@ -16,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **No more duplicate browser tabs:** Clicking a notification now brings your already-open **InfaHub-AHK** window straight to the right section instead of opening a new browser tab.
 - **Complete Italian & English translations:** Fixed all remaining untranslated labels, buttons, tooltips, popups, and menus across both the WebUI and AutoHotkey.
 - **General stability:** Fixed a display bug in the Kanban board and cleaned up minor preset issues.
+
 ---
 
 ## [4.0.0] - 2026-12-10 — Public Open-Source Edition
@@ -79,29 +100,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ---
 
 ## [3.9.0] - 2026-12-09
+
 ### Added
 - **The One GUI Web Edition (`Ctrl + Win + Alt + A`):** Migrated the hotkey command palette into the unified WebUI with visual `<kbd>` keycaps, sidebar folder/file tree, physical key capture bridge (`Ctrl + K`), live conflict manager, rebind tool, inline description editing, and fallback to classic native AHK GUI.
 
 ## [3.8.0] - 2026-12-08
+
 ### Added
 - **PC & Battery Health Module (`Alt + Shift + H`):** Live battery level, health/wear metrics, cycle count, capacity history trend from `powercfg /batteryreport`, 1-click Battery/SleepStudy/Energy report generators, calibration reminder & log, hardware telemetry (CPU, RAM, Disks, Uptime, Network), and Windows Power Plan switcher.
 
 ## [3.7.0] - 2026-12-07
+
 ### Added
 - **Focus Timer & Tracker v2 (`Ctrl + Shift + T`):** Server-persisted wall-clock timer, automatic short/long break transitions, cycle progress indicator, Web Audio API sound effects with volume & test buttons, desktop notifications, live session history, and Obsidian exports.
 
 ## [3.6.0] - 2026-12-06
+
 ### Added
 - **PowerShell `$PROFILE` & SSH Manager (`Alt + Shift + S`):** Visual card and raw editor for PowerShell 7 / Windows PowerShell profiles, automatic `.bak` backups, double `Invoke-Expression` auto-fixer, `~/.ssh/config` host manager, and 1-click terminal launcher.
 
 ## [3.5.0] - 2026-12-05
+
 ### Added
 - Drag-and-drop & manual service sorting, dual LAN/VPN health probing, and ADB power action controls in the Dev Monitor.
 
 ## [3.2.0 - 3.4.0] - 2026-12-01
+
 ### Added
 - Unified single-window **WebUI Hub** merging Tasks (List/Kanban/Calendar), Watchlist, Focus Timer, Media & Playlist Hub (Windows SMTC + Core Audio + Jellyfin sync), Local Dev Port Killer, and Scheduled `.zip` + `rclone` Backup.
 
 ## [1.0.0 - 2.0.0] - 2026-04 to 2026-11
+
 ### Added
 - Modular AutoHotkey v2 architecture (`Main.ahk`, `core/`, `modules/`): Workspace Manager v2, Window Pin/Opacity/Snapping, Explorer enhancements, VS Code Git/React helpers, DevTools (OCR, JWT, Color Picker, JSON Formatter, Scratchpad), Obsidian capture/logger, Android ADB & `scrcpy` DeviceTools, and Dev Hotstrings.

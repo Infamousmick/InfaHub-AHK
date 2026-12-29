@@ -1,5 +1,5 @@
 // ============================================================================
-// InfaHub-AHK Backend v4.1.0 (Public Open-Source Edition) (Zero-Dependency Node.js Server)
+// InfaHub-AHK Backend v4.2.0 (Public Open-Source Edition) (Zero-Dependency Node.js Server)
 // Port: 127.0.0.1:47891 (localhost only)
 // ============================================================================
 'use strict';
@@ -14,7 +14,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { execFile, execFileSync, execSync, spawn } = require('child_process');
 
-const VERSION = '4.1.0';
+const VERSION = '4.2.0';
 const PORT = 47891;
 const HOST = '127.0.0.1';
 
@@ -261,6 +261,16 @@ if (!fs.existsSync(CONFIG_DIR)) fs.mkdirSync(CONFIG_DIR, { recursive: true });
 const sseClients = new Set();
 let eventSeq = 0;
 let lastEvent = null;
+const ahkRuntimeState = { running: true, suspended: false, lastSeenAt: Date.now() };
+
+function broadcastAhkStatus() {
+  const running = ahkRuntimeState.running && (Date.now() - ahkRuntimeState.lastSeenAt) < 14000;
+  const payload = { type: 'ahk_status', running, suspended: Boolean(ahkRuntimeState.suspended) };
+  const chunk = `data: ${JSON.stringify(payload)}\n\n`;
+  for (const cli of sseClients) {
+    try { cli.write(chunk); } catch { sseClients.delete(cli); }
+  }
+}
 
 function dispatchHubEvent(payload) {
   eventSeq++;
@@ -854,7 +864,8 @@ function defaultStreamingPlatforms() {
     { id: 'plat_prime',       name: 'Prime Video',   kind: 'video', url: 'https://www.primevideo.com/',  icon: '📺', mode: 'app-window', enabled: true,  builtin: true },
     { id: 'plat_disney',      name: 'Disney+',       kind: 'video', url: 'https://www.disneyplus.com/',  icon: '✨', mode: 'app-window', enabled: false, builtin: true },
     { id: 'plat_crunchyroll', name: 'Crunchyroll',   kind: 'video', url: 'https://www.crunchyroll.com/', icon: '🧡', mode: 'browser',    enabled: false, builtin: true },
-    { id: 'plat_plex',        name: 'Plex Web',      kind: 'video', url: 'https://app.plex.tv/',         icon: '🟧', mode: 'app-window', enabled: false, builtin: true }
+    { id: 'plat_plex',        name: 'Plex Web',      kind: 'video', url: 'https://app.plex.tv/',         icon: '🟧', mode: 'app-window', enabled: false, builtin: true },
+    { id: 'plat_feishin',     name: 'Feishin',       kind: 'audio', url: '',                             desktopPath: '', icon: '🎧', mode: 'desktop-app', enabled: false, builtin: true }
   ];
 }
 
@@ -868,7 +879,9 @@ function defaultMediaData() {
       musicLibraryUrl: '',
       playlistsLibraryUrl: '',
       mode: 'auto',
-      openMode: 'app-window'
+      openMode: 'app-window',
+      desktopAppName: '',
+      desktopAppPath: ''
     },
     streamingPlatforms: defaultStreamingPlatforms(),
     playlists: [
@@ -886,6 +899,11 @@ function loadMediaData() {
       if (!Array.isArray(data.playlists)) data.playlists = [];
       if (!Array.isArray(data.streamingPlatforms) || data.streamingPlatforms.length === 0) {
         data.streamingPlatforms = defaultStreamingPlatforms();
+      } else {
+        const existingIds = new Set(data.streamingPlatforms.map(p => p.id));
+        for (const bp of defaultStreamingPlatforms()) {
+          if (!existingIds.has(bp.id)) data.streamingPlatforms.push(bp);
+        }
       }
       return data;
     } catch {}
@@ -1115,6 +1133,394 @@ function openExternalTarget(target, mode = 'browser', extraFlags = []) {
   return true;
 }
 
+
+
+const PS_SMART_OPEN = path.join(CONFIG_DIR, 'smart_open.ps1');
+const mediaLastLaunched = new Map(); // platformKey -> { url, title }
+
+function ensureSmartOpenScript() {
+  const script = `param(
+  [string]$Mode="browser",
+  [string]$Platform="",
+  [string]$TargetUrl="",
+  [string]$Hint="",
+  [string]$PrevHint=""
+)
+$ErrorActionPreference="SilentlyContinue"
+Add-Type -AssemblyName UIAutomationClient | Out-Null
+Add-Type -AssemblyName UIAutomationTypes | Out-Null
+Add-Type -AssemblyName System.Windows.Forms | Out-Null
+
+$w32 = @"
+using System;
+using System.Runtime.InteropServices;
+public static class InfaSmartOpenW32 {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+  [DllImport("user32.dll")] public static extern IntPtr SetProcessDpiAwarenessContext(IntPtr value);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT lpPoint);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+  public static void ClickAt(int x, int y) {
+    POINT prev;
+    bool hadPrev = GetCursorPos(out prev);
+    SetCursorPos(x, y);
+    System.Threading.Thread.Sleep(30);
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(30);
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(35);
+    if (hadPrev) SetCursorPos(prev.X, prev.Y);
+  }
+}
+"@
+Add-Type -TypeDefinition $w32 -Language CSharp | Out-Null
+try { [InfaSmartOpenW32]::SetProcessDpiAwarenessContext([IntPtr](-4)) | Out-Null } catch { try { [InfaSmartOpenW32]::SetProcessDPIAware() | Out-Null } catch {} }
+
+function Norm-Url([string]$u) {
+  $s = ([string]$u).Trim().ToLowerInvariant()
+  $s = $s -replace '^https?://', ''
+  $s = $s -replace '^www\.', ''
+  $s = $s -replace 'open\.spotify\.com/intl-[a-z-]+/', 'open.spotify.com/'
+  $s = $s -replace '[?&]si=[^&]+', ''
+  $s = $s -replace '/+$', ''
+  return $s
+}
+
+function Match-PlatformTitle([string]$title, [string]$plat, [string]$hint, [string]$prevHint) {
+  if ([string]::IsNullOrWhiteSpace($title)) { return $false }
+  if ($title -imatch 'InfaHub-AHK|AHK Command Hub') { return $false }
+  if ($plat -eq 'YouTube Music') { return ($title -imatch 'YouTube Music') }
+  if ($plat -eq 'YouTube') { return (($title -imatch 'YouTube') -and ($title -inotmatch 'YouTube Music')) }
+  if ($plat -eq 'Spotify') { return ($title -imatch 'Spotify') }
+  if ($plat -eq 'Jellyfin') {
+    if ($title -imatch 'Jellyfin|Plex|Emby|Feishin') { return $true }
+    if ($hint -ne '' -and $title.IndexOf($hint, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+    if ($prevHint -ne '' -and $title.IndexOf($prevHint, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+    return $false
+  }
+  if ($plat -ne '' -and $title.IndexOf($plat, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+  if ($hint -ne '' -and $title.IndexOf($hint, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+  if ($prevHint -ne '' -and $title.IndexOf($prevHint, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+  return $false
+}
+
+function Focus-Hwnd([IntPtr]$h) {
+  if ($h -ne [IntPtr]::Zero) {
+    [InfaSmartOpenW32]::ShowWindowAsync($h, 9) | Out-Null
+    [InfaSmartOpenW32]::SetForegroundWindow($h) | Out-Null
+  }
+}
+
+$root = [System.Windows.Automation.AutomationElement]::RootElement
+$wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+
+if ($Mode -eq 'app-window') {
+  $matchedHwnd = [IntPtr]::Zero
+  $matchedTitle = ''
+  foreach ($w in $wins) {
+    try {
+      $proc = (Get-Process -Id $w.Current.ProcessId -ErrorAction SilentlyContinue).ProcessName
+      if ($proc -inotmatch '^(chrome|msedge|brave|vivaldi|opera)$') { continue }
+      $t = [string]$w.Current.Name
+      if ($t -imatch ' - (Google Chrome|Microsoft.? Edge|Brave|Vivaldi|Opera)$') { continue }
+      if (Match-PlatformTitle $t $Platform $Hint $PrevHint) {
+        $matchedHwnd = [IntPtr]$w.Current.NativeWindowHandle
+        $matchedTitle = $t
+        break
+      }
+    } catch {}
+  }
+  if ($matchedHwnd -ne [IntPtr]::Zero) {
+    $sameHint = ($Hint -ne '' -and $matchedTitle.IndexOf($Hint, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+    $samePrev = ($Hint -ne '' -and $PrevHint -ne '' -and $Hint.Equals($PrevHint, [System.StringComparison]::OrdinalIgnoreCase))
+    if ($sameHint -or $samePrev) {
+      Focus-Hwnd $matchedHwnd
+      Write-Output 'REUSED_SAME'
+      exit 0
+    }
+    # Close old single-purpose --app window cleanly so only 1 window exists for this platform
+    [InfaSmartOpenW32]::PostMessage($matchedHwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    Start-Sleep -Milliseconds 180
+    Write-Output 'REPLACED_APP'
+    exit 0
+  }
+  Write-Output 'NOT_FOUND'
+  exit 0
+}
+
+# Normal browser mode: find existing tab for this platform across open browser windows and reuse it!
+$tabCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::TabItem)
+$editCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
+
+foreach ($w in $wins) {
+  try {
+    $proc = (Get-Process -Id $w.Current.ProcessId -ErrorAction SilentlyContinue).ProcessName
+    if ($proc -inotmatch '^(chrome|msedge|brave|firefox|vivaldi|opera)$') { continue }
+    $wt = [string]$w.Current.Name
+    if ($wt -imatch 'InfaHub-AHK|AHK Command Hub') { continue }
+    # Skip --app windows (no tab strip)
+    if ($proc -inotmatch 'firefox' -and $wt -inotmatch ' - (Google Chrome|Microsoft.? Edge|Brave|Vivaldi|Opera)$') { continue }
+
+    $tabs = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond)
+    $hitTab = $null
+    foreach ($tb in $tabs) {
+      $tn = [string]$tb.Current.Name
+      if (Match-PlatformTitle $tn $Platform $Hint $PrevHint) {
+        $hitTab = $tb
+        if ($Hint -ne '' -and $tn.IndexOf($Hint, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { break }
+      }
+    }
+    if ($null -ne $hitTab) {
+      $h = [IntPtr]$w.Current.NativeWindowHandle
+      Focus-Hwnd $h
+      Start-Sleep -Milliseconds 120
+
+      $selected = $false
+      try {
+        $sp = $null
+        if ($hitTab.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$sp)) {
+          $sp.Select()
+          $selected = $true
+        }
+      } catch {}
+      if (-not $selected) {
+        try {
+          $r = $hitTab.Current.BoundingRectangle
+          if ($null -ne $r -and -not [double]::IsInfinity($r.Left) -and $r.Width -gt 2) {
+            [InfaSmartOpenW32]::ClickAt([int][Math]::Round($r.Left + $r.Width / 2.0), [int][Math]::Round($r.Top + $r.Height / 2.0))
+            $selected = $true
+          }
+        } catch {}
+      }
+      Start-Sleep -Milliseconds 140
+
+      # Check current address bar URL to avoid unnecessary reload if already on this exact URL
+      $addrBar = $null
+      $curUrl = ''
+      try {
+        $edits = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $editCond)
+        foreach ($ed in $edits) {
+          $en = [string]$ed.Current.Name
+          if ($en -imatch 'Address|Indirizzo|barra degli indirizzi|Search or enter|Cerca o inserisci') {
+            $addrBar = $ed
+            $vp = $null
+            if ($ed.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp)) {
+              $curUrl = [string]$vp.Current.Value
+            }
+            break
+          }
+        }
+      } catch {}
+
+      $normCur = Norm-Url $curUrl
+      $normTgt = Norm-Url $TargetUrl
+      if ($normCur -ne '' -and $normTgt -ne '' -and $normCur -eq $normTgt) {
+        Write-Output 'REUSED_SAME'
+        exit 0
+      }
+
+      # Navigate THIS SAME tab to the new URL cleanly!
+      $navDone = $false
+      if ($null -ne $addrBar) {
+        try {
+          $vp = $null
+          if ($addrBar.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp) -and -not $vp.Current.IsReadOnly) {
+            $addrBar.SetFocus()
+            Start-Sleep -Milliseconds 50
+            $vp.SetValue($TargetUrl)
+            Start-Sleep -Milliseconds 60
+            [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+            $navDone = $true
+          }
+        } catch {}
+      }
+      if (-not $navDone) {
+        $savedClip = $null
+        try { if ([System.Windows.Forms.Clipboard]::ContainsText()) { $savedClip = [System.Windows.Forms.Clipboard]::GetText() } } catch {}
+        try { [System.Windows.Forms.Clipboard]::SetText($TargetUrl) } catch {}
+        [System.Windows.Forms.SendKeys]::SendWait('^l')
+        Start-Sleep -Milliseconds 100
+        [System.Windows.Forms.SendKeys]::SendWait('^v')
+        Start-Sleep -Milliseconds 80
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        Start-Sleep -Milliseconds 140
+        if ($null -ne $savedClip) { try { [System.Windows.Forms.Clipboard]::SetText($savedClip) } catch {} }
+      }
+      Write-Output 'REUSED_NAVIGATED'
+      exit 0
+    }
+  } catch {}
+}
+Write-Output 'NOT_FOUND'
+exit 0`;
+  fs.writeFileSync(PS_SMART_OPEN, script, 'utf8');
+  return PS_SMART_OPEN;
+}
+
+function openOrReuseMediaUrl(target, mode = 'browser', platform = '', hint = '', extraFlags = []) {
+  return new Promise((resolve) => {
+    const platKey = String(platform || '').trim();
+    if (!platKey || !/^https?:\/\//i.test(String(target || '').trim())) {
+      openExternalTarget(target, mode, extraFlags);
+      return resolve({ status: 'OPENED_NEW' });
+    }
+    const prev = mediaLastLaunched.get(platKey) || {};
+    const prevHint = prev.title || '';
+    const sameTrackedUrl = prev.url && prev.url === target;
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', ensureSmartOpenScript(),
+       '-Mode', mode === 'app-window' ? 'app-window' : 'browser',
+       '-Platform', platKey,
+       '-TargetUrl', target,
+       '-Hint', String(hint || '').slice(0, 60),
+       '-PrevHint', sameTrackedUrl ? String(hint || prevHint).slice(0, 60) : String(prevHint).slice(0, 60)],
+      { timeout: 5500, windowsHide: true },
+      (err, stdout) => {
+        const res = String(stdout || '').trim().split(/\r?\n/).pop() || 'NOT_FOUND';
+        mediaLastLaunched.set(platKey, { url: target, title: hint || platKey });
+        if (res === 'REUSED_SAME' || res === 'REUSED_NAVIGATED') {
+          return resolve({ status: res });
+        }
+        openExternalTarget(target, mode, extraFlags);
+        return resolve({ status: res === 'REPLACED_APP' ? 'REPLACED_APP' : 'OPENED_NEW' });
+      }
+    );
+  });
+}
+
+const KNOWN_DESKTOP_MEDIA_APPS = [
+  { id: 'feishin',  name: 'Feishin',     icon: '🎧', kind: 'audio', candidates: [
+    () => path.join(process.env.LOCALAPPDATA || '', 'Programs', 'feishin', 'Feishin.exe'),
+    () => path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Feishin', 'Feishin.exe'),
+    () => path.join(process.env.LOCALAPPDATA || '', 'Feishin', 'Feishin.exe'),
+    () => path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Feishin', 'Feishin.exe')
+  ]},
+  { id: 'spotify',  name: 'Spotify',     icon: '🟢', kind: 'audio', candidates: [
+    () => path.join(process.env.APPDATA || '', 'Spotify', 'Spotify.exe'),
+    () => path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WindowsApps', 'Spotify.exe')
+  ]},
+  { id: 'plexamp',  name: 'Plexamp',     icon: '🟧', kind: 'audio', candidates: [
+    () => path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Plexamp', 'Plexamp.exe'),
+    () => path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Plexamp', 'Plexamp.exe')
+  ]},
+  { id: 'vlc',      name: 'VLC',         icon: '🟠', kind: 'video', candidates: [
+    () => path.join(process.env.ProgramFiles || 'C:\\Program Files', 'VideoLAN', 'VLC', 'vlc.exe'),
+    () => path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'VideoLAN', 'VLC', 'vlc.exe')
+  ]},
+  { id: 'musicbee', name: 'MusicBee',    icon: '🐝', kind: 'audio', candidates: [
+    () => path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'MusicBee', 'MusicBee.exe'),
+    () => path.join(process.env.ProgramFiles || 'C:\\Program Files', 'MusicBee', 'MusicBee.exe')
+  ]},
+  { id: 'foobar',   name: 'foobar2000',  icon: '👽', kind: 'audio', candidates: [
+    () => path.join(process.env.ProgramFiles || 'C:\\Program Files', 'foobar2000', 'foobar2000.exe'),
+    () => path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'foobar2000', 'foobar2000.exe')
+  ]},
+  { id: 'cider',    name: 'Cider',       icon: '🍎', kind: 'audio', candidates: [
+    () => path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Cider', 'Cider.exe')
+  ]},
+  { id: 'aimp',     name: 'AIMP',        icon: '🎵', kind: 'audio', candidates: [
+    () => path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'AIMP', 'AIMP.exe'),
+    () => path.join(process.env.ProgramFiles || 'C:\\Program Files', 'AIMP', 'AIMP.exe')
+  ]},
+  { id: 'tidal',    name: 'TIDAL',       icon: '🌊', kind: 'audio', candidates: [
+    () => path.join(process.env.LOCALAPPDATA || '', 'TIDAL', 'TIDAL.exe')
+  ]}
+];
+
+function detectInstalledMediaApps() {
+  const found = [];
+  for (const app of KNOWN_DESKTOP_MEDIA_APPS) {
+    let exePath = '';
+    for (const fn of app.candidates) {
+      try {
+        const p = fn();
+        if (p && fs.existsSync(p)) { exePath = p; break; }
+      } catch {}
+    }
+    if (exePath) {
+      found.push({ id: app.id, name: app.name, icon: app.icon, kind: app.kind, path: exePath });
+    }
+  }
+  return found;
+}
+
+function findKnownDesktopAppExe(appName) {
+  const low = String(appName || '').trim().toLowerCase();
+  if (!low) return '';
+  for (const app of KNOWN_DESKTOP_MEDIA_APPS) {
+    if (app.id === low || app.name.toLowerCase() === low || low.includes(app.id)) {
+      for (const fn of app.candidates) {
+        try { const p = fn(); if (p && fs.existsSync(p)) return p; } catch {}
+      }
+    }
+  }
+  return '';
+}
+
+function focusWindowByProcName(procName) {
+  const safe = String(procName || '').replace(/[^A-Za-z0-9._ -]/g, '').trim();
+  if (!safe) return;
+  const ps = `$p = Get-Process -Name '${safe}' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if ($p) { Add-Type -Name W32F -Namespace U -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'; [U.W32F]::ShowWindowAsync($p.MainWindowHandle, 9) | Out-Null; [U.W32F]::SetForegroundWindow($p.MainWindowHandle) | Out-Null }`;
+  try {
+    const c = spawn('powershell.exe', ['-NoProfile', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true });
+    c.unref();
+  } catch {}
+}
+
+function launchDesktopApp(targetPath, fallbackUrl = '', appName = '') {
+  let tgt = String(targetPath || '').trim().replace(/^"(.*)"$/, '$1');
+  if (!tgt && appName) tgt = findKnownDesktopAppExe(appName);
+
+  if (tgt) {
+    // Protocol URI (e.g. spotify:, plexamp:, feishin:)
+    if (/^[a-z][a-z0-9+.-]*:/i.test(tgt) && !path.isAbsolute(tgt)) {
+      openExternalTarget(tgt, 'browser');
+      return { ok: true, launched: tgt, procName: String(appName || '').trim() };
+    }
+    if (fs.existsSync(tgt)) {
+      const ext = path.extname(tgt).toLowerCase();
+      const procBase = path.basename(tgt, ext);
+      if (ext === '.exe') {
+        try {
+          const isElectronLike = /^(feishin|cider|plexamp|tidal|spotify)$/i.test(procBase);
+          const launchArgs = isElectronLike ? ['--force-renderer-accessibility'] : [];
+          const c = spawn(tgt, launchArgs, { cwd: path.dirname(tgt), detached: true, stdio: 'ignore' });
+          c.unref();
+          setTimeout(() => focusWindowByProcName(procBase), 450);
+          return { ok: true, launched: tgt, procName: procBase };
+        } catch (err) {
+          return { ok: false, error: err.message };
+        }
+      }
+      openExternalTarget(tgt, 'browser');
+      return { ok: true, launched: tgt, procName: procBase };
+    }
+  }
+
+  if (fallbackUrl && /^https?:\/\//i.test(fallbackUrl.trim())) {
+    openExternalTarget(fallbackUrl.trim(), 'app-window');
+    return { ok: true, launched: fallbackUrl.trim(), usedFallback: true };
+  }
+  return { ok: false, error: srvL('App desktop non trovata: imposta il percorso .exe in 🎛️ Piattaforme o ⚙️ Config.', 'Desktop app not found: set its .exe path in 🎛️ Platforms or ⚙️ Config.') };
+}
+
+function browseWindowsExeDialog() {
+  return new Promise((resolve) => {
+    const ps = `Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Filter = 'Applications (*.exe;*.lnk)|*.exe;*.lnk|All Files (*.*)|*.*'; $d.Title = 'Select Desktop Media App (.exe)'; $d.InitialDirectory = $env:LOCALAPPDATA; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }`;
+    execFile('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { timeout: 60000, windowsHide: true }, (err, stdout) => {
+      const p = String(stdout || '').trim().split(/\r?\n/)[0] || '';
+      resolve({ ok: true, path: p });
+    });
+  });
+}
+
 function launchSpotifyDesktop() {
   const spExe = path.join(process.env.APPDATA || '', 'Spotify', 'Spotify.exe');
   if (fs.existsSync(spExe)) { const c = spawn(spExe, [], { detached: true, stdio: 'ignore' }); c.unref(); return true; }
@@ -1123,24 +1529,107 @@ function launchSpotifyDesktop() {
 
 const PS_AUTO_PLAY = path.join(CONFIG_DIR, 'auto_play.ps1');
 function ensureAutoPlayScript() {
-  const script = `param([string]$Platform="Spotify",[string]$Action="play",[string]$Hint="")
+  const script = `param([string]$Platform="SpotifyWeb",[string]$Action="play",[string]$Hint="",[string]$NavState="new")
 $ErrorActionPreference="SilentlyContinue"
 Add-Type -AssemblyName UIAutomationClient | Out-Null
 Add-Type -AssemblyName UIAutomationTypes | Out-Null
-function Find-TargetWindow([string]$plat) {
-  $root = [System.Windows.Automation.AutomationElement]::RootElement
-  foreach ($w in $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
-    try {
-      $proc = (Get-Process -Id $w.Current.ProcessId -ErrorAction SilentlyContinue).ProcessName
-      $name = [string]$w.Current.Name
-      if ($plat -eq "Spotify" -and $proc -ieq "Spotify") { return $w }
-      if ($plat -eq "Jellyfin" -and ($proc -imatch "chrome|msedge|brave") -and ($name -imatch "Jellyfin|Plex|Emby")) { return $w }
-      if ($plat -eq "YouTube" -and ($proc -imatch "chrome|msedge|brave") -and ($name -imatch "YouTube")) { return $w }
-    } catch {}
+$w32Code = @"
+using System;
+using System.Runtime.InteropServices;
+public static class InfaAutoPlayWin32 {
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+  [DllImport("user32.dll")] public static extern IntPtr SetProcessDpiAwarenessContext(IntPtr value);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT lpPoint);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+  public static void ClickAt(int x, int y) {
+    POINT prev;
+    bool hadPrev = GetCursorPos(out prev);
+    SetCursorPos(x, y);
+    System.Threading.Thread.Sleep(40);
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(40);
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(45);
+    if (hadPrev) SetCursorPos(prev.X, prev.Y);
   }
+}
+"@
+Add-Type -TypeDefinition $w32Code -Language CSharp | Out-Null
+try { [InfaAutoPlayWin32]::SetProcessDpiAwarenessContext([IntPtr](-4)) | Out-Null } catch { try { [InfaAutoPlayWin32]::SetProcessDPIAware() | Out-Null } catch {} }
+
+function Focus-UiaWindow($win) {
+  try {
+    $h = [IntPtr]$win.Current.NativeWindowHandle
+    if ($h -ne [IntPtr]::Zero) {
+      [InfaAutoPlayWin32]::ShowWindowAsync($h, 9) | Out-Null
+      [InfaAutoPlayWin32]::SetForegroundWindow($h) | Out-Null
+    }
+  } catch {}
+}
+
+function Get-ElLabel($el) {
+  $n = ""
+  $h = ""
+  try { $n = [string]$el.Current.Name } catch {}
+  try { $h = [string]$el.Current.HelpText } catch {}
+  $n = $n.Trim(); $h = $h.Trim()
+  if ($n -ne "" -and $h -ne "" -and -not $n.Equals($h, [System.StringComparison]::OrdinalIgnoreCase)) { return "$n $h" }
+  if ($n -ne "") { return $n }
+  return $h
+}
+
+function Get-ValidRect($el) {
+  try {
+    $r = $el.Current.BoundingRectangle
+    if ($null -ne $r -and -not [double]::IsInfinity($r.Left) -and -not [double]::IsNaN($r.Left) -and $r.Width -gt 2 -and $r.Height -gt 2) {
+      return $r
+    }
+  } catch {}
   return $null
 }
-function Invoke-Elem($el) {
+
+function Click-UiaElem($el, $win, [bool]$preferMouse = $true) {
+  if ($null -eq $el) { return $false }
+  try {
+    if ($el.Current.IsOffscreen) {
+      $sp = $null
+      if ($el.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$sp)) {
+        $sp.ScrollIntoView()
+        Start-Sleep -Milliseconds 160
+      }
+    }
+  } catch {}
+
+  if (-not $preferMouse) {
+    try {
+      $pat = $null
+      if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) {
+        $pat.Invoke()
+        return $true
+      }
+    } catch {}
+  }
+
+  $r = Get-ValidRect $el
+  if ($null -eq $r) {
+    $cur = $el
+    $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+    for ($up = 0; $up -lt 3 -and $null -ne $cur -and $null -eq $r; $up++) {
+      try { $cur = $walker.GetParent($cur); $r = Get-ValidRect $cur } catch { break }
+    }
+  }
+  if ($null -ne $r) {
+    Focus-UiaWindow $win
+    Start-Sleep -Milliseconds 90
+    $cx = [int][Math]::Round($r.Left + ($r.Width / 2.0))
+    $cy = [int][Math]::Round($r.Top + ($r.Height / 2.0))
+    [InfaAutoPlayWin32]::ClickAt($cx, $cy)
+    return $true
+  }
   try {
     $pat = $null
     if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) { $pat.Invoke(); return $true }
@@ -1148,61 +1637,339 @@ function Invoke-Elem($el) {
   } catch {}
   return $false
 }
-function Set-ToggleState($el, [bool]$wantOn) {
+
+function Get-SpotifyShuffleState($el) {
+  $lbl = Get-ElLabel $el
+  if ($lbl -imatch "Smart Shuffle") {
+    if ($lbl -imatch "^(Disable|Disattiva|Turn off|Spegni)") { return "smart" }
+    # "Enable Smart Shuffle" on Spotify means NORMAL Shuffle is ALREADY ON!
+    if ($lbl -imatch "^(Enable|Attiva|Turn on|Accendi)") { return "on" }
+  }
+  if ($lbl -imatch "^(Disable|Disattiva|Turn off|Spegni)\b") { return "on" }
+  if ($lbl -imatch "^(Enable|Attiva|Turn on|Accendi)\b") { return "off" }
   try {
     $pat = $null
     if ($el.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$pat)) {
-      if (($pat.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On) -ne $wantOn) { $pat.Toggle() }
-      return $true
+      if ($pat.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On) { return "on" }
+      return "off"
     }
-    $n = [string]$el.Current.Name
-    if (($wantOn -and ($n -imatch "Enable|Attiva")) -or (-not $wantOn -and ($n -imatch "Disable|Disattiva"))) { return (Invoke-Elem $el) }
   } catch {}
-  return $false
+  return "off"
 }
-$wantShuffle = ($Action -eq "shuffle")
-$btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
-Start-Sleep -Milliseconds (if ($Platform -eq "Spotify") { 1700 } else { 2300 })
-for ($attempt = 0; $attempt -lt 8; $attempt++) {
-  $win = Find-TargetWindow $Platform
-  if ($null -ne $win) {
-    $buttons = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $btnCond)
-    if ($Platform -eq "Spotify") {
-      $shuffleBtn = $null; $playBtn = $null
-      foreach ($b in $buttons) {
-        $n = [string]$b.Current.Name
-        if ([string]::IsNullOrWhiteSpace($n)) { continue }
-        if ($null -eq $shuffleBtn -and ($n -imatch "^(Enable |Disable |Attiva |Disattiva )?(Shuffle|Riproduzione casuale|Casuale)")) { $shuffleBtn = $b }
-        if ($n -imatch "^(Play|Riproduci)(\\s|$)" -and $n -inotmatch "next|previous|precedente|successiv|queue|coda|connect") {
-          if ($null -eq $playBtn) { $playBtn = $b } elseif ($Hint -ne "" -and $n.ToLower().Contains($Hint.ToLower())) { $playBtn = $b }
+
+function Get-ToggleIsOn($el) {
+  $st = Get-SpotifyShuffleState $el
+  return ($st -eq "on" -or $st -eq "smart")
+}
+
+function Find-TargetWindow([string]$plat, [string]$hint) {
+  $root = [System.Windows.Automation.AutomationElement]::RootElement
+  $fallback = $null
+  foreach ($w in $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+    try {
+      $proc = (Get-Process -Id $w.Current.ProcessId -ErrorAction SilentlyContinue).ProcessName
+      $name = [string]$w.Current.Name
+      if ([string]::IsNullOrWhiteSpace($name) -or ($name -imatch "InfaHub-AHK|AHK Command Hub")) { continue }
+      $hasHint = ($hint -ne "" -and $name.IndexOf($hint, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+
+      if ($plat -eq "SpotifyApp" -and $proc -ieq "Spotify") { return $w }
+      if ($plat -eq "Spotify" -and $proc -ieq "Spotify") { return $w }
+      if ($plat.StartsWith("Desktop:")) {
+        $wantP = $plat.Substring(8)
+        if ($proc -ieq $wantP) { return $w }
+        if ($name.IndexOf($wantP, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $fallback = $w }
+      }
+      if ($proc -imatch "^(chrome|msedge|brave|firefox|opera|vivaldi)$") {
+        if ($plat -eq "SpotifyWeb" -or $plat -eq "Spotify") {
+          if ($name -imatch "Spotify") {
+            if ($hasHint) { return $w }
+            $fallback = $w
+          }
+        } elseif ($plat -eq "Jellyfin") {
+          if ($hasHint) { return $w }
+          if ($name -imatch "Jellyfin|Plex|Emby|Feishin") { $fallback = $w }
+        } elseif ($plat -eq "YouTube Music") {
+          if ($name -imatch "YouTube Music") { return $w }
+        } elseif ($plat -eq "YouTube") {
+          if ($hasHint -and ($name -imatch "YouTube")) { return $w }
+          if (($name -imatch "YouTube") -and ($name -inotmatch "YouTube Music")) { $fallback = $w }
+        } elseif ($hasHint -or ($name.IndexOf($plat, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)) {
+          $fallback = $w
         }
       }
-      if ($null -ne $shuffleBtn) { Set-ToggleState $shuffleBtn $wantShuffle | Out-Null; Start-Sleep -Milliseconds 180 }
-      if ($null -ne $playBtn -and (Invoke-Elem $playBtn)) { exit 0 }
-    } elseif ($Platform -eq "Jellyfin") {
-      foreach ($b in $buttons) {
-        $n = [string]$b.Current.Name
-        if ($wantShuffle -and ($n -imatch "^(Shuffle|Casuale|Riproduzione casuale|Riproduci casualmente)")) { if (Invoke-Elem $b) { exit 0 } }
-        if (-not $wantShuffle -and ($n -imatch "^(Play|Play all|Riproduci|Riproduci tutto)$")) { if (Invoke-Elem $b) { exit 0 } }
+    } catch {}
+  }
+  return $fallback
+}
+
+function Is-ShuffleLabel([string]$lbl) {
+  if ([string]::IsNullOrWhiteSpace($lbl)) { return $false }
+  if ($lbl -imatch "next|previous|precedente|successiv|queue|coda|connect|radio|smart mix") { return $false }
+  return ($lbl -imatch "(^|\b)(shuffle|casuale|mescola|riproduzione casuale|ordine casuale|play shuffled|riproduci casualmente|riproduci in ordine casuale|random)(\b|$)")
+}
+
+function Is-PlayLabel([string]$lbl) {
+  if ([string]::IsNullOrWhiteSpace($lbl)) { return $false }
+  if ($lbl -imatch "shuffle|casuale|mescola|next|previous|precedente|successiv|queue|coda|connect|miniplayer|add to|aggiungi a|create playlist|crea playlist|after|dopo") { return $false }
+  return ($lbl -imatch "^(Play|Play all|Play now|Riproduci|Riproduci tutto|Riproduci ora)(\s|$)")
+}
+
+function Is-PauseLabel([string]$lbl) {
+  if ([string]::IsNullOrWhiteSpace($lbl)) { return $false }
+  if ($lbl -imatch "next|previous|precedente|successiv|queue|coda|connect") { return $false }
+  return ($lbl -imatch "^(Pause|Pausa|Metti in pausa)(\s|$)")
+}
+
+function Find-SpotifyActionBar($win, $actCond, [string]$hint) {
+  $wr = Get-ValidRect $win
+  $barTopY  = if ($null -ne $wr) { $wr.Bottom - 115 } else { 99999 }
+  $minMainY = if ($null -ne $wr) { $wr.Top + 72 } else { 0 }
+  $minMainX = if ($null -ne $wr) { $wr.Left + [Math]::Min(290.0, $wr.Width * 0.22) } else { 0 }
+
+  $playCands = @()
+  $shufCands = @()
+  $barShuffle = $null
+
+  $els = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $actCond)
+  foreach ($b in $els) {
+    try { if ($b.Current.IsOffscreen) { continue } } catch {}
+    $lbl = Get-ElLabel $b
+    if ([string]::IsNullOrWhiteSpace($lbl)) { continue }
+    $r = Get-ValidRect $b
+    if ($null -eq $r) { continue }
+    $cx = $r.Left + ($r.Width / 2.0)
+    $cy = $r.Top + ($r.Height / 2.0)
+
+    if ($cy -ge $barTopY) {
+      if ((Is-ShuffleLabel $lbl) -and $null -eq $barShuffle) { $barShuffle = $b }
+      continue
+    }
+    if ($cy -le $minMainY -or $cx -le $minMainX) { continue }
+
+    if (Is-PlayLabel $lbl) {
+      $score = ($r.Width * $r.Height)
+      if ($r.Width -ge 42 -and $r.Height -ge 42) { $score += 100000 }
+      if ($hint -ne "" -and $lbl.IndexOf($hint, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $score += 50000 }
+      if ($lbl -imatch "^(Play|Riproduci)$") { $score += 15000 }
+      $playCands += [pscustomobject]@{ El=$b; Rect=$r; Cy=$cy; Cx=$cx; Score=$score; IsPause=$false; Lbl=$lbl }
+    } elseif (Is-PauseLabel $lbl) {
+      if ($r.Width -ge 40 -and $r.Height -ge 40) {
+        $score = ($r.Width * $r.Height) + 90000
+        if ($hint -ne "" -and $lbl.IndexOf($hint, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $score += 50000 }
+        $playCands += [pscustomobject]@{ El=$b; Rect=$r; Cy=$cy; Cx=$cx; Score=$score; IsPause=$true; Lbl=$lbl }
       }
-    } elseif ($Platform -eq "YouTube") {
-      foreach ($b in $buttons) {
-        $n = [string]$b.Current.Name
-        if ($wantShuffle -and ($n -imatch "^(Shuffle|Casuale|Riproduzione casuale)")) { if (Invoke-Elem $b) { exit 0 } }
-        if (-not $wantShuffle -and ($n -imatch "^(Play all|Riproduci tutto|Play|Riproduci)$")) { if (Invoke-Elem $b) { exit 0 } }
+    } elseif (Is-ShuffleLabel $lbl) {
+      $shufCands += [pscustomobject]@{ El=$b; Rect=$r; Cy=$cy; Cx=$cx; Lbl=$lbl }
+    }
+  }
+
+  $bestPlay = $null
+  if ($playCands.Count -gt 0) {
+    $bestPlay = ($playCands | Sort-Object -Property Score -Descending | Select-Object -First 1)
+  }
+  $bestShuf = $null
+  if ($null -ne $bestPlay -and $shufCands.Count -gt 0) {
+    # Prefer the Shuffle button on the exact same action-bar row right next to the Big Green Play button!
+    $sameRow = @($shufCands | Where-Object { [Math]::Abs($_.Cy - $bestPlay.Cy) -le 55 })
+    if ($sameRow.Count -gt 0) {
+      $bestShuf = ($sameRow | Sort-Object -Property { [Math]::Abs($_.Cx - $bestPlay.Cx) } | Select-Object -First 1).El
+    } else {
+      $bestShuf = $shufCands[0].El
+    }
+  } elseif ($shufCands.Count -gt 0) {
+    $bestShuf = $shufCands[0].El
+  }
+  if ($null -eq $bestShuf) { $bestShuf = $barShuffle }
+
+  return @{ PlayObj=$bestPlay; ShuffleEl=$bestShuf }
+}
+
+function Find-ActionButtons($win, $actCond) {
+  $wr = Get-ValidRect $win
+  $headerMaxY = if ($null -ne $wr) { $wr.Bottom - 125 } else { 99999 }
+  $headerMinY = if ($null -ne $wr) { $wr.Top + 26 } else { -99999 }
+  $hdrPlay = $null; $hdrShuffle = $null; $barPlay = $null; $barShuffle = $null
+  $els = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $actCond)
+  foreach ($b in $els) {
+    $lbl = Get-ElLabel $b
+    if ([string]::IsNullOrWhiteSpace($lbl)) { continue }
+    $r = Get-ValidRect $b
+    $cy = if ($null -ne $r) { $r.Top + ($r.Height / 2.0) } else { 0 }
+    $inHeader = ($null -eq $r) -or ($cy -gt $headerMinY -and $cy -lt $headerMaxY)
+
+    if (Is-ShuffleLabel $lbl) {
+      if ($inHeader) {
+        if ($null -eq $hdrShuffle) { $hdrShuffle = $b }
+        elseif ($Hint -ne "" -and $lbl.IndexOf($Hint, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $hdrShuffle = $b }
+      } elseif ($null -eq $barShuffle) {
+        $barShuffle = $b
+      }
+    }
+    if (Is-PlayLabel $lbl) {
+      if ($inHeader) {
+        if ($null -eq $hdrPlay) { $hdrPlay = $b }
+        elseif ($Hint -ne "" -and $lbl.IndexOf($Hint, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $hdrPlay = $b }
+      } elseif ($null -eq $barPlay) {
+        $barPlay = $b
       }
     }
   }
-  Start-Sleep -Milliseconds 700
+  return @{ HeaderPlay=$hdrPlay; HeaderShuffle=$hdrShuffle; BarPlay=$barPlay; BarShuffle=$barShuffle }
+}
+
+function Find-PlaylistItemInWindow($win, [string]$targetName) {
+  if ([string]::IsNullOrWhiteSpace($targetName)) { return $null }
+  $wr = Get-ValidRect $win
+  $maxY = if ($null -ne $wr) { $wr.Bottom - 115 } else { 99999 }
+  $minY = if ($null -ne $wr) { $wr.Top + 30 } else { -99999 }
+  $tLow = $targetName.Trim().ToLowerInvariant()
+  $exact = $null; $starts = $null; $contains = $null
+  $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+  foreach ($el in $all) {
+    $en = ""
+    try { $en = ([string]$el.Current.Name).Trim() } catch {}
+    if ([string]::IsNullOrWhiteSpace($en)) { continue }
+    $r = Get-ValidRect $el
+    if ($null -eq $r) { continue }
+    $cy = $r.Top + ($r.Height / 2.0)
+    if ($cy -le $minY -or $cy -ge $maxY) { continue }
+    if ($r.Width -gt 650 -or $r.Height -gt 120) { continue }
+    $enLow = $en.ToLowerInvariant()
+    if ($enLow -eq $tLow) {
+      $exact = $el
+      if ($el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Hyperlink -or $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -or $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem) {
+        return $el
+      }
+    } elseif ($null -eq $starts -and $enLow.StartsWith($tLow)) {
+      $starts = $el
+    } elseif ($null -eq $contains -and $tLow.Length -ge 3 -and $enLow.Contains($tLow)) {
+      $contains = $el
+    }
+  }
+  if ($null -ne $exact) { return $exact }
+  if ($null -ne $starts) { return $starts }
+  return $contains
+}
+
+$wantShuffle = ($Action -eq "shuffle")
+$btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+$lnkCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Hyperlink)
+$actCond = New-Object System.Windows.Automation.OrCondition($btnCond, $lnkCond)
+
+$initWait = if ($NavState -eq "same") { 450 } elseif ($Platform.StartsWith("Desktop:")) { 950 } elseif ($Platform -imatch "^Spotify") { 1800 } else { 1900 }
+Start-Sleep -Milliseconds $initWait
+
+$navigatedToPlaylists = $false
+$openedPlaylist = $false
+
+for ($attempt = 0; $attempt -lt 14; $attempt++) {
+  $win = Find-TargetWindow $Platform $Hint
+  if ($null -ne $win) {
+    Focus-UiaWindow $win
+
+    if ($Platform -eq "SpotifyApp" -or $Platform -eq "SpotifyWeb" -or $Platform -eq "Spotify") {
+      $sp = Find-SpotifyActionBar $win $actCond $Hint
+      if ($null -ne $sp.PlayObj) {
+        # Step 1: Ensure Shuffle state matches user request (supports Spotify 3-state Off / Shuffle / Smart Shuffle!)
+        if ($null -ne $sp.ShuffleEl) {
+          $shState = Get-SpotifyShuffleState $sp.ShuffleEl
+          if ($wantShuffle) {
+            if ($shState -eq "off") {
+              Click-UiaElem $sp.ShuffleEl $win $true | Out-Null
+              Start-Sleep -Milliseconds 340
+            }
+          } else {
+            if ($shState -eq "smart") {
+              Click-UiaElem $sp.ShuffleEl $win $true | Out-Null
+              Start-Sleep -Milliseconds 300
+            } elseif ($shState -eq "on") {
+              Click-UiaElem $sp.ShuffleEl $win $true | Out-Null
+              Start-Sleep -Milliseconds 300
+              # If clicking once entered Smart Shuffle (3-state cycle), click once more to reach Off
+              $sp2 = Find-SpotifyActionBar $win $actCond $Hint
+              if ($null -ne $sp2.ShuffleEl -and (Get-SpotifyShuffleState $sp2.ShuffleEl) -eq "smart") {
+                Click-UiaElem $sp2.ShuffleEl $win $true | Out-Null
+                Start-Sleep -Milliseconds 260
+              }
+            }
+          }
+        }
+        # Step 2: Click the big green Play button to actually start playback!
+        if (-not $sp.PlayObj.IsPause) {
+          if (Click-UiaElem $sp.PlayObj.El $win $true) { exit 0 }
+        } else {
+          # Already playing this exact playlist!
+          exit 0
+        }
+      }
+    } elseif ($Platform.StartsWith("Desktop:")) {
+      if (-not $openedPlaylist -and $Hint -ne "") {
+        $plEl = Find-PlaylistItemInWindow $win $Hint
+        if ($null -ne $plEl) {
+          if (Click-UiaElem $plEl $win $true) {
+            $openedPlaylist = $true
+            if ($Action -eq "open") { exit 0 }
+            Start-Sleep -Milliseconds 850
+          }
+        } elseif (-not $navigatedToPlaylists) {
+          $navEl = Find-PlaylistItemInWindow $win "Playlists"
+          if ($null -eq $navEl) { $navEl = Find-PlaylistItemInWindow $win "Playlist" }
+          if ($null -ne $navEl) {
+            Click-UiaElem $navEl $win $true | Out-Null
+            $navigatedToPlaylists = $true
+            Start-Sleep -Milliseconds 750
+            continue
+          }
+        }
+      }
+      if ($openedPlaylist -or $Hint -eq "") {
+        $res = Find-ActionButtons $win $actCond
+        if ($wantShuffle) {
+          if ($null -ne $res.HeaderShuffle) {
+            if (Click-UiaElem $res.HeaderShuffle $win $true) { exit 0 }
+          } elseif ($null -ne $res.HeaderPlay -and $attempt -ge 4) {
+            if ($null -ne $res.BarShuffle -and -not (Get-ToggleIsOn $res.BarShuffle)) {
+              Click-UiaElem $res.BarShuffle $win $true | Out-Null
+              Start-Sleep -Milliseconds 240
+            }
+            if (Click-UiaElem $res.HeaderPlay $win $true) { exit 0 }
+          }
+        } else {
+          if ($null -ne $res.HeaderPlay) {
+            if (Click-UiaElem $res.HeaderPlay $win $true) { exit 0 }
+          }
+        }
+      }
+    } else {
+      # Jellyfin Web, YouTube, YouTube Music, Plex Web, Apple Music, SoundCloud, etc.
+      $res = Find-ActionButtons $win $actCond
+      if ($wantShuffle) {
+        if ($null -ne $res.HeaderShuffle) {
+          if (Click-UiaElem $res.HeaderShuffle $win $true) { exit 0 }
+        } elseif ($null -ne $res.HeaderPlay -and $null -ne $res.BarShuffle -and $attempt -ge 5) {
+          if (-not (Get-ToggleIsOn $res.BarShuffle)) {
+            Click-UiaElem $res.BarShuffle $win $true | Out-Null
+            Start-Sleep -Milliseconds 240
+          }
+          if (Click-UiaElem $res.HeaderPlay $win $true) { exit 0 }
+        }
+      } else {
+        if ($null -ne $res.HeaderPlay) {
+          if (Click-UiaElem $res.HeaderPlay $win $true) { exit 0 }
+        }
+      }
+    }
+  }
+  Start-Sleep -Milliseconds 650
 }
 exit 0`;
   fs.writeFileSync(PS_AUTO_PLAY, script, 'utf8');
   return PS_AUTO_PLAY;
 }
 
-function triggerAutoPlayBackground(platform, action, hint = '') {
-  if (action !== 'play' && action !== 'shuffle') return;
-  const c = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ensureAutoPlayScript(), '-Platform', platform, '-Action', action, '-Hint', hint.slice(0, 40)], { detached: true, stdio: 'ignore', windowsHide: true });
+function triggerAutoPlayBackground(platform, action, hint = '', navState = 'new') {
+  if (action !== 'play' && action !== 'shuffle' && !(action === 'open' && String(platform).startsWith('Desktop:'))) return;
+  const c = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ensureAutoPlayScript(), '-Platform', platform, '-Action', action, '-Hint', String(hint || '').slice(0, 60), '-NavState', navState], { detached: true, stdio: 'ignore', windowsHide: true });
   c.unref();
 }
 
@@ -1535,6 +2302,7 @@ const SERVICE_TEMPLATES = [
   { id: 'tpl_pihole',     name: 'Pi-hole',             port: 80,    path: '/admin', category: 'DNS',       icon: '🕳️', openMode: 'browser' },
   { id: 'tpl_hass',       name: 'Home Assistant',      port: 8123,  path: '',       category: 'SmartHome', icon: '🏠', openMode: 'app-window' },
   { id: 'tpl_portainer',  name: 'Portainer',           port: 9000,  path: '',       category: 'Docker',    icon: '🐳', openMode: 'browser' },
+  { id: 'tpl_filebrowser',name: 'FileBrowser',         port: 8080,  path: '',       category: 'Files',     icon: '📁', openMode: 'browser' },
   { id: 'tpl_nextcloud',  name: 'Nextcloud',           port: 8080,  path: '',       category: 'Cloud',     icon: '☁️', openMode: 'browser' },
   { id: 'tpl_vault',      name: 'Vaultwarden',         port: 80,    path: '',       category: 'Security',  icon: '🔐', openMode: 'browser' },
   { id: 'tpl_npm',        name: 'Nginx Proxy Manager', port: 81,    path: '',       category: 'Network',   icon: '🔀', openMode: 'browser' },
@@ -3919,40 +4687,51 @@ function oneGuiParseScriptFile(filePath, moduleName, folderLabel, statsMap) {
     const trimmed = line.trim();
     if (!trimmed) continue;
 
-    if (trimmed.startsWith(';')) {
-      const gm = trimmed.match(/^;\s*GROUP:\s*(.+)$/i);
-      if (gm) currentGroup = gm[1].trim();
-      continue;
+    const disMatch = line.match(/^(\s*);;;[ \t]*(.+)$/);
+    let isEnabled = true;
+    let parseLine = line;
+    if (disMatch) {
+      const cand = disMatch[2];
+      if (cand.includes('::') && !cand.includes(';;;')) {
+        isEnabled = false;
+        parseLine = disMatch[1] + cand;
+      } else {
+        continue;
+      }
+    } else {
+      if (trimmed.startsWith(';')) {
+        const gm = trimmed.match(/^;\s*GROUP:\s*(.+)$/i);
+        if (gm) currentGroup = gm[1].trim();
+        continue;
+      }
+      if (/^#HotIf\s*$/i.test(trimmed)) {
+        currentContext = 'Global';
+        continue;
+      }
+      const hotIfM = trimmed.match(/^#HotIf\s+(.+)$/i);
+      if (hotIfM) {
+        currentContext = oneGuiFormatContext(hotIfM[1].replace(/\s+;.*$/, '').trim());
+        continue;
+      }
+      if (line.includes(';;;')) continue;
     }
-
-    if (/^#HotIf\s*$/i.test(trimmed)) {
-      currentContext = 'Global';
-      continue;
-    }
-    const hotIfM = trimmed.match(/^#HotIf\s+(.+)$/i);
-    if (hotIfM) {
-      currentContext = oneGuiFormatContext(hotIfM[1].replace(/\s+;.*$/, '').trim());
-      continue;
-    }
-
-    if (line.includes(';;;')) continue;
 
     let hkRaw = '', hkTrigger = '', isHS = false, info = '', hsBody = '';
-    const hsm = line.match(/^\s*:([*?!0-9a-zA-Z]*):([^:]+)::/);
+    const hsm = parseLine.match(/^\s*:([*?!0-9a-zA-Z]*):([^:]+)::/);
     if (hsm) {
       isHS = true;
       hkTrigger = hsm[2];
       hkRaw = 'hs:' + hkTrigger;
       const afterIdx = hsm[0].length;
-      info = oneGuiExtractComment(line, afterIdx);
-      hsBody = oneGuiExtractHotstringBody(line, afterIdx);
+      info = oneGuiExtractComment(parseLine, afterIdx);
+      hsBody = oneGuiExtractHotstringBody(parseLine, afterIdx);
       if (!info) info = hsBody ? `Expands → ${hsBody}` : 'Auto hotstring';
     } else {
-      const hkm = line.match(/^\s*([^;\s"':()=\[\]{},.]+?(?:\s*&\s*[^;\s"':()=\[\]{},.]+)?)::/);
+      const hkm = parseLine.match(/^\s*([^;\s"':()=\[\]{},.]+?(?:\s*&\s*[^;\s"':()=\[\]{},.]+)?)::/);
       if (hkm) {
         hkRaw = hkm[1].trim();
         hkTrigger = hkRaw;
-        info = oneGuiExtractComment(line, hkm[0].length);
+        info = oneGuiExtractComment(parseLine, hkm[0].length);
       }
     }
 
@@ -3967,6 +4746,7 @@ function oneGuiParseScriptFile(filePath, moduleName, folderLabel, statsMap) {
         hk_display: oneGuiFormatDisplay(hkRaw),
         hs_body: hsBody,
         isHotstring: isHS,
+        enabled: isEnabled,
         dupStatus: '',
         info: info || '(No description)',
         rawInfo: info,
@@ -4059,10 +4839,12 @@ function getOneGuiSnapshot() {
     for (const e of parsed) entries.push(e);
   }
 
-  // Analisi conflitti (stesso canonical + stesso context) & condivise (stesso canonical + contesti diversi)
+  // Analisi conflitti solo tra comandi ATTIVI (quelli disabilitati non generano falsi conflitti)
   const byCanonCtx = new Map();
   const byCanon = new Map();
+  let disabledCount = 0;
   for (const e of entries) {
+    if (e.enabled === false) { disabledCount++; continue; }
     const ck = `${e.hk_canonical}|${e.context}`;
     if (!byCanonCtx.has(ck)) byCanonCtx.set(ck, []);
     byCanonCtx.get(ck).push(e);
@@ -4074,11 +4856,12 @@ function getOneGuiSnapshot() {
   let conflictsCount = 0;
   let overlapsCount = 0;
   for (const e of entries) {
+    if (e.enabled === false) { e.dupStatus = ''; continue; }
     const ck = `${e.hk_canonical}|${e.context}`;
-    if (byCanonCtx.get(ck).length > 1) {
+    if ((byCanonCtx.get(ck) || []).length > 1) {
       e.dupStatus = 'conflict';
       conflictsCount++;
-    } else if (byCanon.get(e.hk_canonical).length > 1) {
+    } else if ((byCanon.get(e.hk_canonical) || []).length > 1) {
       e.dupStatus = 'overlap';
       overlapsCount++;
     } else {
@@ -4092,6 +4875,7 @@ function getOneGuiSnapshot() {
     folders: Array.from(foldersMap.values()),
     conflictsCount,
     overlapsCount,
+    disabledCount,
     totalScripts,
     totalAllUses,
     prefs,
@@ -4164,18 +4948,31 @@ function oneGuiRebindLine(filePath, lineNum, newCombo, isHotstring) {
   return { ok: true, snapshot: getOneGuiSnapshot() };
 }
 
-function oneGuiDisableLine(filePath, lineNum) {
+function oneGuiToggleLine(filePath, lineNum, wantEnabled) {
   if (!isInsideSuiteDir(filePath) || !fs.existsSync(filePath)) return { ok: false, error: srvL('File .ahk non valido', 'Invalid .ahk file') };
   const { text: raw } = readTextAutoEncoding(filePath);
   const lines = raw.split(/\r?\n/);
   const idx = Number(lineNum) - 1;
   if (idx < 0 || idx >= lines.length) return { ok: false, error: srvL('Numero riga non valido', 'Invalid line number') };
-  if (!lines[idx].trimStart().startsWith(';;;')) {
-    lines[idx] = `;;; ${lines[idx]}`;
-    fs.writeFileSync(filePath, lines.join('\r\n'), 'utf8');
-    sendAhkBridgeCommand({ action: 'refresh_mtime', filePath });
+
+  const cur = lines[idx];
+  const disMatch = cur.match(/^(\s*);;;[ \t]*(.*)$/);
+  const rawBody = disMatch ? disMatch[2] : cur;
+  if (!rawBody.includes('::')) return { ok: false, error: srvL('Riga hotkey non valida', 'Invalid hotkey line') };
+
+  if (wantEnabled) {
+    lines[idx] = disMatch ? (disMatch[1] + disMatch[2]) : cur;
+  } else if (!disMatch) {
+    lines[idx] = `;;; ${cur}`;
   }
-  return { ok: true, snapshot: getOneGuiSnapshot() };
+
+  fs.writeFileSync(filePath, lines.join('\r\n'), 'utf8');
+  sendAhkBridgeCommand({ action: 'refresh_mtime', filePath });
+  return { ok: true, enabled: Boolean(wantEnabled), snapshot: getOneGuiSnapshot() };
+}
+
+function oneGuiDisableLine(filePath, lineNum) {
+  return oneGuiToggleLine(filePath, lineNum, false);
 }
 
 
@@ -4250,6 +5047,46 @@ const server = http.createServer(async (req, res) => {
       const b = await readJsonBody(req);
       playFallbackSystemBeep(String(b.kind || 'update'), Boolean(b.force), b.overrideCfg || null);
       return sendJson(res, 200, { ok: true });
+    }
+    if (method === 'GET' && pathname === '/api/hub/ahk-status') {
+      const running = ahkRuntimeState.running && (Date.now() - ahkRuntimeState.lastSeenAt) < 14000;
+      return sendJson(res, 200, { ok: true, running, suspended: running ? Boolean(ahkRuntimeState.suspended) : false });
+    }
+    if (method === 'POST' && pathname === '/api/hub/ahk-status') {
+      const b = await readJsonBody(req);
+      const prevRun = ahkRuntimeState.running;
+      const prevSusp = ahkRuntimeState.suspended;
+      ahkRuntimeState.running = b.running !== false;
+      ahkRuntimeState.suspended = Boolean(b.suspended);
+      ahkRuntimeState.lastSeenAt = ahkRuntimeState.running ? Date.now() : 0;
+      if (prevRun !== ahkRuntimeState.running || prevSusp !== ahkRuntimeState.suspended) {
+        broadcastAhkStatus();
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+    if (method === 'POST' && pathname === '/api/hub/suspend') {
+      const b = await readJsonBody(req);
+      const running = ahkRuntimeState.running && (Date.now() - ahkRuntimeState.lastSeenAt) < 14000;
+      if (!running) {
+        return sendJson(res, 200, { ok: false, offline: true, error: srvL('InfaHub-AHK non è in esecuzione.', 'InfaHub-AHK is not running.') });
+      }
+      const mode = String(b.mode || 'toggle');
+      const cmd = mode === 'toggle'
+        ? { action: 'toggle_suspend' }
+        : { action: 'set_suspend', suspended: mode === 'on' };
+      const r = sendAhkBridgeCommand(cmd);
+      return sendJson(res, 200, { ...r, pending: true });
+    }
+    if (method === 'POST' && pathname === '/api/hub/start-ahk') {
+      const mainAhk = path.join(SUITE_DIR, 'Main.ahk');
+      if (!fs.existsSync(mainAhk)) return sendJson(res, 404, { ok: false, error: 'Main.ahk not found' });
+      try {
+        const c = spawn('cmd.exe', ['/c', 'start', '', mainAhk], { cwd: SUITE_DIR, detached: true, stdio: 'ignore', windowsHide: true });
+        c.unref();
+        return sendJson(res, 200, { ok: true });
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: err.message });
+      }
     }
     if (method === 'POST' && pathname === '/api/hub/focus-window') {
       const b = await readJsonBody(req);
@@ -4564,30 +5401,48 @@ const server = http.createServer(async (req, res) => {
 
     if (method === 'GET' && pathname === '/api/media') {
       const data = loadMediaData(), jfStatus = await getJellyfinStatus(data.jellyfin);
-      return sendJson(res, 200, { jellyfin: { ...data.jellyfin, apiKey: data.jellyfin.apiKey ? '••••••••' : '' }, playlists: data.playlists, jellyfinStatus: jfStatus });
+      return sendJson(res, 200, { jellyfin: { ...data.jellyfin, apiKey: data.jellyfin.apiKey ? '••••••••' : '' }, streamingPlatforms: data.streamingPlatforms, playlists: data.playlists, jellyfinStatus: jfStatus });
+    }
+    if (method === 'GET' && pathname === '/api/media/detect-apps') {
+      return sendJson(res, 200, { ok: true, apps: detectInstalledMediaApps() });
+    }
+    if (method === 'POST' && pathname === '/api/media/browse-exe') {
+      return sendJson(res, 200, await browseWindowsExeDialog());
+    }
+    if (method === 'POST' && pathname === '/api/media/launch-app') {
+      const b = await readJsonBody(req);
+      return sendJson(res, 200, launchDesktopApp(b.desktopPath || b.path || '', b.fallbackUrl || '', b.name || ''));
     }
     if (method === 'GET' && pathname === '/api/jellyfin/status') return sendJson(res, 200, await getJellyfinStatus(loadMediaData().jellyfin));
     if (method === 'PUT' && pathname === '/api/jellyfin/config') {
       const b = await readJsonBody(req), data = loadMediaData();
+      if (b.serverName !== undefined) data.jellyfin.serverName = String(b.serverName).trim() || 'Jellyfin';
+      if (b.desktopAppName !== undefined) data.jellyfin.desktopAppName = String(b.desktopAppName).trim();
+      if (b.desktopAppPath !== undefined) data.jellyfin.desktopAppPath = String(b.desktopAppPath).trim().replace(/^"(.*)"$/, '$1');
       if (b.lanUrl !== undefined) data.jellyfin.lanUrl = String(b.lanUrl).trim().replace(/\/+$/, '');
       if (b.tailscaleUrl !== undefined) data.jellyfin.tailscaleUrl = String(b.tailscaleUrl).trim().replace(/\/+$/, '');
       if (b.apiKey !== undefined && b.apiKey !== '••••••••') data.jellyfin.apiKey = String(b.apiKey).trim();
       if (b.musicLibraryUrl !== undefined) data.jellyfin.musicLibraryUrl = normalizeJellyfinStoredUrl(b.musicLibraryUrl);
       if (b.playlistsLibraryUrl !== undefined) data.jellyfin.playlistsLibraryUrl = normalizeJellyfinStoredUrl(b.playlistsLibraryUrl);
       if (['auto', 'lan', 'tailscale'].includes(b.mode)) data.jellyfin.mode = b.mode;
-      if (['app-window', 'browser'].includes(b.openMode)) data.jellyfin.openMode = b.openMode;
+      if (['app-window', 'browser', 'desktop-app'].includes(b.openMode)) data.jellyfin.openMode = b.openMode;
       saveMediaData(data);
       const jfStatus = await getJellyfinStatus(data.jellyfin);
       return sendJson(res, 200, { ok: true, jellyfin: { ...data.jellyfin, apiKey: data.jellyfin.apiKey ? '••••••••' : '' }, jellyfinStatus: jfStatus });
     }
     if (method === 'POST' && pathname === '/api/jellyfin/open') {
       const b = await readJsonBody(req), data = loadMediaData(), jfStatus = await getJellyfinStatus(data.jellyfin);
+      const wantDesk = (b.openMode || data.jellyfin.openMode) === 'desktop-app' && !b.forceWeb;
+      if (wantDesk && (data.jellyfin.desktopAppPath || data.jellyfin.desktopAppName)) {
+        const dl = launchDesktopApp(data.jellyfin.desktopAppPath || '', jfStatus.activeUrl || '', data.jellyfin.desktopAppName || data.jellyfin.serverName || 'Feishin');
+        return sendJson(res, dl.ok ? 200 : 400, { ...dl, activeMode: 'desktop-app' });
+      }
       let relPath = b.path || '/web/index.html';
       if (b.target === 'music') relPath = data.jellyfin.musicLibraryUrl || '/web/index.html';
       else if (b.target === 'playlists') relPath = data.jellyfin.playlistsLibraryUrl || '/web/index.html';
       const finalUrl = rewriteJellyfinUrl(relPath, jfStatus.activeUrl);
       if (!finalUrl) return sendJson(res, 400, { ok: false, error: srvL('Configura prima un indirizzo Media Server', 'Configure a Media Server URL first') });
-      openExternalTarget(finalUrl, b.openMode || data.jellyfin.openMode || 'app-window', ['--force-renderer-accessibility']);
+      await openOrReuseMediaUrl(finalUrl, b.openMode || (data.jellyfin.openMode === 'desktop-app' ? 'app-window' : data.jellyfin.openMode) || 'app-window', 'Jellyfin', data.jellyfin.serverName || 'Jellyfin', ['--force-renderer-accessibility']);
       return sendJson(res, 200, { ok: true, url: finalUrl, activeMode: jfStatus.activeMode });
     }
     if (method === 'POST' && pathname === '/api/jellyfin/sync-playlists') { const out = await syncJellyfinPlaylists(); return sendJson(res, out.ok ? 200 : 400, out); }
@@ -4618,23 +5473,55 @@ const server = http.createServer(async (req, res) => {
       const b = await readJsonBody(req), action = ['open', 'play', 'shuffle'].includes(b.action) ? b.action : 'open', data = loadMediaData();
       const item = data.playlists.find(p => p.id === b.id); if (!item) return sendJson(res, 404, { ok: false });
       item.plays = (item.plays || 0) + 1; saveMediaData(data);
-      let target = item.url, launchMode = item.mode || 'browser', note = '';
+      let target = item.url, launchMode = item.mode || 'browser', note = '', autoPlat = item.platform;
       const extraFlags = (action !== 'open') ? ['--force-renderer-accessibility'] : [];
-      if (item.platform === 'Jellyfin') {
-        const jfStatus = await getJellyfinStatus(data.jellyfin);
+
+      if (item.platform === 'Jellyfin' || item.platform === 'Feishin') {
+        const jfCfg = data.jellyfin || {};
+        const useDesktopClient = !b.forceWeb && (item.platform === 'Feishin' || item.mode === 'desktop-app' || (jfCfg.openMode === 'desktop-app' && item.mode !== 'browser'));
+        if (useDesktopClient && (jfCfg.desktopAppPath || jfCfg.desktopAppName)) {
+          const jfStatus = await getJellyfinStatus(jfCfg);
+          const fallbackWeb = rewriteJellyfinUrl(item.url, jfStatus.activeUrl);
+          const appLabel = jfCfg.desktopAppName || (jfCfg.desktopAppPath ? path.basename(jfCfg.desktopAppPath, path.extname(jfCfg.desktopAppPath)) : (jfCfg.serverName || 'Feishin'));
+          const dl = launchDesktopApp(jfCfg.desktopAppPath || '', fallbackWeb, appLabel);
+          if (dl.ok && !dl.usedFallback) {
+            triggerAutoPlayBackground(`Desktop:${dl.procName || appLabel}`, action, item.name, 'new');
+            return sendJson(res, 200, { ok: true, launched: dl.launched, action, note: appLabel, desktopApp: appLabel, playlists: data.playlists });
+          }
+        }
+        const jfStatus = await getJellyfinStatus(jfCfg);
         target = rewriteJellyfinUrl(item.url, jfStatus.activeUrl);
-        launchMode = item.mode === 'browser' ? 'browser' : (data.jellyfin.openMode || 'app-window');
+        launchMode = item.mode === 'browser' ? 'browser' : (jfCfg.openMode === 'browser' ? 'browser' : 'app-window');
         note = jfStatus.activeMode.includes('lan') ? 'LAN' : (jfStatus.activeMode.includes('tailscale') ? 'Tailscale' : 'Default');
-      } else if (item.platform === 'Spotify' && item.mode === 'app') {
+        autoPlat = 'Jellyfin';
+      } else if (item.platform === 'Spotify') {
+        const hasSpotifyExe = Boolean(findKnownDesktopAppExe('spotify'));
         const uri = spotifyUrlToUri(item.url);
-        if (uri) { target = uri; launchMode = 'browser'; note = 'Spotify App'; }
+        if (item.mode === 'app' && hasSpotifyExe) {
+          target = uri || 'spotify:';
+          launchMode = 'uri';
+          note = 'Spotify App';
+          autoPlat = 'SpotifyApp';
+        } else {
+          // Spotify Web (browser tab or app-window): reuse existing tab/window cleanly!
+          launchMode = item.mode === 'app-window' ? 'app-window' : 'browser';
+          note = 'Spotify Web';
+          autoPlat = 'SpotifyWeb';
+        }
       }
-      openExternalTarget(target, launchMode, extraFlags);
-      if (action === 'play' || action === 'shuffle') triggerAutoPlayBackground(item.platform, action, item.name);
+
+      let navState = 'new';
+      if (launchMode === 'uri') {
+        openExternalTarget(target, 'browser', extraFlags);
+      } else {
+        const openRes = await openOrReuseMediaUrl(target, launchMode, item.platform, item.name, extraFlags);
+        if (openRes && openRes.status === 'REUSED_SAME') navState = 'same';
+      }
+      if (action === 'play' || action === 'shuffle') triggerAutoPlayBackground(autoPlat, action, item.name, navState);
       return sendJson(res, 200, { ok: true, launched: target, action, note, playlists: data.playlists });
     }
 
-    if (method === 'POST' && pathname === '/api/open') { const b = await readJsonBody(req); if (!b.url) return sendJson(res, 400, { ok: false }); openExternalTarget(String(b.url), b.mode || 'browser'); return sendJson(res, 200, { ok: true }); }
+    if (method === 'POST' && pathname === '/api/open') { const b = await readJsonBody(req); if (!b.url) return sendJson(res, 400, { ok: false }); if (b.reusePlatform) { await openOrReuseMediaUrl(String(b.url), b.mode || 'browser', String(b.reusePlatform), String(b.hint || '')); } else { openExternalTarget(String(b.url), b.mode || 'browser'); } return sendJson(res, 200, { ok: true }); }
     if (method === 'GET' && pathname === '/api/media/state') return sendJson(res, 200, await runMediaBridge('state', 0));
     if (method === 'POST' && pathname === '/api/media/action') { const b = await readJsonBody(req); return sendJson(res, 200, await runMediaBridge(b.action || 'state', Number(b.value || 0))); }
 
@@ -4725,8 +5612,9 @@ const server = http.createServer(async (req, res) => {
         name: String(b.name || 'Platform').trim(),
         kind: b.kind === 'video' ? 'video' : 'audio',
         url: String(b.url || '').trim(),
+        desktopPath: String(b.desktopPath || '').trim().replace(/^"(.*)"$/, '$1'),
         icon: String(b.icon || '🎵').trim() || '🎵',
-        mode: ['app', 'app-window', 'browser'].includes(b.mode) ? b.mode : 'browser',
+        mode: ['app', 'desktop-app', 'app-window', 'browser'].includes(b.mode) ? b.mode : 'browser',
         enabled: b.enabled !== false,
         builtin: false
       });
@@ -4742,8 +5630,9 @@ const server = http.createServer(async (req, res) => {
       if (b.name !== undefined) item.name = String(b.name).trim() || item.name;
       if (b.kind !== undefined) item.kind = b.kind === 'video' ? 'video' : 'audio';
       if (b.url !== undefined) item.url = String(b.url).trim();
+      if (b.desktopPath !== undefined) item.desktopPath = String(b.desktopPath).trim().replace(/^"(.*)"$/, '$1');
       if (b.icon !== undefined) item.icon = String(b.icon).trim() || item.icon;
-      if (b.mode !== undefined) item.mode = b.mode;
+      if (b.mode !== undefined && ['app', 'desktop-app', 'app-window', 'browser'].includes(b.mode)) item.mode = b.mode;
       if (b.enabled !== undefined) item.enabled = Boolean(b.enabled);
       saveMediaData(d);
       return sendJson(res, 200, { ok: true, streamingPlatforms: d.streamingPlatforms });
@@ -5390,6 +6279,12 @@ const server = http.createServer(async (req, res) => {
     if (method === 'PUT' && pathname === '/api/onegui/rebind') {
       const b = await readJsonBody(req);
       return sendJson(res, 200, oneGuiRebindLine(b.filePath, b.lineNum, b.newCombo, Boolean(b.isHotstring)));
+    }
+    if (method === 'POST' && pathname === '/api/onegui/toggle') {
+      const b = await readJsonBody(req);
+      const r = oneGuiToggleLine(b.filePath, b.lineNum, Boolean(b.enabled));
+      if (r.ok && b.reloadAfter) sendAhkBridgeCommand({ action: 'reload' });
+      return sendJson(res, 200, r);
     }
     if (method === 'POST' && pathname === '/api/onegui/disable') {
       const b = await readJsonBody(req);

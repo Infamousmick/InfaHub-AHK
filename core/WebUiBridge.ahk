@@ -1,10 +1,10 @@
 ; ==============================================================================
-; WEBUI BRIDGE v4.1.0 - Server Node locale (127.0.0.1:47891) + Finestra Unificata
+; WEBUI BRIDGE v4.2.0 - Server Node locale (127.0.0.1:47891) + Finestra Unificata
 ; ==============================================================================
 
 global g_WebUiPort    := 47891
 global g_WebUiBaseUrl := "http://127.0.0.1:47891"
-global g_WebUiVersion := "4.1.0"
+global g_WebUiVersion := "4.2.0"
 
 WebUi_JsonEscape(str) {
     s := String(str)
@@ -211,10 +211,23 @@ WebUi_CaptureBrowserTab(&outTitle, &outUrl) {
 ; ==============================================================================
 global g_AhkBridgeBusy := false
 
+WebUi_PushAhkStatus(isRunning := true) {
+    try {
+        payload := '{"running":' (isRunning ? "true" : "false") ',"suspended":' (A_IsSuspended ? "true" : "false") '}'
+        WebUi_Http("POST", "/api/hub/ahk-status", payload, 350)
+    }
+}
+
+WebUi_HeartbeatTimer() {
+    WebUi_PushAhkStatus(true)
+}
+
 WebUi_StartAhkBridge() {
     global g_AhkBridgeBusy
     g_AhkBridgeBusy := false
     SetTimer(WebUi_PollAhkBridge, 120)
+    SetTimer(WebUi_HeartbeatTimer, 4000)
+    SetTimer(() => WebUi_PushAhkStatus(true), -900)
 }
 
 WebUi_JsonGetStr(jsonTxt, key) {
@@ -276,10 +289,17 @@ WebUi_PollAhkBridge() {
                 if (fp != "")
                     RefreshWatchedFileTime(fp)
 
-            Case "reload":
+            Case "reload", "reload_suite":
                 Toast(L("🔄 Ricarico InfaHub-AHK...", "🔄 Reloading InfaHub-AHK..."), 1000)
                 Sleep(180)
                 Reload()
+
+            Case "toggle_suspend":
+                SetTimer(() => Suite_SetSuspend(-1, true), -20)
+
+            Case "set_suspend":
+                wantSusp := InStr(raw, '"suspended":true') > 0
+                SetTimer(() => Suite_SetSuspend(wantSusp, true), -20)
 
             Case "import_ahk":
                 SetTimer(() => InfaHub_ImportAhkScript(), -40)

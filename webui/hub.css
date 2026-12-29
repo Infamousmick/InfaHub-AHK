@@ -2311,3 +2311,157 @@
   gap: 10px;
 }
 @media (max-width: 560px) { .ns-dur-grid { grid-template-columns: 1fr; } }
+
+/* ============================================================================
+   ELEGANT COMMAND ENABLE/DISABLE TOGGLE SWITCH (OneGUI)
+   ============================================================================ */
+.og-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+  cursor: pointer;
+  margin-left: 4px;
+}
+.og-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.og-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.og-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+}
+.og-switch input:checked + .og-switch-track {
+  background: rgba(52, 211, 153, 0.26);
+  border-color: rgba(52, 211, 153, 0.65);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.22);
+}
+.og-switch input:checked + .og-switch-track::after {
+  transform: translateX(16px);
+  background: var(--green);
+}
+.og-switch input:focus-visible + .og-switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:root[data-theme="light"] .og-switch-track { background: #e2e8f0; border-color: #cbd5e1; }
+:root[data-theme="light"] .og-switch-track::after { background: #ffffff; }
+:root[data-theme="light"] .og-switch input:checked + .og-switch-track {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #10b981;
+}
+
+.og-cmd-row.is-disabled {
+  opacity: 0.56;
+  border-style: dashed;
+}
+.og-cmd-row.is-disabled .og-desc-title {
+  text-decoration: line-through;
+  text-decoration-color: rgba(148, 163, 184, 0.55);
+}
+.og-cmd-row.is-disabled .og-kbd,
+.og-cmd-row.is-disabled .og-hs-pill {
+  filter: grayscale(0.85);
+  opacity: 0.7;
+}
+.og-cmd-row.is-disabled .og-actions-cell {
+  opacity: 0.95;
+}
+.btn-reload-pending {
+  background: rgba(251, 191, 36, 0.18) !important;
+  border-color: rgba(251, 191, 36, 0.65) !important;
+  color: var(--amber) !important;
+  font-weight: 700;
+}
+
+/* ============================================================================
+   NAVBAR AHK & HOTKEYS LIVE STATUS PILL
+   ============================================================================ */
+.ahk-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  background: rgba(52, 211, 153, 0.10);
+  color: var(--green);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+.ahk-status-pill:hover {
+  background: rgba(52, 211, 153, 0.20);
+  border-color: rgba(52, 211, 153, 0.6);
+}
+.ahk-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 7px rgba(52, 211, 153, 0.7);
+  flex-shrink: 0;
+}
+.ahk-status-pill.is-suspended {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.15);
+  color: var(--amber);
+}
+.ahk-status-pill.is-suspended:hover {
+  background: rgba(251, 191, 36, 0.25);
+}
+.ahk-status-pill.is-suspended .ahk-status-dot {
+  background: var(--amber);
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
+  animation: pulseDot 1.4s infinite;
+}
+.ahk-status-pill.is-offline {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.12);
+  color: var(--red);
+}
+.ahk-status-pill.is-offline:hover {
+  background: rgba(248, 113, 113, 0.22);
+}
+.ahk-status-pill.is-offline .ahk-status-dot {
+  background: var(--red);
+  box-shadow: none;
+}
+:root[data-theme="light"] .ahk-status-pill {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+:root[data-theme="light"] .ahk-status-pill.is-suspended {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+:root[data-theme="light"] .ahk-status-pill.is-offline {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.4);
+}

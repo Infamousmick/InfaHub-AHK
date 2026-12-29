@@ -38,6 +38,10 @@
           <span class="live-dot"></span>
           <span id="liveTimerText">25:00</span>
         </button>
+        <button class="ahk-status-pill is-active" id="ahkStatusPill" title="InfaHub-AHK & Hotkeys Active — Click to suspend">
+          <span class="ahk-status-dot"></span>
+          <span id="ahkStatusText">AHK</span>
+        </button>
         <button class="lang-pill-btn" id="btnQuickTheme" data-i18n-title="nav.themeTitle" title="Toggle Dark / Light Theme">🌙</button>
         <button class="lang-pill-btn" id="btnQuickLang" data-i18n-title="nav.langTitle" title="Switch Language (IT / EN)">🇮🇹 IT</button>
       </div>
@@ -60,7 +64,7 @@
       <!-- ===================================================================
            VIEW 0: INFAHUB-AHK COMMAND PALETTE (Ctrl+Win+Alt+A)
            =================================================================== -->
-      <section class="hub-view" id="viewOneGui">
+      <section class="hub-view active" id="viewOneGui">
         <div class="og-shell">
           <!-- Left Sidebar: Smart Views + Folder/File Tree -->
           <aside class="og-sidebar">
@@ -118,6 +122,11 @@
                 <button class="btn btn-sm" id="btnOgRebindSel" data-i18n-title="og.rebindTip" title="Rebind shortcut directly in the .ahk file" data-i18n="og.rebind">⌨️ Cambia Tasti</button>
               </div>
               <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                <div class="segmented" id="ogStatusFilter">
+                  <button type="button" data-ogstat="all" class="active" data-i18n="og.statAll">Tutti</button>
+                  <button type="button" data-ogstat="on" data-i18n="og.statOn">Attivi</button>
+                  <button type="button" data-ogstat="off" data-i18n="og.statOff">Off</button>
+                </div>
                 <select class="select" id="ogCmdSort" style="padding:4px 8px; font-size:12px; width:152px;">
                   <option value="1">Ordina: Descrizione</option>
                   <option value="2">Ordina: Hotkey / Tasti</option>
@@ -148,7 +157,7 @@
       <!-- ===================================================================
            VIEW 1: TASKS & WATCHLIST (Productivity)
            =================================================================== -->
-      <section class="hub-view active" id="viewProd">
+      <section class="hub-view" id="viewProd">
         <div class="prod-shell">
           <aside class="sidebar">
             <div>
@@ -550,6 +559,7 @@
               <div style="font-size:12px; color:var(--text-2);" id="jfActiveRouteText">Configura LAN / VPN in ⚙️ Config</div>
 
               <div class="jf-actions">
+                <button class="btn btn-primary btn-sm" id="btnOpenJfDesktopApp" style="display:none;">🖥️ Feishin</button>
                 <button class="btn btn-primary btn-sm" id="btnOpenJfMusic" data-i18n="media.openMusic">🎵 Musica</button>
                 <button class="btn btn-sm" id="btnOpenJfPlaylists" data-i18n="media.openPlaylists">📂 Playlists</button>
                 <button class="btn btn-sm" id="btnOpenJellyfin" data-i18n="media.openHome">🎬 Home</button>
@@ -1137,7 +1147,7 @@
                     <img src="/icon-hub.png" alt="Hub" style="width:38px; height:38px; border-radius:10px;" />
                     <div>
                       <div style="font-size:16px; font-weight:700;" data-i18n="set.aboutTitle">⚡ Informazioni sul Progetto & Crediti</div>
-                      <div style="font-size:12px; color:var(--text-2);">InfaHub-AHK <span class="pill pill-accent" id="lblHubVersion">v4.1.0</span></div>
+                      <div style="font-size:12px; color:var(--text-2);">InfaHub-AHK <span class="pill pill-accent" id="lblHubVersion">v4.2.0</span></div>
                     </div>
                   </div>
                   <span class="pill pill-low">MIT Open Source</span>
@@ -1426,7 +1436,7 @@
                   </div>
                 </div>
                 <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                  <div style="font-size:11.5px; color:var(--muted);">📦 <span data-i18n="dev.filePreview">Anteprima file:</span> <code id="lblBackupPreview">InfaHub-AHK_backup_v4.1.0_2026-12-11_10-00-00.zip</code></div>
+                  <div style="font-size:11.5px; color:var(--muted);">📦 <span data-i18n="dev.filePreview">Anteprima file:</span> <code id="lblBackupPreview">InfaHub-AHK_backup_v4.2.0_2026-12-11_10-00-00.zip</code></div>
                   <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer; color:var(--text-2);">
                     <input type="checkbox" id="chkBackupVersion" checked /> <span data-i18n="dev.includeVersion">Includi versione Hub nel nome</span>
                   </label>
@@ -1670,6 +1680,7 @@
             <option value="Apple Music">🍎 Apple Music</option>
             <option value="SoundCloud">☁️ SoundCloud</option>
             <option value="Deezer">🎶 Deezer</option>
+            <option value="Feishin">🎧 Feishin (Desktop App)</option>
             <option value="Jellyfin">🟣 Jellyfin (Auto LAN/VPN)</option>
             <option value="Plex">🟧 Plex</option>
             <option value="YouTube">▶️ YouTube</option>
@@ -1730,9 +1741,20 @@
         <div class="field">
           <label data-i18n="jf.winLbl">Finestra Media Server</label>
           <select class="select" id="jfOpenModeIn">
+            <option value="desktop-app" data-i18n="jf.modeDesktop">🖥️ App Desktop (es. Feishin — apre anche le playlist)</option>
             <option value="app-window" data-i18n="pl.modeAppWin">Finestra App pulita (--app)</option>
             <option value="browser" data-i18n="pl.modeBrowser">Scheda Browser normale</option>
           </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label data-i18n="jf.deskAppNameLbl">🖥️ App Desktop Player (es. Feishin, Plexamp)</label><input type="text" class="input" id="jfDeskAppNameIn" autocomplete="off" placeholder="Feishin" /></div>
+        <div class="field">
+          <label data-i18n="jf.deskAppPathLbl">📂 Percorso .exe / URI (opzionale)</label>
+          <div style="display:flex; gap:5px;">
+            <input type="text" class="input" id="jfDeskAppPathIn" style="flex:1;" autocomplete="off" placeholder="C:\Users\...\Feishin.exe" />
+            <button class="btn btn-sm" type="button" id="btnBrowseJfApp" title="Browse .exe">📁</button>
+          </div>
         </div>
       </div>
       <div class="field"><label data-i18n="jf.musicLibLbl">🎵 URL Libreria Musica (opzionale)</label><input type="text" class="input" id="jfMusicLibIn" autocomplete="off" /></div>
@@ -1907,7 +1929,7 @@
           </div>
         </div>
         <div class="field-row">
-          <div class="field"><label>URL</label><input type="text" class="input" id="newPlatUrl" autocomplete="off" placeholder="https://..." /></div>
+          <div class="field"><label data-i18n="plat.urlLbl">URL Web (opzionale se usi App Desktop)</label><input type="text" class="input" id="newPlatUrl" autocomplete="off" placeholder="https://..." /></div>
           <div class="field">
             <label data-i18n="plat.iconOpen">Icona & Apertura</label>
             <div style="display:flex; gap:6px;">
@@ -1915,13 +1937,23 @@
               <select class="select" id="newPlatMode" style="flex:1;">
                 <option value="browser">Browser</option>
                 <option value="app-window">App Window</option>
-                <option value="app">Desktop App</option>
+                <option value="desktop-app" data-i18n="plat.modeDesktop">Desktop App (.exe / URI)</option>
               </select>
             </div>
           </div>
         </div>
-        <div style="display:flex; justify-content:flex-end;">
-          <button class="btn btn-primary btn-sm" id="btnAddCustomPlatform">＋ Aggiungi Piattaforma</button>
+        <div class="field">
+          <label data-i18n="plat.exeLbl">🖥️ Percorso App Windows (.exe / .lnk / URI — opzionale)</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" class="input" id="newPlatExe" style="flex:1;" autocomplete="off" placeholder="C:\Users\...\Feishin.exe" />
+            <button type="button" class="btn btn-sm" id="btnBrowsePlatExe" data-i18n="plat.browse">📁 Sfoglia</button>
+            <button type="button" class="btn btn-sm" id="btnDetectMediaApps" data-i18n="plat.detect">🔍 Rileva App</button>
+          </div>
+        </div>
+        <div id="detectedMediaAppsBar" style="display:none; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
+        <div style="display:flex; justify-content:flex-end; gap:6px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCancelEditPlat" style="display:none;" data-i18n="common.cancel">Annulla</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnAddCustomPlatform">＋ Aggiungi Piattaforma</button>
         </div>
       </div>
       <div class="modal-footer">

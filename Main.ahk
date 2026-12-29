@@ -43,6 +43,7 @@ global g_NotifyMarginX       := 24
 global g_NotifyMarginY       := 24
 global g_ToastDurationMs     := 3000
 global g_NotifyDurationMs    := 8000
+global g_ExitAhkOnly         := false
 
 Suite_LoadUserSettings() {
     global g_SettingsFile, g_ConfigFile, g_ObsidianVault, g_ObsidianRoot, g_ObsidianInbox, g_ObsidianJournal, g_ObsidianStudy, g_ObsidianSnips, g_Lang, g_Theme
@@ -94,39 +95,73 @@ if !DirExist(g_ConfigDir)
     DirCreate(g_ConfigDir)
 
 ; --- Icona nella System Tray ---
-for iconCandidate in [
-    A_ScriptDir "\InfaHub-AHK.ico",
-    A_ScriptDir "\webui\favicon.ico"
-] {
-    if FileExist(iconCandidate) {
-        TraySetIcon(iconCandidate)
-        break
+Suite_ApplyTrayIcon() {
+    for iconCandidate in [
+        A_ScriptDir "\InfaHub-AHK.ico",
+        A_ScriptDir "\webui\favicon.ico"
+    ] {
+        if FileExist(iconCandidate) {
+            ; Freeze=1 keeps our custom icon even when hotkeys are suspended (never reverts to green AHK 'H'!)
+            TraySetIcon(iconCandidate, , 1)
+            break
+        }
+    }
+    A_IconTip := A_IsSuspended
+        ? L("InfaHub-AHK — ⏸️ Hotkeys Sospese", "InfaHub-AHK — ⏸️ Hotkeys Suspended")
+        : "InfaHub-AHK (Ctrl+Win+Alt+A)"
+}
+Suite_ApplyTrayIcon()
+
+Suite_SetSuspend(state := -1, showToast := false) {
+    if (state = -1)
+        Suspend(-1)
+    else
+        Suspend(state ? 1 : 0)
+    Suite_ApplyTrayIcon()
+    Suite_RebuildTrayMenu()
+    try WebUi_PushAhkStatus(true)
+    if showToast {
+        Toast(A_IsSuspended
+            ? L("⏸️ Hotkeys sospese (riattivabili da Tray o WebUI)", "⏸️ Hotkeys suspended (resume from Tray or WebUI)")
+            : L("▶️ Hotkeys riattivate!", "▶️ Hotkeys resumed!"), 0, true)
     }
 }
 
+Suite_ExitAhkOnly() {
+    global g_ExitAhkOnly
+    g_ExitAhkOnly := true
+    try WebUi_PushAhkStatus(false)
+    ExitApp()
+}
+
 ; --- Menu Personalizzato System Tray ---
-A_IconTip := "InfaHub-AHK (Ctrl+Win+Alt+A)"
 Suite_RebuildTrayMenu() {
     A_TrayMenu.Delete()
-    A_TrayMenu.Add("InfaHub-AHK — " L("Comandi", "Commands") " (Ctrl+Win+Alt+A)", (*) => OneGui_Show())
+    defItem := "InfaHub-AHK — " L("Comandi", "Commands") " (Ctrl+Win+Alt+A)"
+    A_TrayMenu.Add(defItem, (*) => OneGui_ShowWeb())
     A_TrayMenu.Add("InfaHub-AHK " L("Classica (Nativa AHK)", "Classic (Native AHK)"), (*) => OneGui_ShowClassic())
     A_TrayMenu.Add()
     A_TrayMenu.Add("Workspace Manager (Ctrl+Win+W)", (*) => WorkspaceManager_Show())
-    A_TrayMenu.Add("Media & Streaming Hub (Alt+Shift+M)", (*) => Media_ShowHub())
-    A_TrayMenu.Add(L("Tasks & Produttività (Alt+Shift+P)", "Tasks & Productivity (Alt+Shift+P)"), (*) => Prod_ShowHub("tasks"))
+    A_TrayMenu.Add("Media && Streaming Hub (Alt+Shift+M)", (*) => Media_ShowHub())
+    A_TrayMenu.Add(L("Tasks && Produttività (Alt+Shift+P)", "Tasks && Productivity (Alt+Shift+P)"), (*) => Prod_ShowHub("tasks"))
     A_TrayMenu.Add("Watchlist (Win+Alt+Y)", (*) => Prod_ShowHub("watchlist"))
-    A_TrayMenu.Add("Focus Timer & Tracker (Ctrl+Shift+T)", (*) => Focus_ShowHub())
-    A_TrayMenu.Add(L("Dispositivi & Servizi (Alt+Shift+D)", "Devices & Services (Alt+Shift+D)"), (*) => Dev_ShowMonitorHub())
-    A_TrayMenu.Add("Shell $PROFILE & SSH (Alt+Shift+S)", (*) => Dev_ShowShellHub())
-    A_TrayMenu.Add(L("PC, Processi & Batteria (Alt+Shift+H)", "PC, Processes & Battery (Alt+Shift+H)"), (*) => System_ShowPcHub())
+    A_TrayMenu.Add("Focus Timer && Tracker (Ctrl+Shift+T)", (*) => Focus_ShowHub())
+    A_TrayMenu.Add(L("Dispositivi && Servizi (Alt+Shift+D)", "Devices && Services (Alt+Shift+D)"), (*) => Dev_ShowMonitorHub())
+    A_TrayMenu.Add("Shell $PROFILE && SSH (Alt+Shift+S)", (*) => Dev_ShowShellHub())
+    A_TrayMenu.Add(L("PC, Processi && Batteria (Alt+Shift+H)", "PC, Processes && Battery (Alt+Shift+H)"), (*) => System_ShowPcHub())
     A_TrayMenu.Add(L("Menu Manutenzione PC (Ctrl+Win+M)", "PC Maintenance Menu (Ctrl+Win+M)"), (*) => System_ShowMaintenanceMenu())
-    A_TrayMenu.Add(L("Impostazioni, Config & Backup (Alt+Shift+C)", "Settings, Config & Backup (Alt+Shift+C)"), (*) => WebUi_OpenHub("settings", "", '{"app":"settings"}'))
+    A_TrayMenu.Add(L("Impostazioni, Config && Backup (Alt+Shift+C)", "Settings, Config && Backup (Alt+Shift+C)"), (*) => WebUi_OpenHub("settings", "", '{"app":"settings"}'))
     A_TrayMenu.Add()
     A_TrayMenu.Add(L("Ricarica InfaHub-AHK (Ctrl+Alt+R)", "Reload InfaHub-AHK (Ctrl+Alt+R)"), (*) => Reload())
-    A_TrayMenu.Add(L("Sospendi Hotkeys", "Suspend Hotkeys"), (*) => Suspend())
+    suspLbl := A_IsSuspended
+        ? L("Riprendi Hotkeys (Sospese)", "Resume Hotkeys (Suspended)")
+        : L("Sospendi Hotkeys", "Suspend Hotkeys")
+    A_TrayMenu.Add(suspLbl, (*) => Suite_SetSuspend(-1, true))
+    if A_IsSuspended
+        A_TrayMenu.Check(suspLbl)
     A_TrayMenu.Add(L("Chiudi Tutto (Ctrl+Win+Alt+Q)", "Shutdown All (Ctrl+Win+Alt+Q)"), (*) => InfaHub_ShutdownAll())
-    A_TrayMenu.Add(L("Esci (solo AHK)", "Exit (AHK only)"), (*) => ExitApp())
-    A_TrayMenu.Default := "InfaHub-AHK — " L("Comandi", "Commands") " (Ctrl+Win+Alt+A)"
+    A_TrayMenu.Add(L("Esci (solo AHK)", "Exit (AHK only)"), (*) => Suite_ExitAhkOnly())
+    A_TrayMenu.Default := defItem
 }
 
 ; --- Auto-Reload automatico al salvataggio dei file .ahk ---
@@ -155,9 +190,12 @@ TrackLastExternalWindow() {
 
 ; --- Chiusura pulita OnExit (spegne server WebUI Node e ripristina risparmio energetico) ---
 Suite_OnExit(ExitReason, ExitCode) {
-    ; Su Reload lasciamo il server vivo (WebUi_EnsureServer lo riavvia solo se cambia versione)
-    if (ExitReason != "Reload") {
+    global g_ExitAhkOnly
+    ; Su Reload o Exit (AHK only) lasciamo il server WebUI vivo così puoi riavviare AHK dalla navbar!
+    if (ExitReason != "Reload" && !g_ExitAhkOnly) {
         try WebUi_Http("POST", "/api/shutdown", "", 400)
+    } else if (g_ExitAhkOnly) {
+        try WebUi_PushAhkStatus(false)
     }
     try DllCall("kernel32\SetThreadExecutionState", "UInt", 0x80000000)
 }

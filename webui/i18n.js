@@ -1,5 +1,5 @@
 /* ============================================================================
-   InfaHub-AHK v4.1.0 — Complete Bilingual i18n Engine (Italiano / English)
+   InfaHub-AHK v4.2.0 — Complete Bilingual i18n Engine (Italiano / English)
    Translates both data-i18n attributes AND static/dynamic UI phrases seamlessly!
    ============================================================================ */
 (() => {
@@ -482,6 +482,17 @@
       'ns.durHead': '⏱️ Durata Visualizzazione (Secondi)',
       'ns.durToast': '⚡ Toast (AHK & Hub)',
       'ns.durNotify': '🔔 Notifiche Desktop',
+      'og.statAll': 'Tutti',
+      'og.statOn': 'Attivi',
+      'og.statOff': 'Off',
+      'jf.deskAppNameLbl': '🖥️ App Desktop Player (es. Feishin, Plexamp)',
+      'jf.deskAppPathLbl': '📂 Percorso .exe / URI (opzionale)',
+      'jf.modeDesktop': '🖥️ App Desktop (es. Feishin — apre anche le playlist)',
+      'plat.urlLbl': 'URL Web (opzionale se usi App Desktop)',
+      'plat.modeDesktop': 'Desktop App (.exe / URI)',
+      'plat.exeLbl': '🖥️ Percorso App Windows (.exe / .lnk / URI — opzionale)',
+      'plat.browse': '📁 Sfoglia',
+      'plat.detect': '🔍 Rileva App',
     },
     en: {
       'brand.sub': 'Modular AHK v2 Suite',
@@ -959,6 +970,17 @@
       'ns.durHead': '⏱️ Display Duration (Seconds)',
       'ns.durToast': '⚡ Toasts (AHK & Hub)',
       'ns.durNotify': '🔔 Desktop Notifications',
+      'og.statAll': 'All',
+      'og.statOn': 'Active',
+      'og.statOff': 'Off',
+      'jf.deskAppNameLbl': '🖥️ Desktop Player App (e.g. Feishin, Plexamp)',
+      'jf.deskAppPathLbl': '📂 .exe / URI Path (optional)',
+      'jf.modeDesktop': '🖥️ Desktop App (e.g. Feishin — also opens playlists)',
+      'plat.urlLbl': 'Web URL (optional if using Desktop App)',
+      'plat.modeDesktop': 'Desktop App (.exe / URI)',
+      'plat.exeLbl': '🖥️ Windows App Path (.exe / .lnk / URI — optional)',
+      'plat.browse': '📁 Browse',
+      'plat.detect': '🔍 Detect Apps',
     }
   };
 

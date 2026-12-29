@@ -144,8 +144,9 @@
   // UNIFIED APP STATE
   // ==========================================================================
   const appState = {
-    version: '4.1.0',
-    activeApp: 'tasks', // 'tasks' | 'watchlist' | 'focus' | 'media'
+    version: '4.2.0',
+    ahkStatus: { running: true, suspended: false },
+    activeApp: 'onegui', // 'onegui' | 'tasks' | 'watchlist' | 'focus' | 'obsidian' | 'media' | 'dev' | 'shell' | 'pc' | 'settings'
     lastEventSeq: 0,
     onegui: {
       entries: [],
@@ -163,7 +164,10 @@
       visibleEntries: [],
       rebindEntry: null,
       descEntry: null,
-      capturing: false
+      capturing: false,
+      statusFilter: 'all',
+      disabledCount: 0,
+      reloadPending: false
     },
     prod: {
       data: { lists: [], tasks: [], watchlist: [] },
@@ -298,6 +302,7 @@
       search: '',
       sortBy: 'fav',
       editingId: null,
+      editingPlatId: null,
       volDragging: false
     }
   };
@@ -305,7 +310,7 @@
   // ==========================================================================
   // TOP APP SWITCHER (Zero nuove finestre!)
   // ==========================================================================
-  function switchApp(appName) {
+  function switchApp(appName, skipLoad = false) {
     if (appName === 'productivity') appName = appState.lastProdSub || 'tasks';
     const isProdGroup = ['tasks', 'watchlist', 'focus', 'obsidian'].includes(appName);
     if (isProdGroup) appState.lastProdSub = appName;
@@ -328,6 +333,12 @@
     $('#viewPc').classList.toggle('active', appName === 'pc');
     $('#viewSettings').classList.toggle('active', appName === 'settings');
 
+    if (skipLoad) {
+      if (appName === 'watchlist') appState.prod.activeNav = 'watchlist';
+      else if (appName === 'tasks' && appState.prod.activeNav === 'watchlist') appState.prod.activeNav = 'all';
+      else if (appName === 'onegui') setTimeout(() => { try { $('#ogSearch').focus(); } catch {} }, 40);
+      return;
+    }
     if (appName === 'watchlist') {
       appState.prod.activeNav = 'watchlist';
       renderProdAll();
@@ -343,7 +354,9 @@
     } else if (appName === 'media') {
       renderJellyfin();
       renderPlaylists();
-      pollMediaState();
+      refreshAhkStatus();
+  setInterval(refreshAhkStatus, 8000);
+  pollMediaState();
     } else if (appName === 'dev') {
       loadDevAll();
     } else if (appName === 'shell') {
@@ -387,6 +400,59 @@
 
   $$('#hubTabs .hub-tab').forEach(b => b.addEventListener('click', () => switchApp(b.dataset.app)));
   $('#liveTimerPill').addEventListener('click', () => switchApp('focus'));
+
+  function renderAhkStatusPill() {
+    const pill = $('#ahkStatusPill');
+    const txt = $('#ahkStatusText');
+    if (!pill || !txt) return;
+    const st = appState.ahkStatus || { running: true, suspended: false };
+    pill.classList.remove('is-active', 'is-suspended', 'is-offline');
+    if (!st.running) {
+      pill.classList.add('is-offline');
+      txt.textContent = L('AHK Off', 'AHK Off');
+      pill.title = L('InfaHub-AHK non è attivo — Clicca per avviarlo', 'InfaHub-AHK is not running — Click to start it');
+    } else if (st.suspended) {
+      pill.classList.add('is-suspended');
+      txt.textContent = L('Pausa', 'Paused');
+      pill.title = L('Hotkeys sospese — Clicca per riattivarle', 'Hotkeys suspended — Click to resume');
+    } else {
+      pill.classList.add('is-active');
+      txt.textContent = 'AHK';
+      pill.title = L('InfaHub-AHK & Hotkeys attivi — Clicca per sospendere le hotkeys', 'InfaHub-AHK & Hotkeys active — Click to suspend hotkeys');
+    }
+  }
+
+  async function refreshAhkStatus() {
+    try {
+      const res = await api('/api/hub/ahk-status');
+      if (res && res.ok) {
+        appState.ahkStatus = { running: Boolean(res.running), suspended: Boolean(res.suspended) };
+        renderAhkStatusPill();
+      }
+    } catch {}
+  }
+
+  $('#ahkStatusPill')?.addEventListener('click', async () => {
+    const st = appState.ahkStatus || { running: true, suspended: false };
+    if (!st.running) {
+      toast(L('🚀 Avvio InfaHub-AHK...', '🚀 Starting InfaHub-AHK...'));
+      const res = await api('/api/hub/start-ahk', { method: 'POST' });
+      if (res && res.ok) setTimeout(refreshAhkStatus, 1400);
+      else toast(`⚠️ ${(res && res.error) || 'Error'}`);
+      return;
+    }
+    const res = await api('/api/hub/suspend', { method: 'POST', body: { mode: 'toggle' } });
+    if (res && res.ok) {
+      appState.ahkStatus.suspended = !st.suspended;
+      renderAhkStatusPill();
+      setTimeout(refreshAhkStatus, 450);
+    } else if (res && res.offline) {
+      appState.ahkStatus = { running: false, suspended: false };
+      renderAhkStatusPill();
+      toast(`⚠️ ${res.error}`);
+    }
+  });
+
 
   // ==========================================================================
   // MODULE 1: PRODUCTIVITY (TASKS & WATCHLIST)
@@ -1889,42 +1955,72 @@
     box.querySelectorAll('[data-open-plat]').forEach(b => b.addEventListener('click', async () => {
       const p = appState.media.streamingPlatforms.find(x => x.id === b.dataset.openPlat);
       if (!p) return;
-      if (p.name === 'Spotify' && p.mode === 'app') {
+      if (p.mode === 'desktop-app' || p.desktopPath) {
+        const res = await api('/api/media/launch-app', { method: 'POST', body: { desktopPath: p.desktopPath || '', fallbackUrl: p.url || '', name: p.name } });
+        if (res && res.ok) toast(`${p.icon || '🖥️'} ${p.name}`);
+        else toast(`⚠️ ${(res && res.error) || L('App non trovata', 'App not found')}`);
+      } else if (p.name === 'Spotify' && p.mode === 'app') {
         await api('/api/spotify/open', { method: 'POST' });
+        toast(`${p.icon || '▶️'} ${p.name}`);
       } else {
-        await api('/api/open', { method: 'POST', body: { url: p.url, mode: p.mode || 'browser' } });
+        await api('/api/open', { method: 'POST', body: { url: p.url, mode: p.mode || 'browser', reusePlatform: p.name } });
+        toast(`${p.icon || '▶️'} ${p.name}`);
       }
-      toast(`${p.icon || '▶️'} ${p.name}`);
     }));
   }
 
   function renderPlatformsManager() {
     const list = appState.media.streamingPlatforms || [];
     const box = $('#platformsMgrList');
-    box.innerHTML = list.map(p => `
+    box.innerHTML = list.map(p => {
+      const subTarget = p.desktopPath || p.url || (p.mode === 'desktop-app' ? L('Auto-rileva app desktop', 'Auto-detect desktop app') : '');
+      const modeBadge = (p.mode === 'desktop-app' || p.desktopPath) ? `<span class="pill pill-accent" style="font-size:10px;">🖥️ App</span>` : '';
+      return `
       <div class="plat-mgr-row">
         <div style="display:flex; align-items:center; gap:9px; min-width:0;">
           <input type="checkbox" ${p.enabled !== false ? 'checked' : ''} data-pmgr-tog="${esc(p.id)}" />
           <span style="font-size:16px;">${esc(p.icon || '🎵')}</span>
           <div style="min-width:0;">
-            <div style="font-weight:600; font-size:13px;">${esc(p.name)} <span class="pill" style="font-size:10px;">${p.kind === 'video' ? '🎬 Video' : '🎵 Audio'}</span></div>
-            <div style="font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(p.url)}</div>
+            <div style="font-weight:600; font-size:13px;">${esc(p.name)} <span class="pill" style="font-size:10px;">${p.kind === 'video' ? '🎬 Video' : '🎵 Audio'}</span> ${modeBadge}</div>
+            <div style="font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(subTarget)}</div>
           </div>
         </div>
         <div style="display:flex; gap:5px; flex-shrink:0;">
+          <button class="btn btn-ghost btn-sm" data-pmgr-edit="${esc(p.id)}" title="${L('Modifica', 'Edit')}">✏️</button>
           <button class="btn btn-sm" data-pmgr-open="${esc(p.id)}">↗️</button>
           ${!p.builtin ? `<button class="btn btn-ghost btn-sm" data-pmgr-del="${esc(p.id)}">🗑️</button>` : ''}
         </div>
       </div>
-    `).join('');
+    `;
+    }).join('');
 
     box.querySelectorAll('[data-pmgr-tog]').forEach(chk => chk.addEventListener('change', async () => {
       const res = await api(`/api/media/platforms/${encodeURIComponent(chk.dataset.pmgrTog)}`, { method: 'PUT', body: { enabled: chk.checked } });
       if (res.ok) { appState.media.streamingPlatforms = res.streamingPlatforms; renderStreamDock(); }
     }));
-    box.querySelectorAll('[data-pmgr-open]').forEach(b => b.addEventListener('click', () => {
+    box.querySelectorAll('[data-pmgr-edit]').forEach(b => b.addEventListener('click', () => {
+      const p = appState.media.streamingPlatforms.find(x => x.id === b.dataset.pmgrEdit);
+      if (!p) return;
+      appState.media.editingPlatId = p.id;
+      $('#newPlatName').value = p.name || '';
+      $('#newPlatKind').value = p.kind === 'video' ? 'video' : 'audio';
+      $('#newPlatUrl').value = p.url || '';
+      $('#newPlatExe').value = p.desktopPath || '';
+      $('#newPlatIcon').value = p.icon || '🎵';
+      $('#newPlatMode').value = p.mode === 'app' ? 'desktop-app' : (p.mode || 'browser');
+      $('#btnAddCustomPlatform').textContent = L('💾 Salva Piattaforma', '💾 Save Platform');
+      $('#btnCancelEditPlat').style.display = 'inline-flex';
+      $('#newPlatName').focus();
+    }));
+    box.querySelectorAll('[data-pmgr-open]').forEach(b => b.addEventListener('click', async () => {
       const p = appState.media.streamingPlatforms.find(x => x.id === b.dataset.pmgrOpen);
-      if (p) api('/api/open', { method: 'POST', body: { url: p.url, mode: p.mode || 'browser' } });
+      if (!p) return;
+      if (p.mode === 'desktop-app' || p.desktopPath) {
+        const res = await api('/api/media/launch-app', { method: 'POST', body: { desktopPath: p.desktopPath || '', fallbackUrl: p.url || '', name: p.name } });
+        if (!res || !res.ok) toast(`⚠️ ${(res && res.error) || L('App non trovata', 'App not found')}`);
+      } else {
+        api('/api/open', { method: 'POST', body: { url: p.url, mode: p.mode || 'browser' } });
+      }
     }));
     box.querySelectorAll('[data-pmgr-del]').forEach(b => b.addEventListener('click', async () => {
       const res = await api(`/api/media/platforms/${encodeURIComponent(b.dataset.pmgrDel)}`, { method: 'DELETE' });
@@ -1951,9 +2047,17 @@
     if (heroGrid) heroGrid.style.gridTemplateColumns = showCard ? '' : '1fr';
     if (!showCard) return;
 
-    const srvName = (appState.media.jellyfin && appState.media.jellyfin.serverName) || appState.settings.mediaServerName || 'Jellyfin';
+    const jfCfg = appState.media.jellyfin || {};
+    const srvName = jfCfg.serverName || appState.settings.mediaServerName || 'Jellyfin';
     const titleEl = $('#jfCardTitle');
     if (titleEl) titleEl.textContent = `🎬 ${srvName} — Dual LAN / VPN`;
+    const deskBtn = $('#btnOpenJfDesktopApp');
+    if (deskBtn) {
+      const hasDesk = Boolean((jfCfg.desktopAppName || '').trim() || (jfCfg.desktopAppPath || '').trim());
+      deskBtn.style.display = hasDesk ? 'inline-flex' : 'none';
+      const derivedDeskName = (jfCfg.desktopAppName || '').trim() || (jfCfg.desktopAppPath ? jfCfg.desktopAppPath.split(/[\\/]/).pop().replace(/\.(exe|lnk)$/i, '') : 'App');
+      if (hasDesk) deskBtn.textContent = `🖥️ ${derivedDeskName}`;
+    }
 
     const st = appState.media.jellyfinStatus;
     const mode = (st && st.mode) || appState.media.jellyfin.mode || 'auto';
@@ -2150,21 +2254,70 @@
 
   $('#btnManagePlatforms').addEventListener('click', openPlatformsModal);
   $('#btnManagePlatformsInline').addEventListener('click', openPlatformsModal);
+  function resetPlatForm() {
+    appState.media.editingPlatId = null;
+    $('#newPlatName').value = '';
+    $('#newPlatUrl').value = '';
+    $('#newPlatExe').value = '';
+    $('#newPlatIcon').value = '🎵';
+    $('#newPlatMode').value = 'browser';
+    $('#btnAddCustomPlatform').textContent = L('＋ Aggiungi Piattaforma', '＋ Add Platform');
+    $('#btnCancelEditPlat').style.display = 'none';
+  }
+  $('#btnCancelEditPlat')?.addEventListener('click', resetPlatForm);
+  $('#btnBrowsePlatExe')?.addEventListener('click', async () => {
+    const res = await api('/api/media/browse-exe', { method: 'POST' });
+    if (res && res.path) {
+      $('#newPlatExe').value = res.path;
+      $('#newPlatMode').value = 'desktop-app';
+      if (!$('#newPlatName').value.trim()) {
+        const bn = res.path.split(/[\\/]/).pop().replace(/\.(exe|lnk)$/i, '');
+        $('#newPlatName').value = bn;
+      }
+    }
+  });
+  $('#btnDetectMediaApps')?.addEventListener('click', async () => {
+    const res = await api('/api/media/detect-apps');
+    const bar = $('#detectedMediaAppsBar');
+    if (!bar) return;
+    const apps = (res && res.apps) || [];
+    if (!apps.length) {
+      bar.style.display = 'none';
+      return toast(L('ℹ️ Nessun player rilevato nei percorsi standard — usa 📁 Sfoglia', 'ℹ️ No players found in standard paths — use 📁 Browse'));
+    }
+    bar.style.display = 'flex';
+    bar.innerHTML = `<span style="font-size:11.5px; color:var(--muted); width:100%;">${L('Trovati sul PC (clicca per compilare):', 'Found on PC (click to fill):')}</span>`
+      + apps.map((a, idx) => `<button type="button" class="tpl-chip" data-det-app="${idx}">${esc(a.icon)} ${esc(a.name)}</button>`).join('');
+    bar.querySelectorAll('[data-det-app]').forEach(btn => btn.addEventListener('click', () => {
+      const a = apps[Number(btn.dataset.detApp)];
+      if (!a) return;
+      $('#newPlatName').value = a.name;
+      $('#newPlatKind').value = a.kind || 'audio';
+      $('#newPlatIcon').value = a.icon || '🎵';
+      $('#newPlatExe').value = a.path;
+      $('#newPlatMode').value = 'desktop-app';
+      toast(L(`✅ Selezionato ${a.name}! Premi Aggiungi/Salva.`, `✅ Selected ${a.name}! Click Add/Save.`));
+    }));
+  });
   $('#btnAddCustomPlatform').addEventListener('click', async () => {
     const name = $('#newPlatName').value.trim();
     const url = $('#newPlatUrl').value.trim();
-    if (!name || !url) return toast(L('⚠️ Inserisci Nome e URL', '⚠️ Enter Name and URL'));
-    const res = await api('/api/media/platforms', {
-      method: 'POST',
-      body: { name, kind: $('#newPlatKind').value, url, icon: $('#newPlatIcon').value.trim() || '🎵', mode: $('#newPlatMode').value, enabled: true }
-    });
+    const desktopPath = ($('#newPlatExe')?.value || '').trim();
+    const mode = $('#newPlatMode').value;
+    if (!name || (!url && !desktopPath && mode !== 'desktop-app')) {
+      return toast(L('⚠️ Inserisci Nome e URL oppure Percorso App (.exe)', '⚠️ Enter Name and URL or App Path (.exe)'));
+    }
+    const body = { name, kind: $('#newPlatKind').value, url, desktopPath, icon: $('#newPlatIcon').value.trim() || '🎵', mode, enabled: true };
+    const editId = appState.media.editingPlatId;
+    const res = editId
+      ? await api(`/api/media/platforms/${encodeURIComponent(editId)}`, { method: 'PUT', body })
+      : await api('/api/media/platforms', { method: 'POST', body });
     if (res.ok) {
       appState.media.streamingPlatforms = res.streamingPlatforms;
-      $('#newPlatName').value = '';
-      $('#newPlatUrl').value = '';
+      resetPlatForm();
       renderStreamDock();
       renderPlatformsManager();
-      toast(L(`✅ ${name} aggiunta!`, `✅ ${name} added!`));
+      toast(editId ? L(`💾 ${name} aggiornata!`, `💾 ${name} updated!`) : L(`✅ ${name} aggiunta!`, `✅ ${name} added!`));
     }
   });
 
@@ -2208,6 +2361,8 @@
     $('#jfTsIn').value = jf.tailscaleUrl || '';
     $('#jfModeIn').value = jf.mode || 'auto';
     $('#jfOpenModeIn').value = jf.openMode || 'app-window';
+    if ($('#jfDeskAppNameIn')) $('#jfDeskAppNameIn').value = jf.desktopAppName || '';
+    if ($('#jfDeskAppPathIn')) $('#jfDeskAppPathIn').value = jf.desktopAppPath || '';
     $('#jfMusicLibIn').value = jf.musicLibraryUrl || '';
     $('#jfPlaylistsLibIn').value = jf.playlistsLibraryUrl || '';
     $('#jfApiKeyIn').value = jf.apiKey || '';
@@ -2223,6 +2378,8 @@
         tailscaleUrl: $('#jfTsIn').value.trim(),
         mode: $('#jfModeIn').value,
         openMode: $('#jfOpenModeIn').value,
+        desktopAppName: ($('#jfDeskAppNameIn')?.value || '').trim(),
+        desktopAppPath: ($('#jfDeskAppPathIn')?.value || '').trim(),
         musicLibraryUrl: $('#jfMusicLibIn').value.trim(),
         playlistsLibraryUrl: $('#jfPlaylistsLibIn').value.trim(),
         apiKey: $('#jfApiKeyIn').value.trim()
@@ -2243,6 +2400,24 @@
   $('#btnOpenJellyfin').addEventListener('click', async () => {
     const res = await api('/api/jellyfin/open', { method: 'POST', body: { target: 'home' } });
     if (!res.ok) toast(`⚠️ ${res.error}`);
+  });
+  $('#btnBrowseJfApp')?.addEventListener('click', async () => {
+    const res = await api('/api/media/browse-exe', { method: 'POST' });
+    if (res && res.path) {
+      $('#jfDeskAppPathIn').value = res.path;
+      if (!$('#jfDeskAppNameIn').value.trim()) {
+        $('#jfDeskAppNameIn').value = res.path.split(/[\\/]/).pop().replace(/\.(exe|lnk)$/i, '');
+      }
+    }
+  });
+  $('#btnOpenJfDesktopApp')?.addEventListener('click', async () => {
+    const jf = appState.media.jellyfin || {};
+    const res = await api('/api/media/launch-app', {
+      method: 'POST',
+      body: { desktopPath: jf.desktopAppPath || '', name: jf.desktopAppName || 'Feishin' }
+    });
+    if (res && res.ok) toast(`🖥️ ${jf.desktopAppName || 'App'}`);
+    else toast(`⚠️ ${(res && res.error) || L('App non trovata', 'App not found')}`);
   });
   $('#btnOpenJfMusic').addEventListener('click', async () => {
     const res = await api('/api/jellyfin/open', { method: 'POST', body: { target: 'music' } });
@@ -3855,6 +4030,7 @@
     og.folders = res.folders || [];
     og.conflictsCount = res.conflictsCount || 0;
     og.overlapsCount = res.overlapsCount || 0;
+    og.disabledCount = res.disabledCount || 0;
     og.totalScripts = res.totalScripts || 0;
     og.totalAllUses = res.totalAllUses || 0;
     if (res.prefs) og.prefs = res.prefs;
@@ -3930,7 +4106,13 @@
     const og = appState.onegui;
     const badgeTxt = og.conflictsCount > 0 ? `⚠️ ${og.conflictsCount} ${isIt() ? 'conflitti' : 'conflicts'}` : (isIt() ? '✅ 0 conflitti' : '✅ 0 conflicts');
     const ovTxt = og.overlapsCount > 0 ? ` • 🔀 ${og.overlapsCount} ${isIt() ? 'condivise' : 'shared'}` : '';
-    $('#ogSubtitle').textContent = isIt() ? `${og.entries.length} comandi in ${og.totalScripts} file (${og.folders.length} cartelle) • ${og.totalAllUses} utilizzi • ${badgeTxt}${ovTxt}` : `${og.entries.length} commands across ${og.totalScripts} files (${og.folders.length} folders) • ${og.totalAllUses} total uses • ${badgeTxt}${ovTxt}`;
+    const disTxt = og.disabledCount > 0 ? ` • ⏸️ ${og.disabledCount} off` : '';
+    $('#ogSubtitle').textContent = isIt() ? `${og.entries.length} comandi in ${og.totalScripts} file (${og.folders.length} cartelle) • ${og.totalAllUses} utilizzi • ${badgeTxt}${ovTxt}${disTxt}` : `${og.entries.length} commands across ${og.totalScripts} files (${og.folders.length} folders) • ${og.totalAllUses} total uses • ${badgeTxt}${ovTxt}${disTxt}`;
+    const relBtn = $('#btnOgReload');
+    if (relBtn) {
+      relBtn.classList.toggle('btn-reload-pending', Boolean(og.reloadPending));
+      relBtn.textContent = og.reloadPending ? L('🔄 Applica modifiche', '🔄 Apply changes') : T('og.reload', '🔄 Reload');
+    }
     $('#ogActiveNodePill').textContent = (og.activeNode.kind === 'all') ? (isIt() ? 'Tutti' : 'All') : (og.activeNode.label || 'All');
 
     const cb = $('#btnOgConflicts');
@@ -4051,10 +4233,16 @@
   function ogCommandRowHtml(e, isSingleFile) {
     const og = appState.onegui;
     const isSel = og.selectedId === e.id;
-    const clsExtra = e.dupStatus === 'conflict' ? 'is-conflict' : (e.dupStatus === 'overlap' ? 'is-overlap' : '');
-    const dupBadge = e.dupStatus === 'conflict'
-      ? `<span class="pill pill-high">${L('⚠️ Conflitto', '⚠️ Conflict')}</span>`
-      : (e.dupStatus === 'overlap' ? `<span class="pill pill-medium">${L('🔀 Condivisa', '🔀 Shared')}</span>` : '');
+    const isEn = e.enabled !== false;
+    const clsExtra = [
+      !isEn ? 'is-disabled' : '',
+      e.dupStatus === 'conflict' ? 'is-conflict' : (e.dupStatus === 'overlap' ? 'is-overlap' : '')
+    ].filter(Boolean).join(' ');
+    const dupBadge = !isEn
+      ? `<span class="pill">OFF</span>`
+      : (e.dupStatus === 'conflict'
+          ? `<span class="pill pill-high">${L('⚠️ Conflitto', '⚠️ Conflict')}</span>`
+          : (e.dupStatus === 'overlap' ? `<span class="pill pill-medium">${L('🔀 Condivisa', '🔀 Shared')}</span>` : ''));
     const fileLabel = isSingleFile ? `${isIt() ? 'Riga' : 'Line'} ${e.lineNum}` : `${e.moduleName}.ahk:${e.lineNum}`;
     const ctxCls = ogContextPillClass(e.context);
 
@@ -4075,12 +4263,15 @@
           <span class="pill" title="${L('Utilizzi registrati', 'Recorded uses')}">${e.uses > 0 ? `🔥 ${e.uses}` : '0'}</span>
         </div>
         <div class="og-actions-cell">
-          <button class="btn btn-primary btn-sm" style="padding:3px 8px;" data-og-act="launch" data-og-eid="${esc(e.id)}" title="${L('Lancia comando', 'Launch command')}">🚀</button>
+          <button class="btn btn-primary btn-sm" style="padding:3px 8px;" data-og-act="launch" data-og-eid="${esc(e.id)}" ${!isEn ? 'disabled' : ''} title="${L('Lancia comando', 'Launch command')}">🚀</button>
           <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="code" data-og-eid="${esc(e.id)}" title="${L('Apri in VS Code', 'Open in VS Code')}">💻</button>
           <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="rebind" data-og-eid="${esc(e.id)}" title="${L('Cambia scorciatoia', 'Rebind shortcut')}">⌨️</button>
           <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="desc" data-og-eid="${esc(e.id)}" title="${L('Modifica descrizione', 'Edit description')}">✏️</button>
           <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="copy" data-og-eid="${esc(e.id)}" title="${L('Copia hotkey', 'Copy hotkey')}">📋</button>
-          <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" data-og-act="disable" data-og-eid="${esc(e.id)}" title="${L('Disabilita (;;;)', 'Disable (;;;)')}">❌</button>
+          <label class="og-switch" title="${isEn ? L('Disabilita comando', 'Disable command') : L('Riabilita comando', 'Re-enable command')}">
+            <input type="checkbox" ${isEn ? 'checked' : ''} data-og-toggle="${esc(e.id)}" />
+            <span class="og-switch-track"></span>
+          </label>
         </div>
       </div>
     `;
@@ -4091,7 +4282,12 @@
     const base = ogGetNodeEntries();
     const sObj = ogParseSearch(og.search);
     const isSingleFile = og.activeNode.kind === 'file';
-    const filtered = base.filter(e => ogMatchesSearch(e, sObj));
+    const stF = og.statusFilter || 'all';
+    const filtered = base.filter(e => {
+      if (stF === 'on' && e.enabled === false) return false;
+      if (stF === 'off' && e.enabled !== false) return false;
+      return ogMatchesSearch(e, sObj);
+    });
 
     const container = $('#ogListContainer');
     $('#ogFooterCount').textContent = isIt() ? `Mostrati: ${filtered.length} / ${base.length} comandi` : `Showing: ${filtered.length} / ${base.length} commands`;
@@ -4183,17 +4379,39 @@
     // Bind Row click + DoubleClick (Launch)
     container.querySelectorAll('[data-og-id]').forEach(row => {
       row.addEventListener('click', (ev) => {
-        if (ev.target.closest('button')) return;
+        if (ev.target.closest('button, .og-switch, input')) return;
         og.selectedId = row.dataset.ogId;
         container.querySelectorAll('.og-cmd-row.selected').forEach(r => r.classList.remove('selected'));
         row.classList.add('selected');
       });
       row.addEventListener('dblclick', (ev) => {
-        if (ev.target.closest('button')) return;
+        if (ev.target.closest('button, .og-switch, input')) return;
         const entry = og.entries.find(x => x.id === row.dataset.ogId);
-        if (entry) ogLaunchEntry(entry);
+        if (entry && entry.enabled !== false) ogLaunchEntry(entry);
       });
     });
+
+    // Bind Elegant Enable/Disable Switch
+    container.querySelectorAll('[data-og-toggle]').forEach(chk => chk.addEventListener('change', async (ev) => {
+      ev.stopPropagation();
+      const entry = og.entries.find(x => x.id === chk.dataset.ogToggle);
+      if (!entry) return;
+      const wantEnabled = chk.checked;
+      const res = await api('/api/onegui/toggle', {
+        method: 'POST',
+        body: { filePath: entry.filePath, lineNum: entry.lineNum, enabled: wantEnabled, reloadAfter: false }
+      });
+      if (res && res.ok) {
+        og.reloadPending = true;
+        applyOneGuiSnapshot(res.snapshot);
+        toast(wantEnabled
+          ? L(`✅ Riattivato: ${entry.hk_display} — premi 🔄 Applica modifiche`, `✅ Enabled: ${entry.hk_display} — click 🔄 Apply changes`)
+          : L(`⏸️ Disabilitato: ${entry.hk_display} — premi 🔄 Applica modifiche`, `⏸️ Disabled: ${entry.hk_display} — click 🔄 Apply changes`));
+      } else {
+        chk.checked = !wantEnabled;
+        toast(`⚠️ ${(res && res.error) || L('Errore toggle comando', 'Toggle error')}`);
+      }
+    }));
 
     // Bind Row Action Buttons
     container.querySelectorAll('[data-og-act]').forEach(btn => btn.addEventListener('click', (ev) => {
@@ -4401,7 +4619,18 @@
   $('#btnOgConflicts').addEventListener('click', () => { renderOgConflictsModal(); openModal('ogConflictsModal'); });
   $('#chkOgShowOverlaps').addEventListener('change', renderOgConflictsModal);
   $('#btnOgConfReload').addEventListener('click', async () => { toast(L('🔄 Ricarico InfaHub-AHK...', '🔄 Reloading InfaHub-AHK...')); await api('/api/onegui/reload', { method: 'POST' }); setTimeout(loadOneGuiData, 800); });
-  $('#btnOgReload').addEventListener('click', async () => { toast(isIt() ? '🔄 Ricarico InfaHub-AHK...' : '🔄 Reloading InfaHub-AHK...'); await api('/api/onegui/reload', { method: 'POST' }); setTimeout(loadOneGuiData, 800); });
+  $$('#ogStatusFilter button').forEach(b => b.addEventListener('click', () => {
+    appState.onegui.statusFilter = b.dataset.ogstat || 'all';
+    $$('#ogStatusFilter button').forEach(x => x.classList.toggle('active', x === b));
+    renderOneGuiList();
+  }));
+  $('#btnOgReload').addEventListener('click', async () => {
+    appState.onegui.reloadPending = false;
+    renderOneGuiHeader();
+    toast(isIt() ? '🔄 Ricarico InfaHub-AHK...' : '🔄 Reloading InfaHub-AHK...');
+    await api('/api/onegui/reload', { method: 'POST' });
+    setTimeout(loadOneGuiData, 800);
+  });
 
   function openOgNewScriptModal(preFolder = 'modules') {
     const existing = new Set(['modules', 'private']);
@@ -4609,7 +4838,7 @@
     try { renderDevPorts(); renderDevDevices(); renderServiceGroupGrid($('#devOtherServicesGrid'), '', appState.dev.sortOther || 'manual'); renderBackupPanel(); } catch {}
     try { renderPsProfile(); renderSshConfig(); renderPsPresets(); } catch {}
     try { renderPcPanel(); renderPcProcesses(); renderObsidianSnippets(); } catch {}
-    try { renderNotifSoundsPanel(); renderUpdaterBox(); loadSystemDeps(); loadPcStatus(false); } catch {}
+    try { renderAhkStatusPill(); renderNotifSoundsPanel(); renderUpdaterBox(); loadSystemDeps(); loadPcStatus(false); } catch {}
     if (window.HubI18n) window.HubI18n.applyDomI18n();
   }
 
@@ -5114,7 +5343,7 @@
 
     if (!u) {
       pill.className = 'pill';
-      pill.textContent = `v${appState.version || '4.1.0'}`;
+      pill.textContent = `v${appState.version || '4.2.0'}`;
       sum.textContent = L('Premi "Controlla Update" per verificare nuove release su GitHub.', 'Click "Check for Updates" to check GitHub for new releases.');
       det.style.display = 'none';
       return;
@@ -5277,6 +5506,11 @@ The Hub will restart automatically once applied.`
           playFocusSound(msg.sound);
           return;
         }
+        if (msg.type === 'ahk_status') {
+          appState.ahkStatus = { running: Boolean(msg.running), suspended: Boolean(msg.suspended) };
+          renderAhkStatusPill();
+          return;
+        }
         handleHubEvent(msg);
       } catch {}
     };
@@ -5288,6 +5522,7 @@ The Hub will restart automatically once applied.`
       const res = await api(`/api/pending-event?since=${appState.lastEventSeq}`);
       if (res && res.event) handleHubEvent(res.event);
       loadFocusData();
+      refreshAhkStatus();
     } catch {}
   });
 
@@ -5297,7 +5532,7 @@ The Hub will restart automatically once applied.`
   function updateBackupFilenamePreview() {
     const pre = ($('#inpBackupPrefix')?.value || 'InfaHub-AHK_backup').trim() || 'InfaHub-AHK_backup';
     const incVer = $('#chkBackupVersion') ? $('#chkBackupVersion').checked : true;
-    const verPart = incVer ? `_v${appState.version || '4.1.0'}` : '';
+    const verPart = incVer ? `_v${appState.version || '4.2.0'}` : '';
     const df = $('#selBackupDateFmt')?.value || 'YYYY-MM-DD_HH-mm-ss';
     const d = new Date(), pad = n => String(n).padStart(2, '0');
     const Y = d.getFullYear(), Mo = pad(d.getMonth()+1), D = pad(d.getDate()), H = pad(d.getHours()), Mi = pad(d.getMinutes()), S = pad(d.getSeconds());
@@ -5413,16 +5648,31 @@ The Hub will restart automatically once applied.`
   const bootApp = qs.get('app') || 'onegui';
   const bootAction = qs.get('action') || '';
 
-  loadAppSettings().then(() => Promise.all([loadUpdaterStatus(false), loadCustomSoundsList(), loadOneGuiData(), loadProdData(), loadFocusData(), loadMediaData(), loadDevPorts(), loadDevServices(), loadBackupStatus(), loadPsProfile(), loadPcStatus(false)])).then(async () => {
+  // Switch immediately on Frame 0 so Ctrl+Win+Alt+A NEVER flashes Tasks while slow loaders run!
+  switchApp(bootApp, true);
+
+  loadAppSettings().then(() => Promise.allSettled([
+    loadOneGuiData(),
+    loadProdData(),
+    loadMediaData(),
+    loadFocusData(),
+    loadUpdaterStatus(false),
+    loadCustomSoundsList(),
+    loadDevPorts(),
+    loadDevServices(),
+    loadBackupStatus(),
+    loadPsProfile(),
+    loadPcStatus(false)
+  ])).then(async () => {
     // Sync event sequence so we don't replay stale events
     try {
       const p = await api('/api/ping');
       if (p && p.seq) appState.lastEventSeq = p.seq;
     } catch {}
 
-    switchApp(bootApp);
     if (window.HubI18n) window.HubI18n.applyDomI18n();
     if (bootAction === 'quick_task') {
+      switchApp('tasks');
       openQuickTaskModal({});
     } else if (bootAction === 'quick_watch') {
       switchApp('watchlist');
